@@ -476,8 +476,8 @@ onUnmounted(() => {
 .m-amp-search-row { display: flex; gap: 6px; margin-bottom: 8px; }
 .m-amp-search-row input { flex: 1; min-width: 0; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; font-size: 0.8rem; }
 .m-amp-search-row button { background: #1d4ed8; color: #fff; border: none; border-radius: 8px; padding: 0 12px; font-size: 0.76rem; font-weight: 700; white-space: nowrap; }
-.m-amp-results { display: flex; flex-direction: column; gap: 5px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 7px; margin-bottom: 8px; max-height: 150px; overflow-y: auto; }
-.m-amp-result-item { text-align: left; background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; }
+.m-amp-results { display: flex; flex-direction: column; gap: 5px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 7px; margin-bottom: 8px; max-height: 150px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.m-amp-result-item { text-align: left; background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 7px 9px; display: flex; flex-direction: column; flex-shrink: 0; gap: 2px; }
 .m-amp-result-item strong { font-size: 0.76rem; color: #0f172a; }
 .m-amp-result-item span { font-size: 0.68rem; color: #64748b; }
 .m-amp-info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 6px 9px; border-radius: 7px; font-size: 0.72rem; margin-bottom: 8px; }
@@ -498,7 +498,7 @@ onUnmounted(() => {
 .m-amp-pin-ok { background: #dcfce7; color: #166534; font-size: 0.66rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
 .m-amp-pin-warn { background: #fef3c7; color: #92400e; font-size: 0.66rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
 .m-amp-card-sub { font-size: 0.72rem; color: #475569; margin: 4px 0 8px 0; line-height: 1.35; }
-.m-amp-card-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.m-amp-card-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .m-amp-edit-btn { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 6px; padding: 6px; font-size: 0.74rem; font-weight: 700; }
 .m-amp-del-btn { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 6px; padding: 6px; font-size: 0.74rem; font-weight: 700; }
 </style>

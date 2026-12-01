@@ -735,6 +735,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   padding-bottom: 8px;
   border-bottom: 1px solid #f1f5f9;
@@ -744,7 +745,8 @@
 
 .popover-quick-btns {
   display: flex;
-  gap: 8px;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
 .popover-quick-btns button {
@@ -754,27 +756,38 @@
   font-size: 0.76rem;
   font-weight: 700;
   cursor: pointer;
-  padding: 0;
+  padding: 2px 0;
+}
+
+.popover-quick-btns button:hover {
+  text-decoration: underline;
 }
 
 .popover-checkbox-list {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-height: 220px;
+  max-height: 270px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   margin: 8px 0;
+  padding-right: 4px;
 }
 
 .popover-market-item {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  flex-shrink: 0;
   gap: 10px;
-  padding: 7px 10px;
+  padding: 9px 10px;
   border-radius: 8px;
   cursor: pointer;
   font-size: 0.85rem;
-  color: #334155;
+  line-height: 1.35;
+  color: #1e293b;
+  white-space: normal;
+  overflow: visible;
   transition: background 0.12s;
 }
 
@@ -792,6 +805,8 @@
   accent-color: #8b1e1e;
   width: 16px;
   height: 16px;
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 
 .popover-empty-note,
@@ -1782,7 +1797,7 @@
   position: relative;
 }
 
-.cascade-field label {
+.cascade-field > label {
   font-size: 0.72rem;
   font-weight: 700;
   color: #475569;
@@ -1839,16 +1854,18 @@
 .cascade-popover-right {
   left: auto;
   right: 0;
-  width: 310px;
+  width: 315px;
+  max-width: min(325px, calc(100vw - 32px));
+  box-sizing: border-box;
 }
 
 .popover-search-input {
   width: 100%;
-  padding: 7px 10px;
+  padding: 8px 10px;
   margin-top: 8px;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
-  font-size: 0.82rem;
+  font-size: 0.83rem;
   outline: none;
   box-sizing: border-box;
 }
@@ -1860,11 +1877,26 @@
 .popover-market-text {
   display: flex;
   flex-direction: column;
-  line-height: 1.25;
+  gap: 2px;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.popover-market-text > span {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #1e293b;
+  word-break: break-word;
+}
+
+.popover-market-item.checked .popover-market-text > span {
+  color: #8b1e1e;
+  font-weight: 700;
 }
 
 .popover-market-kec {
-  font-size: 0.7rem;
+  font-size: 0.72rem;
+  line-height: 1.25;
   color: #64748b;
   font-weight: 500;
 }
@@ -2040,12 +2072,67 @@
   }
   .cascade-popover-right {
     position: static;
+    left: auto;
+    right: auto;
     width: 100%;
-    margin-top: 6px;
+    max-width: 100%;
+    margin-top: 8px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
   }
   .matrix-table thead th.matrix-col-sticky-right,
   .matrix-table tbody td.matrix-col-sticky-right {
     position: static;
     box-shadow: none;
+  }
+  .form-row-two-columns {
+    grid-template-columns: 1fr;
+  }
+  .matrix-scroll-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .matrix-pan-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  .btn-matrix-pan {
+    text-align: center;
+    padding: 7px 8px;
+  }
+}
+
+@media (max-width: 440px) {
+  .sipatokaan-navbar {
+    padding: 10px 10px;
+  }
+  .navbar-left {
+    gap: 8px;
+    max-width: calc(100% - 122px);
+  }
+  .brand-text {
+    min-width: 0;
+  }
+  .brand-title,
+  .brand-subtitle {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .brand-title {
+    font-size: 0.92rem;
+  }
+  .brand-subtitle {
+    font-size: 0.66rem;
+  }
+  .btn-login-petugas {
+    padding: 6px 9px;
+    font-size: 0.74rem;
+  }
+  .cascade-group-box {
+    padding: 10px 11px;
+  }
+  .popover-checkbox-list {
+    max-height: 240px;
   }
 }

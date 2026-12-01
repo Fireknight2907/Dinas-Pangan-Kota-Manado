@@ -2336,7 +2336,7 @@
                       @click="formGPMBaru.komoditas_tersedia = ''"
                       style="background: none; border: none; color: #dc2626; font-size: 0.72rem; font-weight: 700; cursor: pointer;"
                     >
-                      Reset
+                      Atur Ulang
                     </button>
                   </div>
                   <div v-if="daftarKomoditasPilihanGPM.length === 0" style="font-size: 0.78rem; color: #94a3b8; padding: 8px 0;">
@@ -3066,7 +3066,7 @@
               <div class="panel-title-row" style="margin: 0;">
                 <span class="plus-icon-red">{{ komoditasMasterDieditMobile ? '✏️' : '🌾' }}</span>
                 <h3 style="margin: 0;">
-                  {{ komoditasMasterDieditMobile ? `Edit: ${komoditasMasterDieditMobile.nama_komoditas}` : `Master Komoditas Resmi (${daftarMasterKomoditas.length})` }}
+                  {{ komoditasMasterDieditMobile ? `Ubah: ${komoditasMasterDieditMobile.nama_komoditas}` : `Master Komoditas Resmi (${daftarMasterKomoditas.length})` }}
                 </h3>
               </div>
               <button
@@ -9833,7 +9833,7 @@ const muatNotifikasiDinamisMobile = () => {
         id: 'notif-staf-draft',
         judul: '📝 Draf Pengajuan Tersimpan',
         pesan: `Anda memiliki ${draftBatchCount} Draf pengajuan harga belum dikirim ke Kepala Bidang.`,
-        waktu: 'Draft',
+        waktu: 'Draf',
         target: 'input-harga-daftar'
       });
     }
@@ -10517,8 +10517,15 @@ const eksekusiGantiFotoProfil = () => {
 
 .s-row-two {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
+}
+
+.s-row-two > *,
+.m-fast-header-grid > *,
+.m-filter-row-2 > *,
+.m-cascade-row2 > * {
+  min-width: 0;
 }
 
 .s-select-market {
@@ -11301,6 +11308,9 @@ const eksekusiGantiFotoProfil = () => {
   margin: 4px 0;
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .m-ticket-meta-box span {
@@ -12039,6 +12049,7 @@ const eksekusiGantiFotoProfil = () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-shrink: 0;
   gap: 8px;
   background: #ffffff;
   padding: 6px 8px;
@@ -12076,6 +12087,7 @@ const eksekusiGantiFotoProfil = () => {
   border-radius: 12px;
   letter-spacing: 0.03em;
   display: inline-block;
+  flex-shrink: 0;
 }
 
 .role-superadmin {
@@ -12112,6 +12124,10 @@ const eksekusiGantiFotoProfil = () => {
   font-size: 0.76rem;
   color: #64748b;
   font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .avatar-fit-circle {
@@ -12517,6 +12533,7 @@ const eksekusiGantiFotoProfil = () => {
 .m-report-row {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 10px;
   padding: 8px 10px;
   background: #f8fafc;
@@ -12648,7 +12665,7 @@ const eksekusiGantiFotoProfil = () => {
 
 .m-super-stats-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(74px, 1fr));
   gap: 8px;
   background: #f8fafc;
   padding: 8px;
@@ -13067,7 +13084,7 @@ const eksekusiGantiFotoProfil = () => {
 
 .m-filter-row-2 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -13076,6 +13093,8 @@ const eksekusiGantiFotoProfil = () => {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  min-width: 0;
+  width: 100%;
   padding: 9px 10px;
   border-radius: 10px;
   border: 1.5px solid #e2e8f0;
@@ -13085,6 +13104,7 @@ const eksekusiGantiFotoProfil = () => {
   color: #334155;
   text-align: left;
   overflow: hidden;
+  box-sizing: border-box;
 }
 
 .m-multi-market-btn span:first-child {
@@ -13150,7 +13170,7 @@ const eksekusiGantiFotoProfil = () => {
 
 .m-mode-toggle-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   background: #f1f5f9;
   padding: 3px;
   border-radius: 10px;
@@ -13167,6 +13187,8 @@ const eksekusiGantiFotoProfil = () => {
   font-weight: 700;
   color: #475569;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .m-mode-btn.active {
@@ -13341,7 +13363,8 @@ const eksekusiGantiFotoProfil = () => {
   background: #ffffff;
   width: 100%;
   max-width: 520px;
-  max-height: 75vh;
+  max-height: 80vh;
+  max-height: 80dvh;
   border-radius: 18px 18px 0 0;
   display: flex;
   flex-direction: column;
@@ -13352,6 +13375,8 @@ const eksekusiGantiFotoProfil = () => {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  flex-shrink: 0;
+  gap: 10px;
   padding: 14px 16px;
   background: #8b1e1e;
   color: #ffffff;
@@ -13359,11 +13384,12 @@ const eksekusiGantiFotoProfil = () => {
 
 .m-mp-header h4 { margin: 0; font-size: 0.96rem; font-weight: 800; }
 .m-mp-header p { margin: 3px 0 0 0; font-size: 0.72rem; opacity: 0.88; }
-.m-mp-close { background: rgba(255,255,255,0.2); border: none; color: #fff; width: 28px; height: 28px; border-radius: 50%; font-weight: 700; }
+.m-mp-close { background: rgba(255,255,255,0.2); border: none; color: #fff; width: 28px; height: 28px; border-radius: 50%; font-weight: 700; flex-shrink: 0; }
 
 .m-mp-quick-row {
   display: flex;
   justify-content: space-between;
+  flex-shrink: 0;
   padding: 10px 16px;
   border-bottom: 1px solid #e2e8f0;
   background: #f8fafc;
@@ -13378,11 +13404,15 @@ const eksekusiGantiFotoProfil = () => {
 }
 
 .m-mp-list {
+  flex: 1;
+  min-height: 0;
   padding: 10px 16px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .m-mp-empty {
@@ -13394,13 +13424,17 @@ const eksekusiGantiFotoProfil = () => {
 
 .m-mp-item {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  flex-shrink: 0;
   gap: 10px;
+  min-height: 44px;
   padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid #e2e8f0;
   font-size: 0.84rem;
+  line-height: 1.35;
   color: #1e293b;
+  box-sizing: border-box;
 }
 
 .m-mp-item.checked {
@@ -13413,12 +13447,16 @@ const eksekusiGantiFotoProfil = () => {
 .m-mp-item input {
   width: 17px;
   height: 17px;
+  flex-shrink: 0;
+  margin-top: 2px;
   accent-color: #8b1e1e;
 }
 
 .m-mp-footer {
-  padding: 12px 16px 20px 16px;
+  flex-shrink: 0;
+  padding: 12px 16px max(20px, env(safe-area-inset-bottom, 16px)) 16px;
   border-top: 1px solid #e2e8f0;
+  background: #ffffff;
 }
 
 .m-mp-apply-btn {
@@ -13604,12 +13642,14 @@ const eksekusiGantiFotoProfil = () => {
   left: 0;
   z-index: 3;
   background: #701616;
-  min-width: 145px;
+  min-width: 122px;
+  max-width: 146px;
+  white-space: normal;
 }
 
 .m-matrix-table thead th.m-mx-num {
   text-align: right;
-  min-width: 112px;
+  min-width: 108px;
 }
 
 .m-matrix-table tbody tr {
@@ -13628,9 +13668,10 @@ const eksekusiGantiFotoProfil = () => {
   z-index: 2;
   background: #ffffff;
   border-right: 2px solid #e2e8f0;
+  max-width: 146px;
 }
 
-.m-mx-name { font-weight: 800; color: #0f172a; font-size: 0.78rem; }
+.m-mx-name { font-weight: 800; color: #0f172a; font-size: 0.76rem; word-break: break-word; line-height: 1.25; }
 .m-mx-sub { font-size: 0.65rem; color: #64748b; margin-top: 2px; }
 
 .m-mx-cell {
@@ -14491,7 +14532,7 @@ const eksekusiGantiFotoProfil = () => {
 /* Input Cepat Per Pasar Mobile */
 .m-fast-header-grid {
   display: grid;
-  grid-template-columns: 1fr 140px;
+  grid-template-columns: minmax(0, 1fr) minmax(124px, 140px);
   gap: 8px;
   margin-bottom: 10px;
 }
@@ -14576,6 +14617,7 @@ const eksekusiGantiFotoProfil = () => {
   border-radius: 10px;
   padding: 10px;
   background: #ffffff;
+  flex-shrink: 0;
 }
 
 .m-fast-row-card.is-edited {
@@ -15345,12 +15387,12 @@ const eksekusiGantiFotoProfil = () => {
 
 .m-gpm-ac-metrics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(74px, 1fr));
   gap: 6px;
 }
 
 .m-gpm-ac-metrics.m-gpm-ac-metrics-auto {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
 }
 
 .m-gpm-batas-banner {
@@ -15395,8 +15437,8 @@ const eksekusiGantiFotoProfil = () => {
 
 .m-market-summary-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
   margin-bottom: 10px;
 }
 
@@ -15408,15 +15450,17 @@ const eksekusiGantiFotoProfil = () => {
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
-  padding: 7px 4px;
+  padding: 8px 6px;
   text-align: center;
+  min-width: 0;
 }
 
 .m-ms-tile span {
   display: block;
-  font-size: 0.64rem;
+  font-size: 0.68rem;
   font-weight: 700;
   color: #64748b;
+  line-height: 1.25;
 }
 
 .m-ms-tile strong {
@@ -15636,7 +15680,7 @@ const eksekusiGantiFotoProfil = () => {
 
 .m-cascade-row2 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 6px;
 }
 
@@ -15647,10 +15691,16 @@ const eksekusiGantiFotoProfil = () => {
   min-width: 0;
 }
 
-.m-cascade-field label {
+.m-cascade-field > label {
   font-size: 0.66rem;
   font-weight: 700;
   color: #64748b;
+}
+
+.m-cascade-field select {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .m-pop-algo-banner {
@@ -15700,6 +15750,51 @@ const eksekusiGantiFotoProfil = () => {
   font-weight: 800;
   padding: 2px 8px;
   border-radius: 999px;
+}
+
+@media (max-width: 380px) {
+  .m-cascade-row2,
+  .m-filter-row-2,
+  .m-fast-header-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .mobile-top-bar {
+    padding: 10px 12px 6px 12px;
+    gap: 8px;
+  }
+
+  .brand-name {
+    font-size: 0.92rem;
+  }
+
+  .brand-agency {
+    font-size: 0.66rem;
+  }
+
+  .btn-login-mobile {
+    padding: 6px 10px;
+    font-size: 0.74rem;
+  }
+
+  .mobile-tab-item {
+    font-size: 0.72rem;
+    padding: 7px 3px;
+  }
+
+  .staff-header-top {
+    padding: 8px 10px 6px 10px;
+    gap: 6px;
+  }
+
+  .staff-header-name {
+    font-size: 0.86rem;
+  }
+
+  .btn-logout-mini {
+    padding: 5px 7px;
+    font-size: 0.7rem;
+  }
 }
 
 </style>

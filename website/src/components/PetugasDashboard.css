@@ -899,7 +899,7 @@
 
 .gpm-supervisi-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 20px;
   width: 100%;
   box-sizing: border-box;
@@ -2900,5 +2900,64 @@
   .kabid-period-btn {
     text-align: center;
     padding: 7px 4px;
+  }
+
+  .form-two-cols-row {
+    grid-template-columns: 1fr;
+  }
+
+  .tetapkan-form-card,
+  .tetapkan-list-card,
+  .staf-ops-card,
+  .verif-section-card {
+    padding: 16px 14px;
+    border-radius: 12px;
+  }
+
+  .staf-progress-pill {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .petugas-alert-bar {
+    padding: 10px 14px;
+    font-size: 0.82rem;
+  }
+
+  .kabid-bulk-banner {
+    padding: 14px;
+  }
+
+  .kabid-btn-bulk-approve {
+    width: 100%;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .verif-filter-input {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .pengajuan-hybrid-grid > * {
+    min-width: 0;
+  }
+
+  .market-status-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .price-item-row-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .price-item-value-col {
+    width: 100%;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
   }
 }

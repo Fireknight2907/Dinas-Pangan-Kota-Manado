@@ -392,11 +392,12 @@ defineExpose({ muatData });
 
 .m-dp-filter-row2 {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 .m-dp-select {
-  flex: 1;
+  flex: 1 1 150px;
   min-width: 0;
   padding: 8px 10px;
   border-radius: 8px;
@@ -408,6 +409,7 @@ defineExpose({ muatData });
 }
 
 .m-dp-gps-btn {
+  flex: 0 1 auto;
   padding: 8px 11px;
   border-radius: 8px;
   border: 1.5px solid #cbd5e1;
@@ -586,7 +588,7 @@ defineExpose({ muatData });
 
 .m-dp-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   padding-top: 8px;
   border-top: 1px dashed #e2e8f0;

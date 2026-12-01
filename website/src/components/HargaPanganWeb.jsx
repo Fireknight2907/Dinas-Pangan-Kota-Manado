@@ -646,7 +646,7 @@ export default function HargaPanganWeb({ onBukaLogin }) {
                                   type="button"
                                   onClick={() => setPasarTerpilih([])}
                                 >
-                                  Reset
+                                  Atur Ulang
                                 </button>
                               </div>
                             </div>

@@ -451,6 +451,7 @@ const grafikSVG = computed(() => {
   width: 100%;
   max-width: 540px;
   max-height: 90vh;
+  max-height: 90dvh;
   border-radius: 20px 20px 0 0;
   display: flex;
   flex-direction: column;
@@ -465,6 +466,7 @@ const grafikSVG = computed(() => {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  flex-shrink: 0;
   gap: 10px;
 }
 
@@ -509,11 +511,12 @@ const grafikSVG = computed(() => {
 
 .m-detail-kpi-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   padding: 12px 16px;
   background: #f8fafc;
   border-bottom: 1px solid #e2e8f0;
+  flex-shrink: 0;
 }
 
 .m-kpi-box {
@@ -524,6 +527,7 @@ const grafikSVG = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 
 .m-kpi-box.kpi-cheap { border-left: 3px solid #16a34a; }
@@ -537,6 +541,7 @@ const grafikSVG = computed(() => {
 
 .m-detail-tabs {
   display: flex;
+  flex-shrink: 0;
   border-bottom: 1px solid #e2e8f0;
   background: #ffffff;
 }
@@ -570,9 +575,11 @@ const grafikSVG = computed(() => {
 }
 
 .m-detail-body {
-  padding: 14px 16px 24px 16px;
+  padding: 14px 16px max(24px, env(safe-area-inset-bottom, 16px)) 16px;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   flex: 1;
+  min-height: 0;
 }
 
 .m-hint-bar {
@@ -595,6 +602,7 @@ const grafikSVG = computed(() => {
   border-radius: 10px;
   padding: 10px 12px;
   background: #ffffff;
+  flex-shrink: 0;
 }
 
 .m-market-compare-card.is-cheap { border-color: #86efac; background: #f0fdf4; }

@@ -848,7 +848,7 @@
 /* Riwayat GPM Publik */
 .gpm-history-summary-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
   gap: 14px;
   margin-bottom: 20px;
 }
@@ -870,7 +870,7 @@
 
 .gpm-pub-history-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
   gap: 18px;
 }
 
@@ -933,4 +933,150 @@
   border-top: 1px dashed #e2e8f0;
   font-size: 0.74rem;
   color: #64748b;
+}
+
+.ticket-barcode-wrapper svg,
+.ticket-barcode-wrapper canvas {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Responsif Mobile Website (Layar HP 360px - 640px) */
+@media (max-width: 640px) {
+  .gpm-hero-section {
+    padding: 22px 14px;
+  }
+
+  .gpm-hero-pill {
+    font-size: 0.72rem;
+    padding: 5px 10px;
+    margin-bottom: 10px;
+  }
+
+  .gpm-hero-title {
+    font-size: 1.48rem;
+  }
+
+  .gpm-hero-desc {
+    font-size: 0.88rem;
+    margin-bottom: 14px;
+  }
+
+  .gpm-hero-meta-badges {
+    gap: 8px;
+  }
+
+  .gpm-meta-item {
+    font-size: 0.78rem;
+    padding: 6px 11px;
+  }
+
+  .gpm-main-content {
+    margin-top: 14px;
+    padding: 0 12px;
+  }
+
+  .gpm-public-tabs-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  .gpm-public-tabs-left {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .gpm-pub-tab-btn {
+    justify-content: center;
+    padding: 9px 8px;
+    font-size: 0.78rem;
+    gap: 5px;
+  }
+
+  .gpm-public-filter-controls {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .gpm-ctrl-select,
+  .gpm-btn-gps {
+    width: 100%;
+    box-sizing: border-box;
+    text-align: center;
+  }
+
+  .gpm-card-box,
+  .gpm-detail-box {
+    padding: 16px 14px;
+    border-radius: 12px;
+  }
+
+  .gpm-card-title {
+    font-size: 1.08rem;
+  }
+
+  .gpm-card-subtitle {
+    font-size: 0.8rem;
+  }
+
+  .gpm-map-container {
+    height: 280px;
+  }
+
+  .gpm-event-select-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .event-quota-badge {
+    align-self: flex-start;
+  }
+
+  .gpm-info-row {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.86rem;
+  }
+
+  .gpm-info-row strong {
+    min-width: 0;
+    font-size: 0.78rem;
+    color: #64748b;
+  }
+
+  .ticket-body-content {
+    padding: 16px 14px;
+  }
+
+  .ticket-queue-big-number {
+    font-size: 2.6rem;
+  }
+
+  .gpm-history-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .gpm-hs-card {
+    padding: 12px;
+  }
+
+  .gpm-hs-val {
+    font-size: 1.35rem;
+  }
+
+  .gpm-pub-history-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .gpm-pub-history-card {
+    padding: 14px;
+  }
 }
