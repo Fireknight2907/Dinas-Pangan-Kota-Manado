@@ -93,10 +93,17 @@ export class BerandaKadisService {
         const acaraTeranalisis = semuaAcara.map((a) => {
             const st = jadwalGPMService.hitungStatusOperasional(a, waktuSekarangMs);
             const pendaftarAcara = listPendaftar.filter((p) => String(p.acara_id) === String(a.id));
-            const terdaftar = Math.max(pendaftarAcara.length, st.terisi || 0);
+            const terdaftarAktif = pendaftarAcara.filter(
+                (p) => String(p.status_kehadiran || '').toLowerCase() !== 'hangus'
+            ).length;
+            const terdaftar = pendaftarAcara.length > 0 ? terdaftarAktif : (st.terisi || 0);
             const hadir = Math.max(
                 pendaftarAcara.filter((p) => String(p.status_kehadiran || '').toLowerCase() === 'hadir').length,
                 st.totalHadir || 0
+            );
+            const hangus = Math.max(
+                pendaftarAcara.filter((p) => String(p.status_kehadiran || '').toLowerCase() === 'hangus').length,
+                st.totalHangus || 0
             );
             const kuota = Number(st.kuotaMaks || a.kuota_maksimal) || 0;
             const satuanPenerima = String(a.mode_penerima || 'individu').toLowerCase() === 'keluarga' ? 'KK' : 'Warga';
@@ -105,6 +112,7 @@ export class BerandaKadisService {
                 statusOperasional: st,
                 terdaftarRiil: terdaftar,
                 hadirRiil: hadir,
+                hangusRiil: hangus,
                 kuotaRiil: kuota,
                 satuanPenerima,
                 persenSerapan: kuota > 0 ? Math.min(100, Math.round((hadir / kuota) * 100)) : 0

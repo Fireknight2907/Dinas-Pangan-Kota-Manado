@@ -271,7 +271,7 @@ export default function DaftarPasarWeb({ daftarHargaTerbit = [], onLihatHargaPas
                     Menampilkan {pasarBertitikPeta.length} dari {daftarPasarTampil.length} pasar yang sudah memiliki titik koordinat
                   </small>
                 </div>
-                <span className="dp-map-hint">Klik pin atau kartu pasar</span>
+                <span className="dp-map-hint">Klik penanda atau kartu pasar</span>
               </div>
 
               <div className="dp-leaflet-container">
@@ -335,7 +335,7 @@ export default function DaftarPasarWeb({ daftarHargaTerbit = [], onLihatHargaPas
 
               {pasarBertitikPeta.length === 0 && (
                 <div className="dp-map-unpinned-note">
-                  ℹ️ Belum ada pasar pada filter ini yang diatur titik koordinatnya oleh Admin. Titik pin akan otomatis muncul setelah Admin menyimpan lokasi pada panel Master Pasar.
+                  ℹ️ Belum ada pasar pada penyaring ini yang diatur titik koordinatnya oleh Administrator. Penanda peta akan otomatis muncul setelah Administrator menyimpan lokasi pada panel Master Pasar.
                 </div>
               )}
             </div>
@@ -353,7 +353,7 @@ export default function DaftarPasarWeb({ daftarHargaTerbit = [], onLihatHargaPas
                       setKecamatanFilter('Semua');
                     }}
                   >
-                    Reset Filter
+                    Atur Ulang Penyaring
                   </button>
                 )}
               </div>

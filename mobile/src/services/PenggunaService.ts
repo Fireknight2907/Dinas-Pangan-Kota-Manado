@@ -141,18 +141,18 @@ class PenggunaMobileService {
   async login(identifier: string, kataSandi: string, ingatSaya: boolean = false): Promise<{ token: string; pengguna: AkunPengguna }> {
     const idBersih = (identifier || '').toLowerCase().trim();
     if (!idBersih || !kataSandi) {
-      throw new Error('Nama pengguna/email dan kata sandi wajib diisi.');
+      throw new Error('Nama pengguna/surel dan kata sandi wajib diisi.');
     }
 
     let userCloud: any = null;
     try {
       userCloud = await supabaseClient.loginPengguna(idBersih, kataSandi);
     } catch (_) {
-      throw new Error('Gagal terhubung ke server autentikasi. Periksa koneksi internet Anda lalu coba lagi.');
+      throw new Error('Gagal terhubung ke peladen autentikasi. Periksa koneksi internet Anda lalu coba lagi.');
     }
 
     if (!userCloud) {
-      throw new Error('Nama pengguna/email atau kata sandi salah!');
+      throw new Error('Nama pengguna/surel atau kata sandi salah!');
     }
 
     const penggunaResmi = this.normalisasiDataPengguna(userCloud)!;
@@ -283,10 +283,10 @@ class PenggunaMobileService {
   async adminUbahUsername(idAdmin: string, idTarget: string, usernameBaru: string): Promise<AkunPengguna> {
     const usernameBersih = (usernameBaru || '').toLowerCase().trim();
     if (!usernameBersih) {
-      throw new Error('Username baru tidak boleh kosong!');
+      throw new Error('Nama pengguna baru tidak boleh kosong!');
     }
     if (/\s/.test(usernameBersih)) {
-      throw new Error('Username tidak boleh mengandung spasi!');
+      throw new Error('Nama pengguna tidak boleh mengandung spasi!');
     }
 
     const daftar = await this.ambilSemuaPengguna();
@@ -299,7 +299,7 @@ class PenggunaMobileService {
 
     const sudahAda = daftar.some(u => String(u.id) !== String(idTarget) && u.username.toLowerCase() === usernameBersih);
     if (sudahAda) {
-      throw new Error(`Username "${usernameBersih}" sudah digunakan oleh pengguna lain!`);
+      throw new Error(`Nama pengguna "${usernameBersih}" sudah digunakan oleh pengguna lain!`);
     }
 
     const usernameLama = targetUser.username;
@@ -328,12 +328,12 @@ class PenggunaMobileService {
   async adminUbahEmail(idAdmin: string, idTarget: string, emailBaru: string): Promise<AkunPengguna> {
     const emailBersih = (emailBaru || '').toLowerCase().trim();
     if (!emailBersih) {
-      throw new Error('Alamat email baru tidak boleh kosong!');
+      throw new Error('Alamat surel baru tidak boleh kosong!');
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(emailBersih)) {
-      throw new Error('Format alamat email tidak valid!');
+      throw new Error('Format alamat surel tidak valid!');
     }
 
     const daftar = await this.ambilSemuaPengguna();
@@ -414,10 +414,10 @@ class PenggunaMobileService {
       throw new Error('Nama lengkap pengguna wajib diisi!');
     }
     if (!usernameBersih) {
-      throw new Error('Username pengguna wajib diisi!');
+      throw new Error('Nama pengguna wajib diisi!');
     }
     if (/\s/.test(usernameBersih)) {
-      throw new Error('Username tidak boleh mengandung spasi!');
+      throw new Error('Nama pengguna tidak boleh mengandung spasi!');
     }
     if (!dataBaru.kata_sandi || dataBaru.kata_sandi.length < 8) {
       throw new Error('Kata sandi awal minimal 8 karakter demi keamanan!');
@@ -425,12 +425,12 @@ class PenggunaMobileService {
 
     const daftar = await this.ambilSemuaPengguna();
     if (daftar.some(u => u.username.toLowerCase() === usernameBersih)) {
-      throw new Error(`Username "${usernameBersih}" sudah terdaftar di sistem!`);
+      throw new Error(`Nama pengguna "${usernameBersih}" sudah terdaftar di sistem!`);
     }
 
     const emailBersih = (dataBaru.email || `${usernameBersih}@manado.go.id`).toLowerCase().trim();
     if (daftar.some(u => u.email && u.email.toLowerCase() === emailBersih)) {
-      throw new Error(`Email "${emailBersih}" sudah digunakan oleh akun lain!`);
+      throw new Error(`Surel "${emailBersih}" sudah digunakan oleh akun lain!`);
     }
 
     const hashKataSandi = await hitungHashSandi(dataBaru.kata_sandi);
@@ -492,7 +492,7 @@ class PenggunaMobileService {
 
     const userSesi = this.ambilUserSesi();
     if (!userSesi || !userSesi.username) {
-      throw new Error('Sesi pengguna tidak valid. Silakan login ulang.');
+      throw new Error('Sesi pengguna tidak valid. Silakan masuk ulang.');
     }
 
     const terverifikasi = await supabaseClient.loginPengguna(userSesi.username, kataSandiLama);

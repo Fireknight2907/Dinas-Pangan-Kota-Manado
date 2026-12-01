@@ -1332,6 +1332,113 @@
   gap: 10px;
 }
 
+.market-status-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.market-status-mini-tile {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.market-status-mini-tile span {
+  font-size: 0.74rem;
+  color: #64748b;
+  font-weight: 700;
+}
+
+.market-status-mini-tile strong {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.market-status-mini-tile.is-ok {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+.market-status-mini-tile.is-ok strong {
+  color: #15803d;
+}
+
+.market-status-mini-tile.is-wait {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+.market-status-mini-tile.is-wait strong {
+  color: #b45309;
+}
+
+.market-status-mini-tile.is-pending {
+  background: #fff7ed;
+  border-color: #fed7aa;
+}
+.market-status-mini-tile.is-pending strong {
+  color: #c2410c;
+}
+
+.market-status-mini-tile.is-urgent {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+.market-status-mini-tile.is-urgent strong {
+  color: #dc2626;
+}
+
+.btn-buka-menu-pasar {
+  width: 100%;
+  background: #8b1e1e;
+  color: #ffffff;
+  border: none;
+  padding: 11px 16px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: background 0.16s ease, transform 0.16s ease;
+}
+
+.btn-buka-menu-pasar:hover {
+  background: #6f1515;
+  transform: translateY(-1px);
+}
+
+.market-modal-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.market-modal-pill {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.market-modal-pill.active {
+  background: #8b1e1e;
+  color: #ffffff;
+  border-color: #8b1e1e;
+}
+
 .staf-market-row-card {
   display: flex;
   justify-content: space-between;

@@ -17,7 +17,7 @@ const PILIHAN_RENTANG = [
   { hari: 0, label: 'Semua' }
 ];
 
-export default function ModalDetailHargaWeb({ grupKomoditas, pasarTerpilihAwal = [], onTutup }) {
+export default function ModalDetailHargaWeb({ grupKomoditas, pasarTerpilihAwal = [], sudahCatatLihat = false, onTutup }) {
   const [tabAktif, setTabAktif] = useState('perbandingan'); // 'perbandingan' | 'riwayat'
   const [rentangHari, setRentangHari] = useState(30);
   const [pasarFilterRiwayat, setPasarFilterRiwayat] = useState('Semua');
@@ -31,12 +31,12 @@ export default function ModalDetailHargaWeb({ grupKomoditas, pasarTerpilihAwal =
   });
   const [indeksTitikAktif, setIndeksTitikAktif] = useState(null);
 
-  // Catat klik lihat ke basis data saat modal detail dibuka (non-blocking)
+  // Catat klik lihat ke basis data saat modal detail dibuka (hindari duplikasi jika sudah dicatat pemanggil)
   useEffect(() => {
-    if (grupKomoditas?.nama_komoditas) {
+    if (!sudahCatatLihat && grupKomoditas?.nama_komoditas) {
       riwayatHargaService.catatLihatKomoditas(grupKomoditas.nama_komoditas);
     }
-  }, [grupKomoditas?.nama_komoditas]);
+  }, [grupKomoditas?.nama_komoditas, sudahCatatLihat]);
 
   // Muat riwayat harga riil dari basis data setiap rentang atau filter pasar berubah
   useEffect(() => {
@@ -153,6 +153,7 @@ export default function ModalDetailHargaWeb({ grupKomoditas, pasarTerpilihAwal =
               <span className="detail-badge-kat">{grupKomoditas.kategori}</span>
               <span className="detail-badge-unit">Satuan Standar: {grupKomoditas.labelStandar}</span>
               <span className="detail-badge-market">{grupKomoditas.jumlahPasar} Pasar Pantauan</span>
+              <span className="detail-badge-market">🔥 {grupKomoditas.jumlahDicari ?? grupKomoditas.totalDilihat ?? 0}x Dicari</span>
             </div>
             <h2 className="detail-modal-title">{grupKomoditas.nama_komoditas}</h2>
             <p className="detail-modal-sub">
@@ -323,9 +324,9 @@ export default function ModalDetailHargaWeb({ grupKomoditas, pasarTerpilihAwal =
                 </div>
               ) : dataRiwayat.belumMigrasi ? (
                 <div className="history-alert-box is-warning">
-                  <strong>ℹ️ Tabel Riwayat Harga Belum Diinisialisasi di Database</strong>
+                  <strong>ℹ️ Tabel Riwayat Harga Belum Diinisialisasi di Basis Data</strong>
                   <p>
-                    Jalankan skema <code>backend/database/setup_lengkap_supabase.sql</code> agar setiap perubahan harga resmi yang diverifikasi Kepala Bidang otomatis terekam dan tampil di grafik ini (tanpa data dummy).
+                    Jalankan skema <code>backend/database/setup_lengkap_supabase.sql</code> agar setiap perubahan harga resmi yang diverifikasi Kepala Bidang otomatis terekam dan tampil di grafik ini (tanpa data buatan).
                   </p>
                 </div>
               ) : dataRiwayat.riwayatKronologis.length === 0 ? (
@@ -490,7 +491,7 @@ export default function ModalDetailHargaWeb({ grupKomoditas, pasarTerpilihAwal =
 
                   {/* Tabel Log Perubahan Harga Resmi */}
                   <div className="history-table-wrapper">
-                    <h4 className="history-table-heading">📋 Log Perubahan Harga Terverifikasi (Terbaru di Atas)</h4>
+                    <h4 className="history-table-heading">📋 Catatan Perubahan Harga Terverifikasi (Terbaru di Atas)</h4>
                     <div className="history-table-scroll">
                       <table className="history-log-table">
                         <thead>

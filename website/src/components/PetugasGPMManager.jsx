@@ -99,6 +99,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
     tanggal: new Date().toISOString().split('T')[0],
     jam_mulai: '08:00',
     jam_selesai: '13:00',
+    batas_hadir: '11:00',
     latitude: 1.4883,
     longitude: 124.8436,
     kuota_maksimal: 100,
@@ -107,6 +108,8 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
     mode_pendaftaran: 'online',
     mode_penerima: 'individu'
   });
+  const [batasHadirManual, setBatasHadirManual] = useState(false);
+  const [sedangAlihkanHangus, setSedangAlihkanHangus] = useState(false);
   const [sedangSimpanAcara, setSedangSimpanAcara] = useState(false);
   const [notifSukses, setNotifSukses] = useState('');
   const [filterCariTabel, setFilterCariTabel] = useState('');
@@ -304,7 +307,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
     if (!acara) return;
 
     const konfirmasi = window.confirm(
-      `Konfirmasi Selesaikan Kegiatan GPM:\n\nApakah Anda yakin ingin menyelesaikan dan mengunci kegiatan "${acara.nama_acara}"?\n\n- Kegiatan ini akan diarsipkan ke menu Riwayat GPM.\n- Pendaftaran tiket online untuk masyarakat otomatis ditutup.\n- Data antrean dan rekapitulasi akan dikunci untuk pelaporan.`
+      `Konfirmasi Selesaikan Kegiatan GPM:\n\nApakah Anda yakin ingin menyelesaikan dan mengunci kegiatan "${acara.nama_acara}"?\n\n- Kegiatan ini akan diarsipkan ke menu Riwayat GPM.\n- Pendaftaran tiket daring untuk masyarakat otomatis ditutup.\n- Data antrean dan rekapitulasi akan dikunci untuk pelaporan.`
     );
     if (!konfirmasi) return;
 
@@ -362,7 +365,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
       const res = await gpmService.ambilPendaftarAcara(acara.id);
       gpmService.eksporKeExcel(acara, res.data || [], { nama: pengguna?.nama || '' });
     } catch (err) {
-      alert('Gagal mengunduh file rekap Excel: ' + err.message);
+      alert('Gagal mengunduh berkas rekap Excel: ' + err.message);
     }
   };
 
@@ -434,7 +437,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
     const qrCode = qrOverride || inputQRCode;
 
     if (!qrCode.trim()) {
-      setPesanScanError('Silakan masukkan atau scan kode QR tiket antrean!');
+      setPesanScanError('Silakan masukkan atau pindai kode QR tiket antrean!');
       return;
     }
 
@@ -625,7 +628,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
       setFormGPM(prev => ({ ...prev, kecamatan: nama }));
       setTambahKecamatanBaruInput('');
       setTampilkanFormKecamatan(false);
-      alert(`✅ Kecamatan baru "${nama}" berhasil disimpan ke database Master Kecamatan!`);
+      alert(`✅ Kecamatan baru "${nama}" berhasil disimpan ke basis data Master Kecamatan!`);
     } catch (err) {
       alert(err.message);
     }
@@ -648,6 +651,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
         tanggal: new Date().toISOString().split('T')[0],
         jam_mulai: '08:00',
         jam_selesai: '16:00',
+        batas_hadir: '14:00',
         latitude: 1.4883,
         longitude: 124.8436,
         kuota_maksimal: 250,
@@ -656,6 +660,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
         mode_pendaftaran: 'online',
         mode_penerima: 'individu'
       });
+      setBatasHadirManual(false);
 
       await muatDataAwal();
       setModeTampilan('daftar');
@@ -678,8 +683,12 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
     }));
   };
 
-  // Toggle kehadiran di tabel (FIX: tombol Batalkan benar-benar mengembalikan status ke 'Menunggu' + terkunci jika lewat jam)
+  // Toggle kehadiran di tabel (FIX: tombol Batalkan benar-benar mengembalikan status ke 'Menunggu' + terkunci jika lewat jam / Hangus)
   const handleToggleKehadiranTabel = async (pendaftar) => {
+    if (String(pendaftar.status_kehadiran || '').toLowerCase() === 'hangus') {
+      alert('Tiket ini sudah Hangus karena melewati batas hadir daring. Kuotanya telah dialihkan untuk warga lokal di lokasi.');
+      return;
+    }
     const statusTarget = String(pendaftar.status_kehadiran || '').toLowerCase() === 'hadir' ? 'Menunggu' : 'Hadir';
     try {
       await gpmService.verifikasiKehadiran(pendaftar.kode_barcode, statusTarget, pengguna?.id || null);
@@ -687,6 +696,30 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
       await muatDataAwal();
     } catch (err) {
       alert(err.message || 'Gagal mengubah status kehadiran.');
+    }
+  };
+
+  // Sinkron & Alihkan Kuota Tiket Daring yang Melewati Batas Hadir (Opsi A)
+  const handleAlihkanKuotaHangus = async (acaraId) => {
+    if (!acaraId || sedangAlihkanHangus) return;
+    setSedangAlihkanHangus(true);
+    try {
+      const jumlahDialihkan = await gpmService.alihkanKuotaHangus(acaraId);
+      const jml = Number(jumlahDialihkan || 0);
+      setNotifSukses(
+        jml > 0
+          ? `🔄 Berhasil mengalihkan ${jml} tiket daring yang melewati batas hadir menjadi Hangus. Kuota tersebut kini terbuka untuk warga lokal di lokasi!`
+          : 'ℹ️ Sinkronisasi selesai: seluruh tiket daring yang melewati batas hadir sudah berstatus Hangus/teralihkan.'
+      );
+      setTimeout(() => setNotifSukses(''), 5000);
+      await muatDataAwal();
+      if (acaraId === acaraTerpilihId) {
+        await muatPendaftar(acaraId);
+      }
+    } catch (err) {
+      alert(err?.message || 'Gagal mengalihkan kuota hangus.');
+    } finally {
+      setSedangAlihkanHangus(false);
     }
   };
 
@@ -814,7 +847,14 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
 
                         <h3 className="gpm-aec-title">{acara.nama_acara}</h3>
                         <p className="gpm-aec-sub">📍 {acara.lokasi} (Kec. {acara.kecamatan})</p>
-                        <p className="gpm-aec-sub">📅 {jadwalGPMService.formatTanggalID(acara.tanggal)} · ⏰ {acara.jam_mulai}–{acara.jam_selesai} WITA</p>
+                        <p className="gpm-aec-sub">
+                          📅 {jadwalGPMService.formatTanggalID(acara.tanggal)} · ⏰ {acara.jam_mulai}–{acara.jam_selesai} WITA
+                          {acara.mode_pendaftaran !== 'langsung' && (
+                            <span style={{ color: st.lewatBatasHadir ? '#b45309' : '#991b1b', fontWeight: 700 }}>
+                              {' '}· ⏱️ Batas Daring {st.batasHadir} WITA
+                            </span>
+                          )}
+                        </p>
 
                         <div className="gpm-aec-metrics">
                           <div className="gpm-aec-m">
@@ -822,7 +862,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                             <strong>{st.kuotaMaks}</strong>
                           </div>
                           <div className="gpm-aec-m">
-                            <span>Daftar</span>
+                            <span>Aktif</span>
                             <strong style={{ color: '#1d4ed8' }}>{st.terisi}</strong>
                           </div>
                           <div className="gpm-aec-m">
@@ -834,6 +874,12 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                             <strong style={{ color: '#b45309' }}>{menungguCount}</strong>
                           </div>
                         </div>
+
+                        {st.totalHangus > 0 && (
+                          <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#991b1b', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '5px 10px' }}>
+                            🔄 {st.totalHangus} tiket daring Hangus — kuota dialihkan ke jalur Langsung
+                          </div>
+                        )}
 
                         <div className="gpm-aec-progress">
                           <div className="gpm-aec-progress-fill" style={{ width: `${st.persenTerisi}%` }} />
@@ -850,7 +896,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                           className="gpm-aec-open-btn"
                           onClick={() => handleBukaKelolaAcara(acara, 'scan')}
                         >
-                          📂 Kelola Acara (Scan QR &amp; Antrean) →
+                          📂 Kelola Acara (Pindai QR &amp; Antrean) →
                         </button>
 
                         <div className="gpm-aec-secondary-row">
@@ -858,7 +904,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                             type="button"
                             className="btn-action-view"
                             style={{ flex: 1 }}
-                            disabled={!st.bisaDaftar}
+                            disabled={!st.bisaDaftarLangsung}
                             onClick={() => handleBukaModalManual(acara.id)}
                           >
                             ➕ Manual
@@ -1011,12 +1057,20 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
         }
         const stAcara = acaraSedangDikelola.statusOperasional;
         const hadirRiil = Math.max(
-          daftarPendaftar.filter((p) => p.status_kehadiran === 'Hadir').length,
+          daftarPendaftar.filter((p) => String(p.status_kehadiran || '').toLowerCase() === 'hadir').length,
           stAcara.totalHadir || 0
         );
-        const daftarRiil = Math.max(daftarPendaftar.length, stAcara.terisi || 0);
+        const hangusRiil = Math.max(
+          daftarPendaftar.filter((p) => String(p.status_kehadiran || '').toLowerCase() === 'hangus').length,
+          stAcara.totalHangus || 0
+        );
+        const daftarAktifTabel = daftarPendaftar.filter(
+          (p) => String(p.status_kehadiran || '').toLowerCase() !== 'hangus'
+        ).length;
+        const daftarRiil = daftarPendaftar.length > 0 ? daftarAktifTabel : (stAcara.terisi || 0);
         const menungguRiil = Math.max(0, daftarRiil - hadirRiil);
-        const penuhAtauSelesai = Boolean(!stAcara.bisaDaftar);
+        const sisaRiil = Math.max(0, (stAcara.kuotaMaks || 0) - daftarRiil);
+        const penuhAtauSelesai = Boolean(!stAcara.bisaDaftarLangsung || sisaRiil <= 0);
 
         return (
           <>
@@ -1031,7 +1085,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                     {stAcara.label}
                   </span>
                   <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748b' }}>
-                    ⏰ Auto-close {acaraSedangDikelola.jam_selesai} WITA
+                    ⏰ Tutup otomatis {acaraSedangDikelola.jam_selesai} WITA
                   </span>
                 </div>
               </div>
@@ -1043,22 +1097,52 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                 </p>
               </div>
 
+              {acaraSedangDikelola.mode_pendaftaran !== 'langsung' && (
+                <div className={`gpm-batas-banner ${stAcara.lewatBatasHadir ? 'is-reallocated' : 'is-protected'}`}>
+                  <div>
+                    {stAcara.lewatBatasHadir ? (
+                      <>
+                        🔄 <strong>Batas Hadir Daring ({stAcara.batasHadir} WITA) Terlewati:</strong> Pendaftaran daring otomatis ditutup. {hangusRiil} tiket daring ditandai <strong>Hangus</strong> &amp; kuota sisa (<strong>{sisaRiil}</strong>) kini terbuka untuk warga lokal jalur Langsung di lokasi.
+                      </>
+                    ) : (
+                      <>
+                        🛡️ <strong>Batas Hadir Daring: {stAcara.batasHadir} WITA.</strong> Kuota pendaftar daring dilindungi sampai pukul {stAcara.batasHadir} WITA. Lewat jam tersebut, tiket daring yang belum hadir otomatis Hangus &amp; dialihkan ke warga lokal di lokasi.
+                      </>
+                    )}
+                  </div>
+                  {stAcara.lewatBatasHadir && (
+                    <button
+                      type="button"
+                      className="gpm-btn-alihkan-hangus"
+                      disabled={sedangAlihkanHangus}
+                      onClick={() => handleAlihkanKuotaHangus(acaraSedangDikelola.id)}
+                    >
+                      {sedangAlihkanHangus ? '⏳ Menyinkronkan...' : '🔄 Sinkron & Alihkan Hangus'}
+                    </button>
+                  )}
+                </div>
+              )}
+
               <div className="gpm-event-kpi-strip">
                 <div className="gpm-ekpi">
                   <span>Kuota Acara</span>
                   <strong>{stAcara.kuotaMaks}</strong>
                 </div>
                 <div className="gpm-ekpi">
-                  <span>Terdaftar</span>
-                  <strong style={{ color: '#1d4ed8' }}>{daftarRiil} <small>(Sisa {stAcara.sisaKuota})</small></strong>
+                  <span>Antrean Aktif</span>
+                  <strong style={{ color: '#1d4ed8' }}>{daftarRiil} <small>(Sisa {sisaRiil})</small></strong>
                 </div>
                 <div className="gpm-ekpi">
                   <span>Sudah Hadir</span>
                   <strong style={{ color: '#15803d' }}>{hadirRiil}</strong>
                 </div>
                 <div className="gpm-ekpi">
-                  <span>Menunggu Scan</span>
+                  <span>Menunggu Pindai</span>
                   <strong style={{ color: '#b45309' }}>{menungguRiil}</strong>
+                </div>
+                <div className="gpm-ekpi">
+                  <span>Hangus (Dialihkan)</span>
+                  <strong style={{ color: '#991b1b' }}>{hangusRiil}</strong>
                 </div>
               </div>
 
@@ -1070,7 +1154,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                   style={penuhAtauSelesai ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
                   onClick={() => handleBukaModalManual(acaraSedangDikelola.id)}
                 >
-                  {stAcara.kuotaPenuh ? '🚫 Kuota Penuh' : '➕ Daftar Manual (Di Tempat)'}
+                  {sisaRiil <= 0 ? '🚫 Kuota Penuh' : '➕ Daftar Manual (Di Tempat)'}
                 </button>
 
                 <button
@@ -1157,7 +1241,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                         boxShadow: '0 4px 14px rgba(139, 30, 30, 0.28)'
                       }}
                     >
-                      📷 Buka Kamera Pemindai (Scan QR)
+                      📷 Buka Kamera Pemindai QR
                     </button>
                   ) : (
                     <button
@@ -1216,21 +1300,31 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                   </div>
                 )}
 
-                {/* KARTU HASIL SCAN (RINGKAS: NOMOR ANTREAN, NAMA, NIK + TOLAK SALAH ACARA) */}
+                {/* KARTU HASIL SCAN (RINGKAS: NOMOR ANTREAN, NAMA, NIK + TOLAK SALAH ACARA / TIKET HANGUS) */}
                 {hasilScanPendaftar && (() => {
                   const parsedScan = gpmService.parseDataPendaftar(hasilScanPendaftar);
                   const idAcaraScan = parsedScan.acara_id || parsedScan.acara?.id || '';
                   const salahLokasi = Boolean(
                     idAcaraScan && String(idAcaraScan) !== String(acaraSedangDikelola.id)
                   );
+                  const isHangus = String(parsedScan.status_kehadiran || '').toLowerCase() === 'hangus';
+                  const isHadir = String(parsedScan.status_kehadiran || '').toLowerCase() === 'hadir';
+                  const batasHadirTiket = parsedScan.acara?.batas_hadir || stAcara.batasHadir;
+                  const kartuDitolak = salahLokasi || isHangus;
+
                   return (
-                    <div className="scan-result-profile-card" style={salahLokasi ? { borderColor: '#dc2626' } : undefined}>
-                      <div className="result-card-banner" style={salahLokasi ? { background: 'linear-gradient(135deg, #dc2626, #991b1b)' } : undefined}>
+                    <div className="scan-result-profile-card" style={kartuDitolak ? { borderColor: '#dc2626' } : undefined}>
+                      <div className="result-card-banner" style={kartuDitolak ? { background: 'linear-gradient(135deg, #dc2626, #991b1b)' } : undefined}>
                         <span className="result-banner-title">
-                          <span>{salahLokasi ? '⚠️' : '✓'}</span> {salahLokasi ? 'TIKET BUKAN UNTUK ACARA INI' : 'DATA PENDAFTAR VALID'}
+                          <span>{salahLokasi ? '⚠️' : isHangus ? '⛔' : '✓'}</span>{' '}
+                          {salahLokasi
+                            ? 'TIKET BUKAN UNTUK ACARA INI'
+                            : isHangus
+                              ? 'TIKET HANGUS (MELEWATI BATAS HADIR)'
+                              : 'DATA PENDAFTAR VALID'}
                         </span>
-                        <span className={`badge-status-attend ${parsedScan.status_kehadiran === 'Hadir' ? 'hadir' : 'menunggu'}`}>
-                          {parsedScan.status_kehadiran === 'Hadir' ? '✓ Sudah Hadir' : '⏳ Menunggu Verifikasi'}
+                        <span className={`badge-status-attend ${isHadir ? 'hadir' : isHangus ? 'hangus' : 'menunggu'}`}>
+                          {isHadir ? '✓ Sudah Hadir' : isHangus ? '✕ Hangus' : '⏳ Menunggu Verifikasi'}
                         </span>
                       </div>
 
@@ -1239,6 +1333,12 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                           <div style={{ background: '#fef2f2', color: '#991b1b', border: '1.5px solid #fca5a5', padding: '11px 14px', borderRadius: '10px', fontSize: '0.84rem', fontWeight: 700, marginBottom: '14px' }}>
                             🚫 Tiket ini terdaftar untuk acara lain: <strong>{parsedScan.acara?.nama_acara || 'kegiatan GPM lain'}</strong>
                             {parsedScan.acara?.lokasi ? ` (${parsedScan.acara.lokasi})` : ''}. Verifikasi dikunci agar tidak salah lokasi.
+                          </div>
+                        )}
+
+                        {!salahLokasi && isHangus && (
+                          <div style={{ background: '#fef2f2', color: '#991b1b', border: '1.5px solid #fca5a5', padding: '12px 14px', borderRadius: '10px', fontSize: '0.85rem', fontWeight: 700, marginBottom: '14px', lineHeight: 1.5 }}>
+                            ⛔ Tiket antrean daring ini sudah <strong>HANGUS</strong> karena melewati batas hadir (<strong>{batasHadirTiket} WITA</strong>). Kuotanya telah dialihkan untuk antrean langsung warga lokal di lokasi.
                           </div>
                         )}
 
@@ -1274,11 +1374,11 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                           )}
                         </div>
 
-                        {salahLokasi ? null : parsedScan.acara?.terkunci_waktu || String(parsedScan.acara?.status || '').toLowerCase() === 'selesai' ? (
+                        {salahLokasi || isHangus ? null : parsedScan.acara?.terkunci_waktu || String(parsedScan.acara?.status || '').toLowerCase() === 'selesai' ? (
                           <div style={{ background: '#fef2f2', color: '#991b1b', border: '1.5px solid #fca5a5', padding: '12px 16px', borderRadius: '10px', fontWeight: 700, fontSize: '0.88rem', marginTop: '14px' }}>
                             🔒 Verifikasi QR Dikunci: Jadwal kegiatan GPM ini telah berakhir ({parsedScan.acara?.jam_selesai || '-'} WITA / Selesai).
                           </div>
-                        ) : parsedScan.status_kehadiran === 'Hadir' ? (
+                        ) : isHadir ? (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '14px' }}>
                             <div className="badge-verified-done">
                               ✅ Warga ini telah diverifikasi hadir ({parsedScan.status_pengambilan === 'Sudah Diambil' ? '📦 Pangan Sudah Diambil' : '⏳ Belum Mengambil Pangan'}).
@@ -1359,13 +1459,15 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                       ) : (
                         pendaftarTerfilter.map((item) => {
                           const parsed = gpmService.parseDataPendaftar(item);
+                          const isHadir = String(parsed.status_kehadiran || '').toLowerCase() === 'hadir';
+                          const isHangus = String(parsed.status_kehadiran || '').toLowerCase() === 'hangus';
                           return (
-                            <tr key={item.id}>
-                              <td style={{ fontWeight: 800, color: '#8b1e1e' }}>
+                            <tr key={item.id} style={isHangus ? { background: '#fff5f5', opacity: 0.8 } : undefined}>
+                              <td style={{ fontWeight: 800, color: isHangus ? '#94a3b8' : '#8b1e1e' }}>
                                 #{String(parsed.nomor_antrean || 1).padStart(3, '0')}
                               </td>
                               <td>
-                                <div style={{ fontWeight: 700, color: '#1e293b' }}>{parsed.nama_bersih}</div>
+                                <div style={{ fontWeight: 700, color: '#1e293b', textDecoration: isHangus ? 'line-through' : 'none' }}>{parsed.nama_bersih}</div>
                                 <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '2px', fontFamily: 'monospace' }}>
                                   NIK: {parsed.nik && parsed.nik !== '-' ? parsed.nik : <span style={{ fontStyle: 'italic', color: '#94a3b8' }}>Tidak tercatat</span>}
                                 </div>
@@ -1385,35 +1487,46 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                                 {parsed.waktu_mendaftar ? new Date(parsed.waktu_mendaftar).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WITA' : '-'}
                               </td>
                               <td>
-                                <span className={`badge-status-attend ${parsed.status_kehadiran === 'Hadir' ? 'hadir' : 'menunggu'}`}>
-                                  {parsed.status_kehadiran === 'Hadir' ? '✓ Hadir' : 'Menunggu'}
+                                <span className={`badge-status-attend ${isHadir ? 'hadir' : isHangus ? 'hangus' : 'menunggu'}`}>
+                                  {isHadir ? '✓ Hadir' : isHangus ? '✕ Hangus' : 'Menunggu'}
                                 </span>
-                                {parsed.status_kehadiran === 'Hadir' && (
+                                {isHangus && (
+                                  <div style={{ marginTop: '4px', fontSize: '0.72rem', fontWeight: 700, color: '#991b1b' }}>
+                                    🔄 Dialihkan ke lokasi
+                                  </div>
+                                )}
+                                {isHadir && (
                                   <div style={{ marginTop: '4px', fontSize: '0.72rem', fontWeight: 700, color: item.status_pengambilan === 'Sudah Diambil' ? '#15803d' : '#b45309' }}>
                                     {item.status_pengambilan === 'Sudah Diambil' ? '📦 Sudah Diambil' : '⏳ Belum Diambil'}
                                   </div>
                                 )}
                               </td>
                               <td style={{ textAlign: 'center' }}>
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'center' }}>
-                                  <button
-                                    type="button"
-                                    className={parsed.status_kehadiran === 'Hadir' ? 'btn-cancel-attend' : 'btn-mark-attend'}
-                                    onClick={() => handleToggleKehadiranTabel(item)}
-                                  >
-                                    {parsed.status_kehadiran === 'Hadir' ? 'Batalkan' : '✓ Tandai Hadir'}
-                                  </button>
-                                  {parsed.status_kehadiran === 'Hadir' && item.status_pengambilan !== 'Sudah Diambil' && (
+                                {isHangus ? (
+                                  <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#991b1b' }}>
+                                    🔒 Terkunci
+                                  </span>
+                                ) : (
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'center' }}>
                                     <button
                                       type="button"
-                                      className="btn-mark-attend"
-                                      style={{ background: '#0369a1', fontSize: '0.72rem', padding: '4px 8px' }}
-                                      onClick={() => handleKonfirmasiPengambilan(item.id, false)}
+                                      className={isHadir ? 'btn-cancel-attend' : 'btn-mark-attend'}
+                                      onClick={() => handleToggleKehadiranTabel(item)}
                                     >
-                                      📦 Ambil Pangan
+                                      {isHadir ? 'Batalkan' : '✓ Tandai Hadir'}
                                     </button>
-                                  )}
-                                </div>
+                                    {isHadir && item.status_pengambilan !== 'Sudah Diambil' && (
+                                      <button
+                                        type="button"
+                                        className="btn-mark-attend"
+                                        style={{ background: '#0369a1', fontSize: '0.72rem', padding: '4px 8px' }}
+                                        onClick={() => handleKonfirmasiPengambilan(item.id, false)}
+                                      >
+                                        📦 Ambil Pangan
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
                               </td>
                             </tr>
                           );
@@ -1543,8 +1656,8 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
               />
             </div>
 
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <div style={{ flex: 1 }}>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <div style={{ flex: 1, minWidth: '130px' }}>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '6px' }}>
                   Jam Mulai (WITA)
                 </label>
@@ -1553,22 +1666,66 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                   required
                   className="event-input-box"
                   value={formGPM.jam_mulai}
-                  onChange={(e) => setFormGPM({ ...formGPM, jam_mulai: e.target.value })}
+                  onChange={(e) => {
+                    const jamMulaiBaru = e.target.value;
+                    setFormGPM((prev) => ({
+                      ...prev,
+                      jam_mulai: jamMulaiBaru,
+                      batas_hadir: batasHadirManual
+                        ? prev.batas_hadir
+                        : jadwalGPMService.hitungBatasHadir({ jam_mulai: jamMulaiBaru, jam_selesai: prev.jam_selesai })
+                    }));
+                  }}
                 />
               </div>
-              <div style={{ flex: 1 }}>
+              <div style={{ flex: 1, minWidth: '130px' }}>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '6px' }}>
-                  Jam Selesai (Auto-Close WITA)
+                  Jam Selesai (Tutup Otomatis WITA)
                 </label>
                 <input
                   type="time"
                   required
                   className="event-input-box"
                   value={formGPM.jam_selesai}
-                  onChange={(e) => setFormGPM({ ...formGPM, jam_selesai: e.target.value })}
+                  onChange={(e) => {
+                    const jamSelesaiBaru = e.target.value;
+                    setFormGPM((prev) => ({
+                      ...prev,
+                      jam_selesai: jamSelesaiBaru,
+                      batas_hadir: batasHadirManual
+                        ? prev.batas_hadir
+                        : jadwalGPMService.hitungBatasHadir({ jam_mulai: prev.jam_mulai, jam_selesai: jamSelesaiBaru })
+                    }));
+                  }}
                 />
               </div>
             </div>
+
+            {formGPM.mode_pendaftaran !== 'langsung' && (
+              <div className="form-field-full" style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', padding: '12px 14px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                  <div style={{ flex: 1, minWidth: '220px' }}>
+                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: '#92400e', marginBottom: '4px' }}>
+                      ⏱️ Batas Hadir Tiket Daring (WITA)
+                    </label>
+                    <p style={{ margin: 0, fontSize: '0.78rem', color: '#78350f', lineHeight: 1.45 }}>
+                      Lewat jam ini, pendaftaran daring ditutup dan tiket daring yang belum datang otomatis <strong>Hangus</strong> agar kuotanya bisa langsung dipakai warga lokal di lokasi (bawaan otomatis: 2 jam sebelum jam selesai).
+                    </p>
+                  </div>
+                  <div style={{ minWidth: '150px' }}>
+                    <input
+                      type="time"
+                      className="event-input-box"
+                      value={formGPM.batas_hadir || ''}
+                      onChange={(e) => {
+                        setBatasHadirManual(true);
+                        setFormGPM({ ...formGPM, batas_hadir: e.target.value });
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* PETA PENENTU TITIK LOKASI INTERAKTIF (KLIK LANGSUNG DI PETA) */}
             <div className="form-field-full">
@@ -1811,9 +1968,9 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                   value={formGPM.mode_pendaftaran}
                   onChange={(e) => setFormGPM({ ...formGPM, mode_pendaftaran: e.target.value })}
                 >
-                  <option value="online">🌐 Pendaftaran Online + Lokasi</option>
-                  <option value="keduanya">🔄 Online &amp; Datang Langsung</option>
-                  <option value="langsung">📍 Datang Langsung (Tanpa Daftar Online)</option>
+                  <option value="online">🌐 Pendaftaran Daring + Lokasi</option>
+                  <option value="keduanya">🔄 Daring &amp; Datang Langsung</option>
+                  <option value="langsung">📍 Datang Langsung (Tanpa Daftar Daring)</option>
                 </select>
               </div>
               <div>
@@ -1925,9 +2082,11 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                     ) : (
                       modalRiwayatDetail.pendaftar.map((p, idx) => {
                         const parsed = gpmService.parseDataPendaftar(p);
+                        const isHadir = String(parsed.status_kehadiran || '').toLowerCase() === 'hadir';
+                        const isHangus = String(parsed.status_kehadiran || '').toLowerCase() === 'hangus';
                         return (
-                          <tr key={p.id || idx}>
-                            <td style={{ fontWeight: 700, color: '#8b1e1e' }}>
+                          <tr key={p.id || idx} style={isHangus ? { background: '#fff5f5', opacity: 0.8 } : undefined}>
+                            <td style={{ fontWeight: 700, color: isHangus ? '#94a3b8' : '#8b1e1e' }}>
                               #{String(parsed.nomor_antrean || idx + 1).padStart(3, '0')}
                             </td>
                             <td>
@@ -1942,8 +2101,8 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                             <td>{parsed.nomor_telepon || '-'}</td>
                             <td><code>{parsed.kode_barcode}</code></td>
                             <td>
-                              <span className={`badge-status-attend ${parsed.status_kehadiran === 'Hadir' ? 'hadir' : 'menunggu'}`}>
-                                {parsed.status_kehadiran === 'Hadir' ? '✓ Hadir' : 'Menunggu'}
+                              <span className={`badge-status-attend ${isHadir ? 'hadir' : isHangus ? 'hangus' : 'menunggu'}`}>
+                                {isHadir ? '✓ Hadir' : isHangus ? '✕ Hangus' : 'Menunggu'}
                               </span>
                             </td>
                           </tr>
@@ -1978,7 +2137,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                   ➕ Pendaftaran Manual di Lokasi GPM
                 </h3>
                 <p style={{ margin: '4px 0 0 0', fontSize: '0.85rem', color: '#64748b' }}>
-                  Layanan petugas untuk warga yang hadir di tempat tanpa membawa HP/smartphone
+                  Layanan petugas untuk warga yang hadir di tempat tanpa membawa ponsel
                 </p>
               </div>
               <button

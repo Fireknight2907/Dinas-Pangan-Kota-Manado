@@ -40,11 +40,11 @@ export class PengajuanHargaService {
         return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
     }
 
-    // Label ramah pengguna (value DB tetap 'Diverifikasi' agar 100% kompatibel dengan constraint SQL)
+    // Label ramah pengguna (value DB tetap 'Diverifikasi'/'Draft' agar 100% kompatibel dengan constraint SQL)
     formatLabelStatus(status) {
         const s = String(status || 'Diajukan').trim();
         if (s.toLowerCase() === 'diverifikasi') return 'Disetujui';
-        if (s.toLowerCase() === 'draft') return 'Draft';
+        if (s.toLowerCase() === 'draft') return 'Draf';
         if (s.toLowerCase() === 'ditolak') return 'Ditolak';
         return 'Diajukan';
     }
@@ -342,7 +342,7 @@ export class PengajuanHargaService {
         if (itemValid.length === 0) {
             throw new Error(
                 statusFinal === 'Draft'
-                    ? 'Tambahkan minimal 1 komoditas (harga > 0) ke Daftar Harga Pangan sebelum menyimpan Draft!'
+                    ? 'Tambahkan minimal 1 komoditas (harga > 0) ke Daftar Harga Pangan sebelum menyimpan Draf!'
                     : 'Tambahkan minimal 1 komoditas (harga > 0) ke Daftar Harga Pangan sebelum mengajukan ke Kepala Bidang!'
             );
         }
@@ -695,7 +695,7 @@ export class PengajuanHargaService {
                 petugas_id: this.validasiUuidAtauNull(petugasId),
                 nama_petugas: `${namaPetugas || 'Kepala Bidang'} (Kabid)`,
                 status: 'Diverifikasi',
-                catatan_verifikasi: 'Input & publikasi langsung oleh Kepala Bidang'
+                catatan_verifikasi: 'Pencatatan & publikasi langsung oleh Kepala Bidang'
             });
             if (header && header.id) {
                 const detailPayload = itemValid.map((it) => ({

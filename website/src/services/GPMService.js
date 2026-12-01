@@ -56,60 +56,108 @@ class GPMApiService {
                 petaRingkasan.set(String(r.acara_id).toLowerCase(), {
                     total_terdaftar: Number(r.total_terdaftar) || 0,
                     total_hadir: Number(r.total_hadir) || 0,
-                    total_menunggu: Number(r.total_menunggu) || 0
+                    total_menunggu: Number(r.total_menunggu) || 0,
+                    total_hangus: Number(r.total_hangus) || 0
                 });
             }
         });
 
         const sekarangMs = Date.now();
         const perluAutoCloseIds = [];
+        const perluHangusIds = [];
 
-        const mapped = dataCloud.map((item) => {
-            const idStr = String(item.id);
-            const ringkasan = petaRingkasan.get(idStr.toLowerCase()) || {
-                total_terdaftar: 0,
-                total_hadir: 0,
-                total_menunggu: 0
-            };
+        const bangunDaftar = (peta) =>
+            dataCloud.map((item) => {
+                const idStr = String(item.id);
+                const ringkasan = peta.get(idStr.toLowerCase()) || {
+                    total_terdaftar: 0,
+                    total_hadir: 0,
+                    total_menunggu: 0,
+                    total_hangus: 0
+                };
 
-            const tanggalBersih = item.tanggal ? String(item.tanggal).split('T')[0] : '';
-            const jamMulai = jadwalGPMService.normalisasiJam(item.jam_mulai, '08:00');
-            const jamSelesai = jadwalGPMService.normalisasiJam(item.jam_selesai, '14:00');
-            const waktuSelesaiMs = jadwalGPMService.parseWaktuWITA(tanggalBersih, jamSelesai, '23:59');
+                const tanggalBersih = item.tanggal ? String(item.tanggal).split('T')[0] : '';
+                const jamMulai = jadwalGPMService.normalisasiJam(item.jam_mulai, '08:00');
+                const jamSelesai = jadwalGPMService.normalisasiJam(item.jam_selesai, '14:00');
+                const modePendaftaran = item.mode_pendaftaran || 'online';
+                const batasHadir =
+                    String(modePendaftaran).toLowerCase() === 'langsung'
+                        ? null
+                        : jadwalGPMService.hitungBatasHadir({
+                            jam_mulai: jamMulai,
+                            jam_selesai: jamSelesai,
+                            batas_hadir: item.batas_hadir
+                        });
+                const waktuSelesaiMs = jadwalGPMService.parseWaktuWITA(tanggalBersih, jamSelesai, '23:59');
+                const waktuBatasMs = batasHadir ? jadwalGPMService.parseWaktuWITA(tanggalBersih, batasHadir, '23:59') : 0;
 
-            let statusFinal = item.status || 'Aktif';
-            if (statusFinal.toLowerCase() === 'aktif' && waktuSelesaiMs > 0 && sekarangMs >= waktuSelesaiMs) {
-                statusFinal = 'Selesai';
-                perluAutoCloseIds.push(idStr);
+                let statusFinal = item.status || 'Aktif';
+                if (statusFinal.toLowerCase() === 'aktif' && waktuSelesaiMs > 0 && sekarangMs >= waktuSelesaiMs) {
+                    statusFinal = 'Selesai';
+                    perluAutoCloseIds.push(idStr);
+                } else if (
+                    statusFinal.toLowerCase() === 'aktif' &&
+                    waktuBatasMs > 0 &&
+                    sekarangMs >= waktuBatasMs &&
+                    ringkasan.total_menunggu > 0
+                ) {
+                    perluHangusIds.push(idStr);
+                }
+
+                const kuotaMaks = Math.max(0, Number(item.kuota_maksimal) || 0);
+                const terisi = ringkasan.total_terdaftar;
+
+                return {
+                    id: idStr,
+                    nama_acara: item.nama_acara || 'Acara GPM Manado',
+                    lokasi: item.lokasi || 'Kota Manado',
+                    kecamatan: item.kecamatan || 'Wenang',
+                    tanggal: tanggalBersih,
+                    jam_mulai: jamMulai,
+                    jam_selesai: jamSelesai,
+                    batas_hadir: batasHadir,
+                    latitude: Number(item.latitude) || 1.4883,
+                    longitude: Number(item.longitude) || 124.8436,
+                    kuota_maksimal: kuotaMaks,
+                    antrean_terisi: terisi,
+                    total_hadir: ringkasan.total_hadir,
+                    total_menunggu: ringkasan.total_menunggu,
+                    total_hangus: ringkasan.total_hangus,
+                    sisa_kuota: Math.max(0, kuotaMaks - terisi),
+                    komoditas_tersedia: item.komoditas_tersedia || '',
+                    deskripsi: item.deskripsi || '',
+                    mode_pendaftaran: modePendaftaran,
+                    mode_penerima: item.mode_penerima || 'individu',
+                    status: statusFinal,
+                    dibuat_pada: item.dibuat_pada || null,
+                    diperbarui_pada: item.diperbarui_pada || null
+                };
+            });
+
+        let mapped = bangunDaftar(petaRingkasan);
+
+        // Jika ada acara aktif lewat batas_hadir yang masih punya tiket Daring Menunggu, hanguskan otomatis agar kuota terbuka untuk warga lokal
+        if (perluHangusIds.length > 0) {
+            const hasilHangus = await Promise.allSettled(
+                Array.from(new Set(perluHangusIds)).map((id) => supabaseClient.tandaiHangusPendaftarDaring(id))
+            );
+            const adaBerubah = hasilHangus.some((r) => r.status === 'fulfilled' && Array.isArray(r.value) && r.value.length > 0);
+            if (adaBerubah) {
+                const ringkasanBaru = await supabaseClient.getRingkasanPendaftarGPM();
+                const petaBaru = new Map();
+                (Array.isArray(ringkasanBaru) ? ringkasanBaru : []).forEach((r) => {
+                    if (r?.acara_id) {
+                        petaBaru.set(String(r.acara_id).toLowerCase(), {
+                            total_terdaftar: Number(r.total_terdaftar) || 0,
+                            total_hadir: Number(r.total_hadir) || 0,
+                            total_menunggu: Number(r.total_menunggu) || 0,
+                            total_hangus: Number(r.total_hangus) || 0
+                        });
+                    }
+                });
+                mapped = bangunDaftar(petaBaru);
             }
-
-            const kuotaMaks = Math.max(0, Number(item.kuota_maksimal) || 0);
-            const terisi = ringkasan.total_terdaftar;
-
-            return {
-                id: idStr,
-                nama_acara: item.nama_acara || 'Acara GPM Manado',
-                lokasi: item.lokasi || 'Kota Manado',
-                kecamatan: item.kecamatan || 'Wenang',
-                tanggal: tanggalBersih,
-                jam_mulai: jamMulai,
-                jam_selesai: jamSelesai,
-                latitude: Number(item.latitude) || 1.4883,
-                longitude: Number(item.longitude) || 124.8436,
-                kuota_maksimal: kuotaMaks,
-                antrean_terisi: terisi,
-                total_hadir: ringkasan.total_hadir,
-                total_menunggu: ringkasan.total_menunggu,
-                sisa_kuota: Math.max(0, kuotaMaks - terisi),
-                komoditas_tersedia: item.komoditas_tersedia || '',
-                deskripsi: item.deskripsi || '',
-                mode_pendaftaran: item.mode_pendaftaran || 'online',
-                mode_penerima: item.mode_penerima || 'individu',
-                status: statusFinal,
-                dibuat_pada: item.dibuat_pada || null,
-                diperbarui_pada: item.diperbarui_pada || null
-            };
-        });
+        }
 
         // Jika RPC belum dimigrasi dan masih ada acara lewat jam berstatus Aktif, tutup otomatis di DB
         if (perluAutoCloseIds.length > 0) {
@@ -212,6 +260,9 @@ class GPMApiService {
         if (statusOp.sudahBerakhir) {
             throw new Error(`Pendaftaran ditutup: Kegiatan GPM "${acara.nama_acara}" telah berakhir sesuai jadwal (${acara.jam_selesai} WITA).`);
         }
+        if (jalur_pendaftaran !== 'Langsung' && statusOp.lewatBatasHadir) {
+            throw new Error(`Pendaftaran daring sudah ditutup karena melewati batas hadir (${statusOp.batasHadir} WITA). Sisa kuota kini dialihkan untuk warga yang datang langsung ke lokasi.`);
+        }
         if (statusOp.kuotaPenuh) {
             throw new Error(`Kuota antrean telah habis (${statusOp.terisi} / ${statusOp.kuotaMaks} kuota terisi). Silakan pilih lokasi GPM lain.`);
         }
@@ -240,12 +291,19 @@ class GPMApiService {
                     kecamatan: acara.kecamatan,
                     tanggal: acara.tanggal,
                     jam: `${acara.jam_mulai} - ${acara.jam_selesai} WITA`,
+                    batas_hadir: acara.batas_hadir || statusOp.batasHadir,
                     mode_penerima: acara.mode_penerima || 'individu'
                 }
             };
         } catch (errRpc) {
-            // Jika error berasal dari aturan bisnis server (kuota habis, lewat jam, NIK/KK ganda), langsung lempar ke UI!
-            if (!this.adalahErrorRpcBelumAda(errRpc)) {
+            const pesanRpc = String(errRpc?.message || '').toLowerCase();
+            // Jika RPC lama menolak kuota padahal ada slot Hangus yang sudah terbuka untuk jalur Langsung, lanjut ke fallback tervalidasi
+            const bolehFallbackHangus =
+                jalur_pendaftaran === 'Langsung' &&
+                (Number(acara.total_hangus) || 0) > 0 &&
+                statusOp.sisaKuota > 0 &&
+                pesanRpc.includes('kuota antrean telah habis');
+            if (!this.adalahErrorRpcBelumAda(errRpc) && !bolehFallbackHangus) {
                 throw new Error(String(errRpc?.message || 'Gagal mendaftar antrean GPM.').replace(/^Supabase Error:\s*/i, ''));
             }
         }
@@ -310,14 +368,22 @@ class GPMApiService {
                 kecamatan: acaraSegar.kecamatan,
                 tanggal: acaraSegar.tanggal,
                 jam: `${acaraSegar.jam_mulai} - ${acaraSegar.jam_selesai} WITA`,
+                batas_hadir: acaraSegar.batas_hadir || stSegar.batasHadir,
                 mode_penerima: acaraSegar.mode_penerima || 'individu'
             }
         };
     }
 
-    // 4. Pendaftaran Manual di Lokasi Acara oleh Petugas (Walk-In — TETAP TUNDUK PADA KUOTA & WAKTU WITA)
+    // 4. Pendaftaran Manual di Lokasi Acara oleh Petugas (Walk-In — Menyerap Kuota Normal & Kuota Hangus yang Dialihkan)
     async tambahPendaftarManual(acara_id, nama_lengkap, nomor_telepon, nik, langsungHadir = true, opsiKeluarga = null) {
         return this.ambilNomorAntrean(acara_id, nama_lengkap, nomor_telepon, nik, 'Langsung', Boolean(langsungHadir), opsiKeluarga);
+    }
+
+    // 4B. Sinkronisasi & Alihkan Kuota Tiket Daring yang Melewati Batas Hadir Menjadi Hangus
+    async alihkanKuotaHangus(acara_id) {
+        if (!acara_id) return 0;
+        const hasil = await supabaseClient.tandaiHangusPendaftarDaring(acara_id);
+        return Array.isArray(hasil) ? hasil.length : 0;
     }
 
     // 5. Petugas Mengambil Daftar Pendaftar untuk Suatu Acara (Data Riil DB)
@@ -325,20 +391,23 @@ class GPMApiService {
         const dataCloud = await supabaseClient.getPendaftarGPM(acara_id || null);
         const list = Array.isArray(dataCloud) ? dataCloud : [];
         const hadir = list.filter((p) => String(p.status_kehadiran || '').toLowerCase() === 'hadir').length;
+        const hangus = list.filter((p) => String(p.status_kehadiran || '').toLowerCase() === 'hangus').length;
+        const menunggu = list.length - hadir - hangus;
         this.cachePendaftar = list;
         return {
             sukses: true,
             total: list.length,
             statistik: {
-                total_antrean: list.length,
+                total_antrean: hadir + menunggu,
                 total_hadir: hadir,
-                total_menunggu: list.length - hadir
+                total_menunggu: menunggu,
+                total_hangus: hangus
             },
             data: list
         };
     }
 
-    // 6. Petugas Scan Barcode / QR Code (Sertakan status acara agar petugas tahu jika acara sudah berakhir/dikunci)
+    // 6. Petugas Scan Barcode / QR Code (Sertakan status acara & cek apakah tiket Hangus lewat batas hadir)
     async scanBarcode(kodeBarcode) {
         const kode = String(kodeBarcode || '').trim().toUpperCase();
         if (!kode) throw new Error('Kode QR tiket tidak boleh kosong!');
@@ -353,9 +422,21 @@ class GPMApiService {
         }
         const acara = this.cacheAcara.find((a) => String(a.id) === String(pendaftarCloud.acara_id)) || null;
         const statusOp = acara ? jadwalGPMService.hitungStatusOperasional(acara) : null;
+        const parsed = this.parseDataPendaftar(pendaftarCloud);
+
+        let statusKehadiran = parsed.status_kehadiran || 'Menunggu';
+        if (
+            String(statusKehadiran).toLowerCase() === 'menunggu' &&
+            String(parsed.jalur_pendaftaran || 'Daring').toLowerCase() === 'daring' &&
+            statusOp?.lewatBatasHadir
+        ) {
+            statusKehadiran = 'Hangus';
+            await supabaseClient.tandaiHangusPendaftarDaring(pendaftarCloud.acara_id).catch(() => []);
+        }
 
         return {
-            ...pendaftarCloud,
+            ...parsed,
+            status_kehadiran: statusKehadiran,
             acara: acara
                 ? {
                     id: acara.id,
@@ -364,6 +445,8 @@ class GPMApiService {
                     tanggal: acara.tanggal,
                     jam_mulai: acara.jam_mulai,
                     jam_selesai: acara.jam_selesai,
+                    batas_hadir: statusOp?.batasHadir || acara.batas_hadir || null,
+                    lewat_batas_hadir: Boolean(statusOp?.lewatBatasHadir),
                     status: statusOp?.sudahBerakhir ? 'Selesai' : acara.status,
                     terkunci_waktu: Boolean(statusOp?.sudahBerakhir)
                 }
@@ -371,11 +454,19 @@ class GPMApiService {
         };
     }
 
-    // 7. Petugas Verifikasi atau Batalkan Kehadiran (TERKUNCI OTOMATIS JIKA ACARA SUDAH LEWAT JAM / SELESAI)
+    // 7. Petugas Verifikasi atau Batalkan Kehadiran (TERKUNCI JIKA ACARA SELESAI ATAU TIKET SUDAH HANGUS)
     async verifikasiKehadiran(kodeBarcode, statusBaru = 'Hadir', petugasId = null) {
         const kode = String(kodeBarcode || '').trim().toUpperCase();
         if (!kode) throw new Error('Kode QR tiket tidak boleh kosong!');
         const statusFinal = String(statusBaru || '').toLowerCase() === 'menunggu' ? 'Menunggu' : 'Hadir';
+
+        // Cek apakah tiket sudah Hangus / melewati batas hadir sebelum mengizinkan verifikasi
+        const cekTiket = await this.scanBarcode(kode);
+        if (String(cekTiket?.status_kehadiran || '').toLowerCase() === 'hangus') {
+            throw new Error(
+                `Tiket antrean #${cekTiket.nomor_antrean} sudah HANGUS karena melewati batas hadir daring (${cekTiket.acara?.batas_hadir || '-'} WITA). Kuota telah dialihkan ke antrean langsung di lokasi.`
+            );
+        }
 
         try {
             const resRpc = await supabaseClient.verifikasiPendaftarGPMViaRPC(kode, statusFinal, petugasId);
@@ -387,9 +478,8 @@ class GPMApiService {
         }
 
         // Fallback jika RPC belum dimigrasi: cek dulu status & waktu WITA acara tiket tersebut
-        const tiket = await this.scanBarcode(kode);
-        if (tiket?.acara?.terkunci_waktu || String(tiket?.acara?.status || '').toLowerCase() === 'selesai') {
-            throw new Error(`Verifikasi QR dikunci: Jadwal kegiatan GPM "${tiket.acara.nama_acara}" telah berakhir.`);
+        if (cekTiket?.acara?.terkunci_waktu || String(cekTiket?.acara?.status || '').toLowerCase() === 'selesai') {
+            throw new Error(`Verifikasi QR dikunci: Jadwal kegiatan GPM "${cekTiket.acara.nama_acara}" telah berakhir.`);
         }
 
         const payload = {
@@ -480,8 +570,10 @@ class GPMApiService {
         const pendaftar = (Array.isArray(daftarPendaftar) ? daftarPendaftar : []).map((p) => this.parseDataPendaftar(p));
         const totalPendaftar = pendaftar.length;
         const totalHadir = pendaftar.filter((p) => String(p.status_kehadiran || '').toLowerCase() === 'hadir').length;
-        const totalMenunggu = totalPendaftar - totalHadir;
+        const totalHangus = pendaftar.filter((p) => String(p.status_kehadiran || '').toLowerCase() === 'hangus').length;
+        const totalMenunggu = Math.max(0, totalPendaftar - totalHadir - totalHangus);
         const totalSudahAmbil = pendaftar.filter((p) => String(p.status_pengambilan || '').toLowerCase() === 'sudah diambil').length;
+        const batasHadir = acara.batas_hadir || jadwalGPMService.hitungBatasHadir(acara);
         const kuotaMaks = Number(acara.kuota_maksimal || acara.target_kuota || 0) || 0;
         const serapan = kuotaMaks > 0 ? `${((totalHadir / kuotaMaks) * 100).toFixed(1)}%` : '0.0%';
 
@@ -521,8 +613,8 @@ class GPMApiService {
                 sel: [
                     { v: 'Nama Kegiatan GPM', s: 5 }, null,
                     { v: acara.nama_acara || '-', s: 6 }, null, null, null,
-                    { v: 'Jadwal & Jam (WITA)', s: 5 }, null,
-                    { v: `${String(acara.tanggal || '-').split('T')[0]} (${acara.jam_mulai || '08:00'} - ${acara.jam_selesai || '14:00'} WITA)`, s: 6 }, null, null, null
+                    { v: 'Jadwal & Batas Hadir', s: 5 }, null,
+                    { v: `${String(acara.tanggal || '-').split('T')[0]} (${acara.jam_mulai || '08:00'} - ${acara.jam_selesai || '14:00'} WITA • Batas Daring ${batasHadir} WITA)`, s: 6 }, null, null, null
                 ]
             },
             {
@@ -548,8 +640,8 @@ class GPMApiService {
                 sel: [
                     { v: 'Waktu Unduh Rekap', s: 5 }, null,
                     { v: waktuUnduh, s: 6 }, null, null, null,
-                    { v: 'Belum Hadir / Menunggu', s: 5 }, null,
-                    { v: `${totalMenunggu} Warga`, s: 6 }, null, null, null
+                    { v: 'Menunggu / Hangus', s: 5 }, null,
+                    { v: `${totalMenunggu} Menunggu • ${totalHangus} Hangus (Dialihkan)`, s: 6 }, null, null, null
                 ]
             },
             { tinggi: 10, sel: [] },
@@ -593,6 +685,7 @@ class GPMApiService {
                 const sTeks = zebra ? 12 : 8;
                 const sTengah = zebra ? 13 : 9;
                 const isHadir = String(p.status_kehadiran || '').toLowerCase() === 'hadir';
+                const isHangus = String(p.status_kehadiran || '').toLowerCase() === 'hangus';
                 const isDiambil = String(p.status_pengambilan || '').toLowerCase() === 'sudah diambil';
                 const rawTelp = String(p.nomor_telepon || '').trim() || '-';
                 const waktuDaftar = p.waktu_mendaftar
@@ -600,7 +693,7 @@ class GPMApiService {
                     : '-';
                 const waktuHadir = p.waktu_kehadiran
                     ? new Date(p.waktu_kehadiran).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })
-                    : (isHadir ? 'Hadir di Lokasi' : '-');
+                    : (isHadir ? 'Hadir di Lokasi' : (isHangus ? 'Hangus (Dialihkan)' : '-'));
 
                 baris.push({
                     tinggi: 21,
@@ -613,7 +706,7 @@ class GPMApiService {
                         { v: p.jalur_pendaftaran || 'Daring', t: 's', s: sTengah },
                         { v: rawTelp, t: 's', s: sTengah },
                         { v: p.kode_barcode || '-', t: 's', s: sTengah },
-                        { v: p.status_kehadiran || 'Menunggu', t: 's', s: isHadir ? 21 : 22 },
+                        { v: isHangus ? 'Hangus (Dialihkan)' : (p.status_kehadiran || 'Menunggu'), t: 's', s: isHadir ? 21 : 22 },
                         { v: p.status_pengambilan || 'Belum Diambil', t: 's', s: isDiambil ? 21 : sTengah },
                         { v: waktuDaftar, t: 's', s: sTengah },
                         { v: waktuHadir, t: 's', s: sTengah }
@@ -626,7 +719,7 @@ class GPMApiService {
         baris.push({
             tinggi: 24,
             sel: [
-                { v: `RINGKASAN: ${totalPendaftar} TERDAFTAR  |  ${totalHadir} HADIR (${serapan})  |  ${totalSudahAmbil} SUDAH AMBIL PANGAN  |  ${totalMenunggu} MENUNGGU`, s: 16 }
+                { v: `RINGKASAN: ${totalPendaftar} TOTAL  |  ${totalHadir} HADIR (${serapan})  |  ${totalSudahAmbil} SUDAH AMBIL  |  ${totalMenunggu} MENUNGGU  |  ${totalHangus} HANGUS (DIALIHKAN)`, s: 16 }
             ]
         });
         merges.push(`A${rowTotal}:L${rowTotal}`);
@@ -675,8 +768,10 @@ class GPMApiService {
         if (!acara) return false;
         const pendaftar = Array.isArray(daftarPendaftar) ? daftarPendaftar : [];
         const totalPendaftar = pendaftar.length;
-        const totalHadir = pendaftar.filter((p) => p.status_kehadiran === 'Hadir').length;
-        const totalMenunggu = totalPendaftar - totalHadir;
+        const totalHadir = pendaftar.filter((p) => String(p.status_kehadiran || '').toLowerCase() === 'hadir').length;
+        const totalHangus = pendaftar.filter((p) => String(p.status_kehadiran || '').toLowerCase() === 'hangus').length;
+        const totalMenunggu = Math.max(0, totalPendaftar - totalHadir - totalHangus);
+        const batasHadir = acara.batas_hadir || jadwalGPMService.hitungBatasHadir(acara);
 
         let csv = '\uFEFFsep=;\n';
         csv += 'LAPORAN REKAPITULASI RESMI GERAKAN PANGAN MURAH (GPM)\n';
@@ -686,6 +781,7 @@ class GPMApiService {
         csv += `Nama Kegiatan;"${(acara.nama_acara || '').replace(/"/g, '""')}"\n`;
         csv += `Lokasi Pelaksanaan;"${(acara.lokasi || '').replace(/"/g, '""')} (Kec. ${(acara.kecamatan || '').replace(/"/g, '""')})"\n`;
         csv += `Jadwal Pelaksanaan;"${acara.tanggal || '-'} (${acara.jam_mulai || '08:00'} - ${acara.jam_selesai || '13:00'} WITA)"\n`;
+        csv += `Batas Hadir Daring;"${batasHadir} WITA"\n`;
         csv += `Komoditas Disediakan;"${(acara.komoditas_tersedia || '').replace(/"/g, '""')}"\n`;
         csv += `Status Kegiatan;"${acara.status || 'Selesai'}"\n\n`;
 
@@ -694,6 +790,7 @@ class GPMApiService {
         csv += `Total Warga Mendaftar;${totalPendaftar}\n`;
         csv += `Total Warga Hadir (Terverifikasi);${totalHadir}\n`;
         csv += `Total Belum Hadir / Menunggu;${totalMenunggu}\n`;
+        csv += `Total Tiket Hangus (Dialihkan);${totalHangus}\n`;
         csv += `Waktu Unduh Rekapitulasi;"${new Date().toLocaleString('id-ID')}"\n\n`;
 
         csv += 'DATA DETAIL PENDAFTAR & ANTREAN\n';

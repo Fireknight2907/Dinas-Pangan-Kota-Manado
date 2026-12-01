@@ -40,6 +40,7 @@ CREATE TABLE acara_gpm (
     tanggal DATE NOT NULL DEFAULT CURRENT_DATE,
     jam_mulai VARCHAR(10) NOT NULL DEFAULT '08:00',
     jam_selesai VARCHAR(10) NOT NULL DEFAULT '14:00',
+    batas_hadir VARCHAR(10),
     latitude DOUBLE PRECISION NOT NULL DEFAULT 1.4883,
     longitude DOUBLE PRECISION NOT NULL DEFAULT 124.8436,
     kuota_maksimal INT NOT NULL DEFAULT 250,
@@ -464,34 +465,78 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION fn_hitung_batas_hadir(
+    p_jam_mulai TEXT,
+    p_jam_selesai TEXT,
+    p_batas_hadir TEXT DEFAULT NULL
+)
+RETURNS TIME LANGUAGE plpgsql IMMUTABLE AS $$
+DECLARE
+    v_mulai   TIME := fn_parse_jam_gpm(p_jam_mulai, TIME '08:00:00');
+    v_selesai TIME := fn_parse_jam_gpm(p_jam_selesai, TIME '14:00:00');
+    v_batas   TIME;
+    v_durasi  INTERVAL;
+BEGIN
+    IF p_batas_hadir IS NOT NULL AND TRIM(p_batas_hadir) <> '' THEN
+        v_batas := fn_parse_jam_gpm(p_batas_hadir, NULL);
+        IF v_batas IS NOT NULL AND v_batas > v_mulai AND v_batas < v_selesai THEN
+            RETURN v_batas;
+        END IF;
+    END IF;
+    IF v_selesai <= v_mulai THEN RETURN v_selesai; END IF;
+    v_durasi := v_selesai - v_mulai;
+    IF v_durasi > INTERVAL '2 hours' THEN
+        RETURN (v_selesai - INTERVAL '2 hours')::TIME;
+    END IF;
+    RETURN (v_mulai + (v_durasi / 2))::TIME;
+END;
+$$;
+
 CREATE OR REPLACE FUNCTION rpc_sinkron_status_gpm_otomatis()
 RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER AS $$
 DECLARE
     v_wita_sekarang TIMESTAMP := (NOW() AT TIME ZONE 'Asia/Makassar');
     v_jumlah_tutup  INT := 0;
+    v_jumlah_hangus INT := 0;
 BEGIN
     UPDATE acara_gpm
        SET status = 'Selesai', diperbarui_pada = CURRENT_TIMESTAMP
      WHERE LOWER(COALESCE(status, '')) = 'aktif'
        AND (tanggal + fn_parse_jam_gpm(jam_selesai, TIME '23:59:00')) <= v_wita_sekarang;
     GET DIAGNOSTICS v_jumlah_tutup = ROW_COUNT;
+
+    UPDATE pendaftar_gpm pg
+       SET status_kehadiran = 'Hangus'
+      FROM acara_gpm a
+     WHERE pg.acara_id = a.id
+       AND LOWER(COALESCE(a.status, '')) = 'aktif'
+       AND LOWER(COALESCE(a.mode_pendaftaran, 'online')) <> 'langsung'
+       AND LOWER(COALESCE(pg.jalur_pendaftaran, 'daring')) = 'daring'
+       AND LOWER(COALESCE(pg.status_kehadiran, 'menunggu')) = 'menunggu'
+       AND (a.tanggal + fn_hitung_batas_hadir(a.jam_mulai, a.jam_selesai, a.batas_hadir)) <= v_wita_sekarang;
+    GET DIAGNOSTICS v_jumlah_hangus = ROW_COUNT;
+
     RETURN JSONB_BUILD_OBJECT(
         'jumlah_ditutup', v_jumlah_tutup,
+        'jumlah_hangus', v_jumlah_hangus,
         'waktu_server_wita', TO_CHAR(v_wita_sekarang, 'YYYY-MM-DD"T"HH24:MI:SS"+08:00"')
     );
 END;
 $$;
 
+DROP FUNCTION IF EXISTS rpc_ringkasan_pendaftar_gpm();
+
 CREATE OR REPLACE FUNCTION rpc_ringkasan_pendaftar_gpm()
-RETURNS TABLE (acara_id UUID, total_terdaftar INT, total_hadir INT, total_menunggu INT)
+RETURNS TABLE (acara_id UUID, total_terdaftar INT, total_hadir INT, total_menunggu INT, total_hangus INT)
 LANGUAGE plpgsql SECURITY DEFINER AS $$
 BEGIN
     PERFORM rpc_sinkron_status_gpm_otomatis();
     RETURN QUERY
     SELECT p.acara_id,
-           COUNT(*)::INT,
+           COUNT(*) FILTER (WHERE LOWER(COALESCE(p.status_kehadiran, 'menunggu')) <> 'hangus')::INT,
            COUNT(*) FILTER (WHERE LOWER(COALESCE(p.status_kehadiran, '')) = 'hadir')::INT,
-           COUNT(*) FILTER (WHERE LOWER(COALESCE(p.status_kehadiran, '')) <> 'hadir')::INT
+           COUNT(*) FILTER (WHERE LOWER(COALESCE(p.status_kehadiran, 'menunggu')) = 'menunggu')::INT,
+           COUNT(*) FILTER (WHERE LOWER(COALESCE(p.status_kehadiran, '')) = 'hangus')::INT
       FROM pendaftar_gpm p
      GROUP BY p.acara_id;
 END;
@@ -517,6 +562,8 @@ DECLARE
     v_acara RECORD;
     v_wita_sekarang TIMESTAMP := (NOW() AT TIME ZONE 'Asia/Makassar');
     v_waktu_selesai TIMESTAMP;
+    v_jam_batas TIME;
+    v_waktu_batas TIMESTAMP;
     v_terisi INT;
     v_nomor_baru INT;
     v_nik_bersih TEXT := REGEXP_REPLACE(COALESCE(p_nik, ''), '[^0-9]', '', 'g');
@@ -548,6 +595,22 @@ BEGIN
     IF LOWER(COALESCE(v_acara.status, '')) <> 'aktif' THEN
         RAISE EXCEPTION 'Pendaftaran ditutup: Kegiatan GPM "%" sudah berstatus Selesai/Terkunci.', v_acara.nama_acara;
     END IF;
+
+    IF LOWER(COALESCE(v_acara.mode_pendaftaran, 'online')) <> 'langsung' THEN
+        v_jam_batas := fn_hitung_batas_hadir(v_acara.jam_mulai, v_acara.jam_selesai, v_acara.batas_hadir);
+        v_waktu_batas := v_acara.tanggal + v_jam_batas;
+        IF v_wita_sekarang >= v_waktu_batas THEN
+            UPDATE pendaftar_gpm
+               SET status_kehadiran = 'Hangus'
+             WHERE pendaftar_gpm.acara_id = p_acara_id
+               AND LOWER(COALESCE(pendaftar_gpm.jalur_pendaftaran, 'daring')) = 'daring'
+               AND LOWER(COALESCE(pendaftar_gpm.status_kehadiran, 'menunggu')) = 'menunggu';
+            IF v_jalur_bersih = 'Daring' THEN
+                RAISE EXCEPTION 'Pendaftaran daring sudah ditutup karena melewati batas hadir (% WITA). Sisa kuota kini dialihkan untuk warga yang datang langsung ke lokasi.', TO_CHAR(v_jam_batas, 'HH24:MI');
+            END IF;
+        END IF;
+    END IF;
+
     IF EXISTS (SELECT 1 FROM pendaftar_gpm pg WHERE pg.acara_id = p_acara_id AND pg.nik = v_nik_bersih) THEN
         RAISE EXCEPTION 'Pendaftaran ditolak: NIK (%) sudah terdaftar pada kegiatan GPM ini! Satu NIK hanya berlaku untuk 1 nomor antrean.', v_nik_bersih;
     END IF;
@@ -564,9 +627,12 @@ BEGIN
         END IF;
     END IF;
 
-    SELECT COUNT(*)::INT INTO v_terisi FROM pendaftar_gpm pg WHERE pg.acara_id = p_acara_id;
+    SELECT COUNT(*)::INT INTO v_terisi
+      FROM pendaftar_gpm pg
+     WHERE pg.acara_id = p_acara_id
+       AND LOWER(COALESCE(pg.status_kehadiran, 'menunggu')) <> 'hangus';
     IF v_terisi >= COALESCE(v_acara.kuota_maksimal, 0) THEN
-        RAISE EXCEPTION 'Kuota antrean telah habis (% / % kuota terisi). Silakan pilih lokasi GPM lain atau hubungi Kepala Bidang untuk penambahan kuota.', v_terisi, COALESCE(v_acara.kuota_maksimal, 0);
+        RAISE EXCEPTION 'Kuota antrean telah habis (% / % kuota aktif terisi). Silakan pilih lokasi GPM lain atau hubungi Kepala Bidang untuk penambahan kuota.', v_terisi, COALESCE(v_acara.kuota_maksimal, 0);
     END IF;
 
     SELECT COALESCE(MAX(pg.nomor_antrean), 0) + 1 INTO v_nomor_baru FROM pendaftar_gpm pg WHERE pg.acara_id = p_acara_id;
@@ -615,10 +681,16 @@ DECLARE
     v_acara RECORD;
     v_wita_sekarang TIMESTAMP := (NOW() AT TIME ZONE 'Asia/Makassar');
     v_waktu_selesai TIMESTAMP;
+    v_jam_batas TIME;
+    v_waktu_batas TIMESTAMP;
     v_status_final TEXT := CASE WHEN LOWER(COALESCE(p_status_baru, '')) = 'menunggu' THEN 'Menunggu' ELSE 'Hadir' END;
 BEGIN
     SELECT * INTO v_pendaftar FROM pendaftar_gpm pg WHERE UPPER(TRIM(pg.kode_barcode)) = UPPER(TRIM(COALESCE(p_kode_barcode, ''))) LIMIT 1 FOR UPDATE;
     IF NOT FOUND THEN RAISE EXCEPTION 'Tiket dengan kode QR "%" tidak ditemukan di basis data.', p_kode_barcode; END IF;
+
+    IF LOWER(COALESCE(v_pendaftar.status_kehadiran, '')) = 'hangus' THEN
+        RAISE EXCEPTION 'Tiket antrean #% atas nama "%" sudah HANGUS karena melewati batas hadir daring. Kuota telah dialihkan ke antrean langsung di lokasi.', v_pendaftar.nomor_antrean, v_pendaftar.nama_pendaftar;
+    END IF;
 
     IF v_status_final = 'Hadir' AND LOWER(COALESCE(v_pendaftar.status_kehadiran, '')) = 'hadir' THEN
         RAISE EXCEPTION 'Tiket antrean #% atas nama "%" sudah pernah diverifikasi Hadir sebelumnya.', v_pendaftar.nomor_antrean, v_pendaftar.nama_pendaftar;
@@ -635,6 +707,18 @@ BEGIN
         END IF;
         IF LOWER(COALESCE(v_acara.status, '')) <> 'aktif' THEN
             RAISE EXCEPTION 'Verifikasi QR dikunci: Kegiatan GPM "%" sudah ditutup/selesai.', v_acara.nama_acara;
+        END IF;
+
+        IF v_status_final = 'Hadir'
+           AND LOWER(COALESCE(v_acara.mode_pendaftaran, 'online')) <> 'langsung'
+           AND LOWER(COALESCE(v_pendaftar.jalur_pendaftaran, 'daring')) = 'daring'
+           AND LOWER(COALESCE(v_pendaftar.status_kehadiran, 'menunggu')) = 'menunggu' THEN
+            v_jam_batas := fn_hitung_batas_hadir(v_acara.jam_mulai, v_acara.jam_selesai, v_acara.batas_hadir);
+            v_waktu_batas := v_acara.tanggal + v_jam_batas;
+            IF v_wita_sekarang >= v_waktu_batas THEN
+                UPDATE pendaftar_gpm SET status_kehadiran = 'Hangus' WHERE pendaftar_gpm.id = v_pendaftar.id;
+                RAISE EXCEPTION 'Tiket antrean #% atas nama "%" sudah HANGUS karena melewati batas hadir daring (% WITA). Kuota telah dialihkan ke antrean langsung di lokasi.', v_pendaftar.nomor_antrean, v_pendaftar.nama_pendaftar, TO_CHAR(v_jam_batas, 'HH24:MI');
+            END IF;
         END IF;
     END IF;
 
@@ -710,9 +794,12 @@ BEGIN
         END IF;
         RAISE EXCEPTION 'Kuota tidak dapat diubah karena kegiatan GPM sudah berakhir/selesai.';
     END IF;
-    SELECT COUNT(*)::INT INTO v_terisi FROM pendaftar_gpm pg WHERE pg.acara_id = p_acara_id;
+    SELECT COUNT(*)::INT INTO v_terisi
+      FROM pendaftar_gpm pg
+     WHERE pg.acara_id = p_acara_id
+       AND LOWER(COALESCE(pg.status_kehadiran, 'menunggu')) <> 'hangus';
     IF p_kuota_baru < v_terisi THEN
-        RAISE EXCEPTION 'Kuota baru (%) tidak boleh lebih kecil dari jumlah warga yang sudah terdaftar saat ini (%).', p_kuota_baru, v_terisi;
+        RAISE EXCEPTION 'Kuota baru (%) tidak boleh lebih kecil dari jumlah antrean aktif saat ini (%).', p_kuota_baru, v_terisi;
     END IF;
     RETURN QUERY
     UPDATE acara_gpm a SET kuota_maksimal = p_kuota_baru, diperbarui_pada = CURRENT_TIMESTAMP WHERE a.id = p_acara_id

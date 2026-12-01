@@ -143,7 +143,7 @@ export default function LoginPortal({ onLoginSukses, onKembaliKePublik }) {
         <form onSubmit={handleLogin} className="login-form-body">
           {/* Input Nama Pengguna / Email */}
           <div className="login-input-group">
-            <label className="login-input-label">NAMA PENGGUNA / EMAIL</label>
+            <label className="login-input-label">NAMA PENGGUNA / SUREL</label>
             <div className="input-with-icon">
               <span className="input-icon">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -155,7 +155,7 @@ export default function LoginPortal({ onLoginSukses, onKembaliKePublik }) {
                 type="text"
                 required
                 className="login-input-field"
-                placeholder="Nama pengguna atau email"
+                placeholder="Nama pengguna atau surel"
                 value={emailUsername}
                 onChange={(e) => setEmailUsername(e.target.value)}
               />

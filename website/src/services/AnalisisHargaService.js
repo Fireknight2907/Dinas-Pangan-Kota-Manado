@@ -1,13 +1,17 @@
 // ===================================================================================
 // Modul Analisis & Penyaringan Harga Pangan Publik (OOP)
 // Fungsi: Menormalisasi satuan (terkunci per 1 unit Master Satuan), pencarian pintar
-//         multi-kata & sinonim lokal, ekstraksi kelompok induk & sub-varian otomatis,
-//         pengelompokan komoditas lintas pasar (pasar termurah & termahal), penyusunan
-//         matriks tabel perbandingan pasar, serta statistik murni dari basis data DB.
+//         multi-kata & sinonim lokal, filter bertingkat 3 level (Kategori -> Kelompok
+//         Induk -> Varian Komoditas), filter wilayah bertingkat (Kecamatan -> Pasar),
+//         pengelompokan komoditas lintas pasar (Termurah -> Termahal), algoritma
+//         popularitas "Paling Banyak Dicari", serta matriks perbandingan pasar dinamis.
 // ===================================================================================
 
+import { pelacakPopularitasService } from './PelacakPopularitasService.js';
+
 export class AnalisisHargaService {
-    constructor() {
+    constructor(pelacakPopularitas = pelacakPopularitasService) {
+        this.pelacakPopularitas = pelacakPopularitas;
         this.kategoriBaku = ['Bahan Pokok', 'Hewani', 'Sayuran', 'Buah', 'Lainnya'];
         // Kamus sinonim lokal Kota Manado & istilah umum masyarakat untuk pencarian pintar
         this.aturanSinonimLokal = [
@@ -20,14 +24,16 @@ export class AnalisisHargaService {
             { cocok: ['curah'], tambah: 'biasa kiloan' },
             { cocok: ['terigu'], tambah: 'tepung gandum segitiga' },
             { cocok: ['telur'], tambah: 'baki ras ayam' },
-            { cocok: ['gula'], tambah: 'putih kristal manis' },
-            { cocok: ['ikan'], tambah: 'laut segar tongkol cakalang deho' },
-            { cocok: ['ayam'], tambah: 'daging potong ras broiler' },
-            { cocok: ['sapi'], tambah: 'daging segar murni paha' }
+            { cocok: ['gula'], tambah: 'putih kristal manis aren' },
+            { cocok: ['ikan'], tambah: 'laut segar tongkol cakalang deho roa tuna' },
+            { cocok: ['ayam'], tambah: 'daging potong ras broiler kampung' },
+            { cocok: ['sapi'], tambah: 'daging segar murni paha' },
+            { cocok: ['pisang'], tambah: 'goroho sepatu ambon' },
+            { cocok: ['lemon cui'], tambah: 'jeruk nipis kalamansi dabu' }
         ];
     }
 
-    // Membangun peta cepat Master Komoditas (induk, sinonim, satuan bawaan, prioritas)
+    // Membangun peta cepat Master Komoditas (induk, sinonim, satuan bawaan)
     buatPetaMasterKomoditas(daftarMasterKomoditas = []) {
         const peta = new Map();
         (Array.isArray(daftarMasterKomoditas) ? daftarMasterKomoditas : []).forEach((mk) => {
@@ -37,7 +43,62 @@ export class AnalisisHargaService {
         return peta;
     }
 
-    // Menentukan komoditas induk (kelompok) untuk pengelompokan & chip sub-varian otomatis
+    // Membangun peta nama pasar (lowercase) -> nama kecamatan resmi dari Master Pasar
+    buatPetaPasarKeKecamatan(daftarPasarLengkap = []) {
+        const peta = new Map();
+        (Array.isArray(daftarPasarLengkap) ? daftarPasarLengkap : []).forEach((p) => {
+            const nama = String(p?.nama_pasar || '').toLowerCase().trim();
+            const kec = String(p?.kecamatan || '').trim();
+            if (nama && kec) peta.set(nama, kec);
+        });
+        return peta;
+    }
+
+    // Mengekstrak daftar kecamatan aktif yang memiliki pasar terverifikasi
+    ekstrakDaftarKecamatanAktif(daftarTerbit = [], daftarPasarLengkap = []) {
+        const setPasarAktif = new Set(this.ekstrakDaftarPasarUnik(daftarTerbit).map((p) => p.toLowerCase()));
+        const petaKec = new Map();
+
+        (Array.isArray(daftarPasarLengkap) ? daftarPasarLengkap : []).forEach((p) => {
+            const namaPasar = String(p?.nama_pasar || '').trim();
+            const kec = String(p?.kecamatan || '').trim();
+            if (!namaPasar || !kec) return;
+            if (setPasarAktif.size > 0 && !setPasarAktif.has(namaPasar.toLowerCase())) return;
+            if (!petaKec.has(kec)) {
+                petaKec.set(kec, new Set());
+            }
+            petaKec.get(kec).add(namaPasar);
+        });
+
+        return Array.from(petaKec.entries())
+            .map(([kecamatan, setPasar]) => ({
+                kecamatan,
+                daftarPasar: Array.from(setPasar).sort((a, b) => a.localeCompare(b, 'id-ID')),
+                jumlahPasar: setPasar.size
+            }))
+            .sort((a, b) => a.kecamatan.localeCompare(b.kecamatan, 'id-ID'));
+    }
+
+    // Mengekstrak pasar yang tersedia HANYA pada kecamatan terpilih (cascading Kecamatan -> Pasar)
+    ekstrakPasarDiKecamatan(daftarTerbit = [], daftarPasarLengkap = [], kecamatanAktif = 'Semua') {
+        const daftarPasarAktif = this.ekstrakDaftarPasarUnik(daftarTerbit);
+        const petaPasarKec = this.buatPetaPasarKeKecamatan(daftarPasarLengkap);
+        const targetKec = String(kecamatanAktif || 'Semua').trim().toLowerCase();
+
+        const daftar = daftarPasarAktif
+            .map((namaPasar) => ({
+                nama_pasar: namaPasar,
+                kecamatan: petaPasarKec.get(namaPasar.toLowerCase()) || ''
+            }))
+            .filter((item) => {
+                if (targetKec === 'semua') return true;
+                return item.kecamatan.toLowerCase() === targetKec;
+            });
+
+        return daftar.sort((a, b) => a.nama_pasar.localeCompare(b.nama_pasar, 'id-ID'));
+    }
+
+    // Menentukan komoditas induk (kelompok) untuk dropdown Level 2
     tentukanKelompokKomoditas(item, petaMaster = null) {
         const nama = String(item?.nama_komoditas || '').trim();
         const kunci = this.kunciKomoditas(nama);
@@ -55,20 +116,23 @@ export class AnalisisHargaService {
         if (rendah.includes('bawang')) return 'Bawang';
         if (rendah.includes('telur')) return 'Telur';
         if (rendah.includes('daging') || rendah.includes('ayam') || rendah.includes('sapi')) return 'Daging';
-        if (rendah.includes('ikan') || rendah.includes('tongkol') || rendah.includes('cakalang') || rendah.includes('tuna') || rendah.includes('deho')) return 'Ikan';
+        if (rendah.includes('ikan') || rendah.includes('tongkol') || rendah.includes('cakalang') || rendah.includes('tuna') || rendah.includes('deho') || rendah.includes('roa')) return 'Ikan';
         if (rendah.includes('tepung') || rendah.includes('terigu')) return 'Tepung';
+        if (rendah.includes('pisang')) return 'Pisang';
+        if (rendah.includes('jeruk') || rendah.includes('lemon')) return 'Jeruk';
 
         const kataPertama = nama.split(/\s+/)[0] || 'Lainnya';
         return kataPertama.charAt(0).toUpperCase() + kataPertama.slice(1).toLowerCase();
     }
 
     // Membangun teks indeks gabungan (nama + induk + kategori + pasar + sinonim DB + sinonim lokal)
-    bangunTeksPencarian(item, petaMaster = null) {
+    bangunTeksPencarian(item, petaMaster = null, petaPasarKecamatan = null) {
         const nama = String(item?.nama_komoditas || '');
         const kunci = this.kunciKomoditas(nama);
         const master = petaMaster?.get(kunci);
         const kelompok = this.tentukanKelompokKomoditas(item, petaMaster);
-        const dasar = `${nama} ${kelompok} ${item?.kategori || ''} ${item?.nama_pasar || ''} ${master?.kata_kunci || ''}`.toLowerCase();
+        const kecPasar = petaPasarKecamatan?.get(String(item?.nama_pasar || '').toLowerCase().trim()) || '';
+        const dasar = `${nama} ${kelompok} ${item?.kategori || ''} ${item?.nama_pasar || ''} ${kecPasar} ${master?.kata_kunci || ''}`.toLowerCase();
 
         const tambahanSinonim = [];
         this.aturanSinonimLokal.forEach((aturan) => {
@@ -96,7 +160,6 @@ export class AnalisisHargaService {
             return `1 ${u.charAt(0).toUpperCase() + u.slice(1)}`;
         }
 
-        // Jika masih ada data lama tanpa angka 1 di depan (misal "baki", "ikat")
         if (!/^\d/.test(bersih)) {
             return `1 ${bersih.charAt(0).toUpperCase() + bersih.slice(1)}`;
         }
@@ -112,42 +175,6 @@ export class AnalisisHargaService {
             labelStandar: teksSatuan,
             perluKonversi: false
         };
-    }
-
-    // Menentukan skor prioritas tampil (angka kecil = lebih utama bagi masyarakat)
-    // Mengutamakan kolom 'prioritas_tampil' dari DB -> Master Komoditas -> urutan pangan pokok strategis Bapanas
-    tentukanPrioritasKomoditas(item, petaMaster = null) {
-        const nilaiDB = Number(item?.prioritas_tampil);
-        if (Number.isFinite(nilaiDB) && nilaiDB > 0 && nilaiDB !== 50) {
-            return nilaiDB;
-        }
-
-        const master = petaMaster?.get(this.kunciKomoditas(item?.nama_komoditas));
-        const nilaiMaster = Number(master?.prioritas_tampil);
-        if (Number.isFinite(nilaiMaster) && nilaiMaster > 0 && nilaiMaster !== 50) {
-            return nilaiMaster;
-        }
-
-        const nama = (item?.nama_komoditas || '').toLowerCase();
-        if (nama.includes('beras')) return 10;
-        if (nama.includes('minyak')) return 15;
-        if (nama.includes('gula')) return 20;
-        if (nama.includes('cabai') || nama.includes('rica')) return 22;
-        if (nama.includes('bawang merah')) return 25;
-        if (nama.includes('bawang putih')) return 26;
-        if (nama.includes('telur')) return 30;
-        if (nama.includes('ayam')) return 35;
-        if (nama.includes('ikan')) return 36;
-        if (nama.includes('sapi') || nama.includes('daging')) return 40;
-        if (nama.includes('tepung')) return 42;
-        if (nama.includes('kedelai')) return 44;
-
-        const kat = (item?.kategori || '').toLowerCase();
-        if (kat === 'bahan pokok') return 48;
-        if (kat === 'hewani') return 52;
-        if (kat === 'sayuran') return 55;
-        if (kat === 'buah') return 60;
-        return Number.isFinite(nilaiDB) && nilaiDB > 0 ? nilaiDB : 70;
     }
 
     // Kunci unik nama komoditas untuk pengelompokan lintas pasar
@@ -219,7 +246,6 @@ export class AnalisisHargaService {
             return { petaPasar, petaKomoditas };
         }
 
-        // Pastikan urut dari yang paling baru dicatat
         const terurut = [...daftarRiwayat].sort(
             (a, b) => new Date(b.dicatat_pada || 0).getTime() - new Date(a.dicatat_pada || 0).getTime()
         );
@@ -251,8 +277,14 @@ export class AnalisisHargaService {
         return { petaPasar, petaKomoditas };
     }
 
-    // Menghitung jumlah komoditas riil per kategori (menyesuaikan pasar yang dipilih, tanggal & mode tampilan)
-    hitungStatistikKategori(daftarTerbit = [], pasarTerpilih = [], modeTampilan = 'ringkasan', tanggalFilter = 'Semua') {
+    // Menghitung jumlah komoditas riil per kategori (mengikuti filter Kecamatan, Pasar & mode tampilan)
+    hitungStatistikKategori(
+        daftarTerbit = [],
+        pasarTerpilih = [],
+        modeTampilan = 'ringkasan',
+        kecamatanAktif = 'Semua',
+        petaPasarKecamatan = null
+    ) {
         const hitungan = {
             Semua: 0,
             'Bahan Pokok': 0,
@@ -262,16 +294,14 @@ export class AnalisisHargaService {
             Lainnya: 0
         };
 
-        const setPasarFilter = new Set((pasarTerpilih || []).map((p) => p.toLowerCase()));
-        const tglFilter = String(tanggalFilter || 'Semua').trim();
-        const tersaring = (Array.isArray(daftarTerbit) ? daftarTerbit : []).filter((item) => {
-            if (setPasarFilter.size > 0 && !setPasarFilter.has((item?.nama_pasar || '').toLowerCase())) {
-                return false;
-            }
-            if (tglFilter !== 'Semua' && (item?.tanggal_penetapan || '').trim() !== tglFilter) {
-                return false;
-            }
-            return true;
+        const tersaring = this.saringBarisDasar(daftarTerbit, {
+            kategori: 'Semua',
+            kelompokAktif: 'Semua',
+            varianAktif: 'Semua',
+            pencarian: '',
+            kecamatanAktif,
+            pasarTerpilih,
+            petaPasarKecamatan
         });
 
         if (modeTampilan === 'ringkasan' || modeTampilan === 'matriks') {
@@ -301,35 +331,39 @@ export class AnalisisHargaService {
         return hitungan;
     }
 
-    // Memfilter baris dasar berdasarkan kategori, kelompok induk, sub-varian, pencarian pintar (multi-kata + sinonim), & multi-select pasar
+    // Memfilter baris dasar berdasarkan 3-level kategori, 2-level wilayah (Kecamatan -> Pasar), & pencarian pintar
     saringBarisDasar(
         daftarTerbit = [],
         {
             kategori = 'Semua',
             pencarian = '',
+            kecamatanAktif = 'Semua',
             pasarTerpilih = [],
             kelompokAktif = 'Semua',
             varianAktif = 'Semua',
-            tanggalFilter = 'Semua',
-            petaMaster = null
+            petaMaster = null,
+            petaPasarKecamatan = null
         } = {}
     ) {
-        const setPasar = new Set((pasarTerpilih || []).map((p) => p.toLowerCase()));
+        const setPasar = new Set((pasarTerpilih || []).map((p) => String(p || '').toLowerCase().trim()));
+        const kecFilter = String(kecamatanAktif || 'Semua').toLowerCase().trim();
         const tokenCari = String(pencarian || '')
             .toLowerCase()
             .trim()
             .split(/\s+/)
             .filter(Boolean);
-        const katFilter = String(kategori || 'Semua').toLowerCase();
-        const kelFilter = String(kelompokAktif || 'Semua').toLowerCase();
-        const varFilter = String(varianAktif || 'Semua').toLowerCase();
-        const tglFilter = String(tanggalFilter || 'Semua').trim();
+        const katFilter = String(kategori || 'Semua').toLowerCase().trim();
+        const kelFilter = String(kelompokAktif || 'Semua').toLowerCase().trim();
+        const varFilter = String(varianAktif || 'Semua').toLowerCase().trim();
 
         return (Array.isArray(daftarTerbit) ? daftarTerbit : []).filter((item) => {
-            if (setPasar.size > 0 && !setPasar.has((item?.nama_pasar || '').toLowerCase())) {
-                return false;
+            const namaPasarLower = String(item?.nama_pasar || '').toLowerCase().trim();
+
+            if (kecFilter !== 'semua' && petaPasarKecamatan) {
+                const kecItem = String(petaPasarKecamatan.get(namaPasarLower) || '').toLowerCase().trim();
+                if (kecItem !== kecFilter) return false;
             }
-            if (tglFilter !== 'Semua' && (item?.tanggal_penetapan || '').trim() !== tglFilter) {
+            if (setPasar.size > 0 && !setPasar.has(namaPasarLower)) {
                 return false;
             }
             if (katFilter !== 'semua') {
@@ -349,81 +383,85 @@ export class AnalisisHargaService {
                 if (this.kunciKomoditas(item?.nama_komoditas) !== varFilter) return false;
             }
             if (tokenCari.length > 0) {
-                const teksGabungan = this.bangunTeksPencarian(item, petaMaster);
+                const teksGabungan = this.bangunTeksPencarian(item, petaMaster, petaPasarKecamatan);
                 if (!tokenCari.every((token) => teksGabungan.includes(token))) return false;
             }
             return true;
         });
     }
 
-    // Mengekstrak daftar kelompok komoditas induk (Beras, Minyak Goreng, Cabai, Bawang, dll.) murni dari data terbit DB
+    // Mengekstrak opsi Dropdown Level 2: Kelompok Komoditas Induk (Beras, Gula, Minyak Goreng, dll.)
     ekstrakKelompokInduk(
         daftarTerbit = [],
-        { kategori = 'Semua', pasarTerpilih = [], tanggalFilter = 'Semua', petaMaster = null } = {}
+        {
+            kategori = 'Semua',
+            kecamatanAktif = 'Semua',
+            pasarTerpilih = [],
+            petaMaster = null,
+            petaPasarKecamatan = null
+        } = {}
     ) {
         const baris = this.saringBarisDasar(daftarTerbit, {
             kategori,
+            kecamatanAktif,
             pasarTerpilih,
             kelompokAktif: 'Semua',
             varianAktif: 'Semua',
-            tanggalFilter,
             pencarian: '',
-            petaMaster
+            petaMaster,
+            petaPasarKecamatan
         });
 
         const petaKelompok = new Map();
         baris.forEach((item) => {
             const kelompok = this.tentukanKelompokKomoditas(item, petaMaster);
             const kunciVar = this.kunciKomoditas(item?.nama_komoditas);
-            const prioritas = this.tentukanPrioritasKomoditas(item, petaMaster);
             if (!petaKelompok.has(kelompok)) {
                 petaKelompok.set(kelompok, {
                     kelompok,
+                    kategori: item?.kategori || 'Bahan Pokok',
                     varianSet: new Set([kunciVar]),
-                    jumlahData: 1,
-                    prioritas
+                    jumlahData: 1
                 });
             } else {
                 const entri = petaKelompok.get(kelompok);
                 entri.varianSet.add(kunciVar);
                 entri.jumlahData += 1;
-                entri.prioritas = Math.min(entri.prioritas, prioritas);
             }
         });
 
         return Array.from(petaKelompok.values())
             .map((e) => ({
                 kelompok: e.kelompok,
+                kategori: e.kategori,
                 jumlahVarian: e.varianSet.size,
-                jumlahData: e.jumlahData,
-                prioritas: e.prioritas
+                jumlahData: e.jumlahData
             }))
-            .sort((a, b) => {
-                if (a.prioritas !== b.prioritas) return a.prioritas - b.prioritas;
-                return a.kelompok.localeCompare(b.kelompok, 'id-ID');
-            });
+            .sort((a, b) => a.kelompok.localeCompare(b.kelompok, 'id-ID'));
     }
 
-    // Mengekstrak daftar sub-varian otomatis (misal saat cari "beras" atau pilih induk "Beras" -> SPHP, Medium, Premium)
+    // Mengekstrak opsi Dropdown Level 3: Jenis / Varian Komoditas (misal Beras -> SPHP, Medium, Premium, dll.)
     ekstrakSubVarian(
         daftarTerbit = [],
         {
             kategori = 'Semua',
             pencarian = '',
+            kecamatanAktif = 'Semua',
             pasarTerpilih = [],
             kelompokAktif = 'Semua',
-            tanggalFilter = 'Semua',
-            petaMaster = null
+            petaMaster = null,
+            petaPasarKecamatan = null
         } = {}
     ) {
         const baris = this.saringBarisDasar(daftarTerbit, {
             kategori,
             pencarian,
+            kecamatanAktif,
             pasarTerpilih,
             kelompokAktif,
             varianAktif: 'Semua',
-            tanggalFilter,
-            petaMaster
+            petaMaster,
+            petaPasarKecamatan
         });
 
         const petaVarian = new Map();
@@ -432,7 +470,6 @@ export class AnalisisHargaService {
             if (!kunci) return;
             const harga = Number(item?.harga) || 0;
             const satuan = this.normalisasiSatuan(item?.satuan);
-            const prioritas = this.tentukanPrioritasKomoditas(item, petaMaster);
             const kelompok = this.tentukanKelompokKomoditas(item, petaMaster);
             const pasar = String(item?.nama_pasar || '').trim();
 
@@ -443,8 +480,7 @@ export class AnalisisHargaService {
                     kelompok,
                     satuan,
                     hargaMin: harga,
-                    pasarSet: new Set(pasar ? [pasar] : []),
-                    prioritas
+                    pasarSet: new Set(pasar ? [pasar] : [])
                 });
             } else {
                 const entri = petaVarian.get(kunci);
@@ -452,7 +488,6 @@ export class AnalisisHargaService {
                     entri.hargaMin = harga;
                 }
                 if (pasar) entri.pasarSet.add(pasar);
-                entri.prioritas = Math.min(entri.prioritas, prioritas);
             }
         });
 
@@ -463,40 +498,40 @@ export class AnalisisHargaService {
                 kelompok: e.kelompok,
                 satuan: e.satuan,
                 hargaMin: e.hargaMin,
-                jumlahPasar: e.pasarSet.size,
-                prioritas: e.prioritas
+                jumlahPasar: e.pasarSet.size
             }))
             .sort((a, b) => {
-                if (a.prioritas !== b.prioritas) return a.prioritas - b.prioritas;
                 if (a.hargaMin !== b.hargaMin) return a.hargaMin - b.hargaMin;
                 return a.nama_komoditas.localeCompare(b.nama_komoditas, 'id-ID');
             });
     }
 
     // Mengelompokkan data harga pangan lintas pasar menjadi kartu ringkasan komoditas cerdas
-    // Langsung menentukan pasar termurah, pasar termahal, rentang harga, rata-rata, dan urutan
+    // Default urutan: Termurah -> Termahal; mendukung Paling Banyak Dicari (Algoritma PelacakPopularitasService)
     kelompokkanPerKomoditas(
         daftarTerbit = [],
         {
             kategori = 'Semua',
             pencarian = '',
+            kecamatanAktif = 'Semua',
             pasarTerpilih = [],
             kelompokAktif = 'Semua',
             varianAktif = 'Semua',
-            tanggalFilter = 'Semua',
-            urutkan = 'prioritas',
+            urutkan = 'termurah',
             petaDelta = null,
-            petaMaster = null
+            petaMaster = null,
+            petaPasarKecamatan = null
         } = {}
     ) {
         const barisTersaring = this.saringBarisDasar(daftarTerbit, {
             kategori,
             pencarian,
+            kecamatanAktif,
             pasarTerpilih,
             kelompokAktif,
             varianAktif,
-            tanggalFilter,
-            petaMaster
+            petaMaster,
+            petaPasarKecamatan
         });
         const grupMap = new Map();
 
@@ -506,11 +541,12 @@ export class AnalisisHargaService {
             const norm = this.hitungHargaStandar(item.harga, satuanRapi);
             const deltaItem = petaDelta?.petaPasar?.get(this.kunciKomoditasPasar(item.nama_komoditas, item.nama_pasar)) || null;
             const kelompok = this.tentukanKelompokKomoditas(item, petaMaster);
-            const prioritas = this.tentukanPrioritasKomoditas(item, petaMaster);
+            const kecamatanPasar = petaPasarKecamatan?.get(String(item.nama_pasar || '').toLowerCase().trim()) || '';
 
             const entriPasar = {
                 ...item,
                 kelompok,
+                kecamatanPasar,
                 harga: Number(item.harga) || 0,
                 satuan: satuanRapi,
                 hargaStandar: norm.hargaStandar,
@@ -525,18 +561,14 @@ export class AnalisisHargaService {
                     kelompok,
                     nama_komoditas: item.nama_komoditas,
                     kategori: item.kategori || 'Bahan Pokok',
-                    prioritas,
                     daftarPasarItem: [entriPasar]
                 });
             } else {
-                const grup = grupMap.get(kunci);
-                grup.daftarPasarItem.push(entriPasar);
-                grup.prioritas = Math.min(grup.prioritas, prioritas);
+                grupMap.get(kunci).daftarPasarItem.push(entriPasar);
             }
         });
 
         const hasil = Array.from(grupMap.values()).map((grup) => {
-            // Urutkan pasar di dalam komoditas dari TERMURAH ke TERMAHAL berdasarkan harga standar
             const pasarTerurut = [...grup.daftarPasarItem].sort((a, b) => {
                 if (a.hargaStandar !== b.hargaStandar) return a.hargaStandar - b.hargaStandar;
                 return a.harga - b.harga;
@@ -550,15 +582,15 @@ export class AnalisisHargaService {
             const rataAsli = Math.round(
                 pasarTerurut.reduce((acc, p) => acc + p.harga, 0) / pasarTerurut.length
             );
-            const totalDilihat = pasarTerurut.reduce((acc, p) => acc + (Number(p.jumlah_dilihat) || 0), 0);
 
-            // Ambil tanggal pembaruan paling akhir dari salah satu pasar komoditas ini
+            // Algoritma Popularitas Adil (MAX server views + Exponential Decay interaksi terkini)
+            const metrikPop = this.pelacakPopularitas.hitungMetrikPopularitas(grup.nama_komoditas, pasarTerurut);
+
             const terbaruItem = [...pasarTerurut].sort(
                 (a, b) => new Date(b.diperbarui_pada || b.dibuat_pada || 0).getTime() -
                           new Date(a.diperbarui_pada || a.dibuat_pada || 0).getTime()
             )[0];
 
-            // Pilih delta paling relevan dari pasar yang masuk kelompok ini
             const deltaKandidat = pasarTerurut
                 .map((p) => p.delta)
                 .filter(Boolean)
@@ -575,8 +607,9 @@ export class AnalisisHargaService {
                 kategori: grup.kategori,
                 satuanUtama: termurah.satuan,
                 labelStandar: termurah.labelStandar,
-                prioritas: grup.prioritas,
-                totalDilihat,
+                jumlahDicari: metrikPop.jumlahDicari,
+                skorPopularitas: metrikPop.skorPopularitas,
+                totalDilihat: metrikPop.jumlahDicari,
                 jumlahPasar: pasarTerurut.length,
                 daftarPasarItem: pasarTerurut,
                 pasarTermurah: termurah,
@@ -594,27 +627,23 @@ export class AnalisisHargaService {
             };
         });
 
-        // Pengurutan multi-kriteria (default: prioritas masyarakat, BUKAN terbaru diinput)
+        // Pengurutan multi-kriteria (DEFAULT: Termurah -> Termahal)
         hasil.sort((a, b) => {
-            if (urutkan === 'termurah') {
-                if (a.hargaStandarMin !== b.hargaStandarMin) return a.hargaStandarMin - b.hargaStandarMin;
-                return a.nama_komoditas.localeCompare(b.nama_komoditas, 'id-ID');
-            }
             if (urutkan === 'termahal') {
                 if (a.hargaStandarMax !== b.hargaStandarMax) return b.hargaStandarMax - a.hargaStandarMax;
                 return a.nama_komoditas.localeCompare(b.nama_komoditas, 'id-ID');
             }
             if (urutkan === 'terpopuler') {
-                if (b.totalDilihat !== a.totalDilihat) return b.totalDilihat - a.totalDilihat;
-                if (a.prioritas !== b.prioritas) return a.prioritas - b.prioritas;
+                if (b.skorPopularitas !== a.skorPopularitas) return b.skorPopularitas - a.skorPopularitas;
+                if (b.jumlahDicari !== a.jumlahDicari) return b.jumlahDicari - a.jumlahDicari;
+                if (a.hargaStandarMin !== b.hargaStandarMin) return a.hargaStandarMin - b.hargaStandarMin;
                 return a.nama_komoditas.localeCompare(b.nama_komoditas, 'id-ID');
             }
             if (urutkan === 'abjad') {
                 return a.nama_komoditas.localeCompare(b.nama_komoditas, 'id-ID');
             }
-            // Default: 'prioritas' (kebutuhan pokok strategis masyarakat -> popularitas -> abjad)
-            if (a.prioritas !== b.prioritas) return a.prioritas - b.prioritas;
-            if (b.totalDilihat !== a.totalDilihat) return b.totalDilihat - a.totalDilihat;
+            // Default ('termurah'): Harga Termurah -> Termahal
+            if (a.hargaStandarMin !== b.hargaStandarMin) return a.hargaStandarMin - b.hargaStandarMin;
             return a.nama_komoditas.localeCompare(b.nama_komoditas, 'id-ID');
         });
 
@@ -627,25 +656,27 @@ export class AnalisisHargaService {
         {
             kategori = 'Semua',
             pencarian = '',
+            kecamatanAktif = 'Semua',
             pasarTerpilih = [],
             kelompokAktif = 'Semua',
             varianAktif = 'Semua',
-            tanggalFilter = 'Semua',
-            urutkan = 'prioritas',
+            urutkan = 'termurah',
             petaDelta = null,
-            petaMaster = null
+            petaMaster = null,
+            petaPasarKecamatan = null
         } = {}
     ) {
         const grupList = this.kelompokkanPerKomoditas(daftarTerbit, {
             kategori,
             pencarian,
+            kecamatanAktif,
             pasarTerpilih,
             kelompokAktif,
             varianAktif,
-            tanggalFilter,
-            urutkan: 'prioritas',
+            urutkan: 'termurah',
             petaDelta,
-            petaMaster
+            petaMaster,
+            petaPasarKecamatan
         });
 
         const datar = [];
@@ -660,8 +691,9 @@ export class AnalisisHargaService {
                 datar.push({
                     ...item,
                     kelompok: grup.kelompok,
-                    prioritas: grup.prioritas,
-                    totalDilihat: Number(item.jumlah_dilihat) || 0,
+                    jumlahDicari: grup.jumlahDicari,
+                    skorPopularitas: grup.skorPopularitas,
+                    totalDilihat: grup.jumlahDicari,
                     posisiPasar,
                     grupKomoditas: grup
                 });
@@ -669,55 +701,54 @@ export class AnalisisHargaService {
         });
 
         datar.sort((a, b) => {
-            if (urutkan === 'termurah') {
-                if (a.hargaStandar !== b.hargaStandar) return a.hargaStandar - b.hargaStandar;
-                return a.nama_komoditas.localeCompare(b.nama_komoditas, 'id-ID');
-            }
             if (urutkan === 'termahal') {
                 if (a.hargaStandar !== b.hargaStandar) return b.hargaStandar - a.hargaStandar;
                 return a.nama_komoditas.localeCompare(b.nama_komoditas, 'id-ID');
             }
             if (urutkan === 'terpopuler') {
-                if (b.totalDilihat !== a.totalDilihat) return b.totalDilihat - a.totalDilihat;
-                return a.prioritas - b.prioritas;
+                if (b.skorPopularitas !== a.skorPopularitas) return b.skorPopularitas - a.skorPopularitas;
+                if (b.jumlahDicari !== a.jumlahDicari) return b.jumlahDicari - a.jumlahDicari;
+                return a.hargaStandar - b.hargaStandar;
             }
             if (urutkan === 'abjad') {
                 const cmp = a.nama_komoditas.localeCompare(b.nama_komoditas, 'id-ID');
                 return cmp !== 0 ? cmp : a.hargaStandar - b.hargaStandar;
             }
-            if (a.prioritas !== b.prioritas) return a.prioritas - b.prioritas;
-            const cmp = a.nama_komoditas.localeCompare(b.nama_komoditas, 'id-ID');
-            return cmp !== 0 ? cmp : a.hargaStandar - b.hargaStandar;
+            // Default ('termurah')
+            if (a.hargaStandar !== b.hargaStandar) return a.hargaStandar - b.hargaStandar;
+            return a.nama_komoditas.localeCompare(b.nama_komoditas, 'id-ID');
         });
 
         return datar;
     }
 
-    // Menyusun Matriks Perbandingan Pasar (Baris = Varian Komoditas, Kolom = Pasar) untuk perbandingan 1 layar
+    // Menyusun Matriks Perbandingan Pasar Dinamis (mendukung 15+ pasar tanpa batas tetap)
     susunMatriksPerbandinganPasar(
         daftarTerbit = [],
         {
             kategori = 'Semua',
             pencarian = '',
+            kecamatanAktif = 'Semua',
             pasarTerpilih = [],
             kelompokAktif = 'Semua',
             varianAktif = 'Semua',
-            tanggalFilter = 'Semua',
-            urutkan = 'prioritas',
+            urutkan = 'termurah',
             petaDelta = null,
-            petaMaster = null
+            petaMaster = null,
+            petaPasarKecamatan = null
         } = {}
     ) {
         const grupList = this.kelompokkanPerKomoditas(daftarTerbit, {
             kategori,
             pencarian,
+            kecamatanAktif,
             pasarTerpilih,
             kelompokAktif,
             varianAktif,
-            tanggalFilter,
             urutkan,
             petaDelta,
-            petaMaster
+            petaMaster,
+            petaPasarKecamatan
         });
 
         let daftarKolomPasar = [];
@@ -735,6 +766,11 @@ export class AnalisisHargaService {
                     ? Array.from(setPasar).sort((a, b) => a.localeCompare(b, 'id-ID'))
                     : this.ekstrakDaftarPasarUnik(daftarTerbit);
         }
+
+        const daftarKolomPasarMeta = daftarKolomPasar.map((namaPasar) => ({
+            nama_pasar: namaPasar,
+            kecamatan: petaPasarKecamatan?.get(namaPasar.toLowerCase().trim()) || ''
+        }));
 
         const daftarBarisMatriks = grupList.map((grup) => {
             const selPerPasar = {};
@@ -772,6 +808,7 @@ export class AnalisisHargaService {
 
         return {
             daftarKolomPasar,
+            daftarKolomPasarMeta,
             daftarBarisMatriks
         };
     }

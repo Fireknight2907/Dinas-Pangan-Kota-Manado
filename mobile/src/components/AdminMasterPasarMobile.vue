@@ -19,9 +19,9 @@
     </p>
 
     <div class="m-amp-mode-row">
-      <strong>{{ modeEditPasar ? `✏️ Edit: ${modeEditPasar.nama_pasar}` : '➕ Tambah Pasar Baru' }}</strong>
+      <strong>{{ modeEditPasar ? `✏️ Ubah: ${modeEditPasar.nama_pasar}` : '➕ Tambah Pasar Baru' }}</strong>
       <button v-if="modeEditPasar" type="button" class="m-amp-btn-cancel" @click="resetForm">
-        Batal Edit
+        Batal Ubah
       </button>
     </div>
 
@@ -57,7 +57,7 @@
 
     <!-- Peta Leaflet Interaktif Admin -->
     <div id="petaAdminPasarMobile" class="m-amp-leaflet"></div>
-    <p class="m-amp-map-hint">💡 Ketuk peta (atau seret pin) untuk menentukan titik &amp; isi alamat otomatis.</p>
+    <p class="m-amp-map-hint">💡 Ketuk peta (atau seret penanda) untuk menentukan titik &amp; isi alamat otomatis.</p>
 
     <!-- Formulir Data Pasar -->
     <form @submit.prevent="simpanPasar" class="m-amp-form">
@@ -86,11 +86,11 @@
 
       <div class="s-row-two">
         <div class="s-field">
-          <label>Latitude</label>
+          <label>Garis Lintang</label>
           <input type="number" step="0.000001" v-model="form.latitude" placeholder="1.482200" />
         </div>
         <div class="s-field">
-          <label>Longitude</label>
+          <label>Garis Bujur</label>
           <input type="number" step="0.000001" v-model="form.longitude" placeholder="124.848900" />
         </div>
       </div>
@@ -380,10 +380,10 @@ const mulaiEdit = (pasar: ItemMasterPasar) => {
   renderPinPasarLain();
   if (pasar.punyaKoordinat) {
     pasangPinAktif(pasar.latitude!, pasar.longitude!, true);
-    infoGeocode.value = `✏️ Edit "${pasar.nama_pasar}". Ketuk peta atau seret pin untuk ubah lokasi.`;
+    infoGeocode.value = `✏️ Ubah "${pasar.nama_pasar}". Ketuk peta atau seret penanda untuk ubah lokasi.`;
   } else {
     kosongkanTitik();
-    infoGeocode.value = `✏️ Edit "${pasar.nama_pasar}". Ketuk peta atau Cari Lokasi untuk memasang titik pasar.`;
+    infoGeocode.value = `✏️ Ubah "${pasar.nama_pasar}". Ketuk peta atau Cari Lokasi untuk memasang titik pasar.`;
   }
 };
 
@@ -397,11 +397,11 @@ const simpanPasar = async () => {
   const adaLat = String(form.value.latitude).trim() !== '';
   const adaLng = String(form.value.longitude).trim() !== '';
   if (adaLat !== adaLng) {
-    pesanError.value = 'Latitude dan Longitude harus diisi berpasangan.';
+    pesanError.value = 'Garis Lintang dan Garis Bujur harus diisi berpasangan.';
     return;
   }
   if (adaLat && adaLng && !geocodingMobileService.punyaKoordinatValid(form.value.latitude, form.value.longitude)) {
-    pesanError.value = 'Koordinat Latitude / Longitude tidak valid.';
+    pesanError.value = 'Koordinat Lintang / Bujur tidak valid.';
     return;
   }
 

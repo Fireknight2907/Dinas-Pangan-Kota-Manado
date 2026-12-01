@@ -513,6 +513,12 @@
   color: #b45309;
 }
 
+.badge-status-attend.hangus {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
 .badge-jalur-langsung {
   display: inline-flex;
   align-items: center;
@@ -1311,8 +1317,55 @@
 
 .gpm-event-kpi-strip {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
   gap: 10px;
+}
+
+.gpm-batas-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border-radius: 10px;
+  font-size: 0.83rem;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+.gpm-batas-banner.is-protected {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e3a8a;
+}
+
+.gpm-batas-banner.is-reallocated {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+
+.gpm-btn-alihkan-hangus {
+  background: #d97706;
+  color: #ffffff;
+  border: none;
+  padding: 7px 13px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s ease;
+}
+
+.gpm-btn-alihkan-hangus:hover:not(:disabled) {
+  background: #b45309;
+}
+
+.gpm-btn-alihkan-hangus:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .gpm-ekpi {

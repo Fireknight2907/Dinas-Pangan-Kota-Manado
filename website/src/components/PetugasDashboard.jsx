@@ -241,6 +241,14 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
     pencarian: ''
   });
 
+  // Modal Menu Rincian Status Pembaruan Pasar Hari Ini (Rapi untuk 15+ Pasar di Beranda Kabid & Staf)
+  const [modalStatusPasar, setModalStatusPasar] = useState({
+    buka: false,
+    mode: 'kabid', // 'kabid' | 'staf'
+    filterStatus: 'semua', // 'semua' | 'belum' | 'menunggu' | 'sudah' | 'revisi'
+    pencarian: ''
+  });
+
   // Modal Pilihan Cetak Rekapitulasi GPM (Kadis & Superadmin)
   const [modalPilihanCetakGPM, setModalPilihanCetakGPM] = useState({
     buka: false,
@@ -454,9 +462,9 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
       if (draftBatchCount > 0) {
         notifs.push({
           id: 'notif-staf-draft',
-          judul: '📝 Draft Pengajuan Belum Dikirim',
-          pesan: `Anda memiliki ${draftBatchCount} Draft pengajuan harga tersimpan. Buka Daftar Pengajuan untuk menyelesaikan & mengajukan ke Kabid.`,
-          waktu: 'Draft',
+          judul: '📝 Draf Pengajuan Belum Dikirim',
+          pesan: `Anda memiliki ${draftBatchCount} Draf pengajuan harga tersimpan. Buka Daftar Pengajuan untuk menyelesaikan & mengajukan ke Kabid.`,
+          waktu: 'Draf',
           target: 'input-harga-daftar'
         });
       }
@@ -630,7 +638,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
     }
     if (adaPerubahanBelumDisimpan && keranjangPengajuan.length > 0 && formHarga.nama_pasar) {
       const lanjut = window.confirm(
-        `Daftar Harga Pangan untuk "${formHarga.nama_pasar}" (${keranjangPengajuan.length} komoditas) belum disimpan ke Draft.\n\nKlik OK untuk pindah ke "${pasarBaru || 'pasar lain'}" (perubahan belum disimpan akan dibersihkan), atau klik Batal lalu tekan "💾 Simpan" terlebih dahulu.`
+        `Daftar Harga Pangan untuk "${formHarga.nama_pasar}" (${keranjangPengajuan.length} komoditas) belum disimpan ke Draf.\n\nKlik OK untuk pindah ke "${pasarBaru || 'pasar lain'}" (perubahan belum disimpan akan dibersihkan), atau klik Batal lalu tekan "💾 Simpan" terlebih dahulu.`
       );
       if (!lanjut) return;
     }
@@ -642,7 +650,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
     if (tanggalBaru === tanggalPengambilan) return;
     if (adaPerubahanBelumDisimpan && keranjangPengajuan.length > 0 && formHarga.nama_pasar) {
       const lanjut = window.confirm(
-        `Ada ${keranjangPengajuan.length} komoditas untuk "${formHarga.nama_pasar}" yang belum disimpan ke Draft.\n\nKlik OK untuk mengganti tanggal pengajuan, atau klik Batal lalu tekan "💾 Simpan" terlebih dahulu.`
+        `Ada ${keranjangPengajuan.length} komoditas untuk "${formHarga.nama_pasar}" yang belum disimpan ke Draf.\n\nKlik OK untuk mengganti tanggal pengajuan, atau klik Batal lalu tekan "💾 Simpan" terlebih dahulu.`
       );
       if (!lanjut) return;
     }
@@ -790,7 +798,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
     if (!pengajuan || (pengajuan.status !== 'Diajukan' && pengajuan.status !== 'Draft')) return;
     const isDraft = pengajuan.status === 'Draft';
     const konfirmasiTeks = isDraft
-      ? `Hapus Draft pengajuan harga untuk "${pengajuan.nama_pasar}" (${pengajuan.tanggal_tampil})?`
+      ? `Hapus Draf pengajuan harga untuk "${pengajuan.nama_pasar}" (${pengajuan.tanggal_tampil})?`
       : `Batalkan pengajuan harga untuk "${pengajuan.nama_pasar}" (${pengajuan.tanggal_tampil})?\n\nPaket yang masih menunggu verifikasi ini akan dihapus dan tidak memengaruhi harga publik.`;
     if (!window.confirm(konfirmasiTeks)) return;
 
@@ -804,7 +812,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
       setDetailPengajuanBatch(null);
       tampilkanPesan(
         isDraft
-          ? `🗑️ Draft pengajuan "${pengajuan.nama_pasar}" berhasil dihapus.`
+          ? `🗑️ Draf pengajuan "${pengajuan.nama_pasar}" berhasil dihapus.`
           : `🗑️ Pengajuan harga "${pengajuan.nama_pasar}" (${pengajuan.tanggal_tampil}) berhasil dibatalkan.`
       );
       await muatDataDashboard();
@@ -905,7 +913,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
     if (daftarKirim.length === 0) {
       alert(
         statusTarget === 'Draft'
-          ? 'Daftar Harga Pangan masih kosong! Tambahkan minimal 1 komoditas lewat tombol "Tambah" atau "Muat Harga Pasar Ini" sebelum menyimpan Draft.'
+          ? 'Daftar Harga Pangan masih kosong! Tambahkan minimal 1 komoditas lewat tombol "Tambah" atau "Muat Harga Pasar Ini" sebelum menyimpan Draf.'
           : 'Daftar Harga Pangan masih kosong! Tambahkan minimal 1 komoditas (harga > 0) sebelum mengajukan ke Kepala Bidang.'
       );
       return;
@@ -958,8 +966,8 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
         setAdaPerubahanBelumDisimpan(false);
         tampilkanPesan(
           hasil.ditimpa
-            ? `💾 Draft pengajuan "${hasil.namaPasar}" (${hasil.tanggalTampil}) berhasil diperbarui (${hasil.jumlahItem} komoditas). Anda bisa langsung ganti pasar lain untuk menyusun Draft terpisah.`
-            : `💾 Draft pengajuan "${hasil.namaPasar}" (${hasil.tanggalTampil}) berhasil disimpan (${hasil.jumlahItem} komoditas). Aman untuk pindah ke pasar lain atau lanjutkan kapan saja di Daftar Pengajuan.`
+            ? `💾 Draf pengajuan "${hasil.namaPasar}" (${hasil.tanggalTampil}) berhasil diperbarui (${hasil.jumlahItem} komoditas). Anda bisa langsung ganti pasar lain untuk menyusun Draf terpisah.`
+            : `💾 Draf pengajuan "${hasil.namaPasar}" (${hasil.tanggalTampil}) berhasil disimpan (${hasil.jumlahItem} komoditas). Aman untuk pindah ke pasar lain atau lanjutkan kapan saja di Daftar Pengajuan.`
         );
       } else {
         setDokumenPengajuanDiedit(null);
@@ -1325,7 +1333,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
           kata_kunci: '',
           prioritas_tampil: 50
         });
-        tampilkanPesan(`✅ Master Komoditas "${namaTersimpan}" berhasil disimpan ke database.`);
+        tampilkanPesan(`✅ Master Komoditas "${namaTersimpan}" berhasil disimpan ke basis data.`);
       }
     } catch (err) {
       alert(err.message);
@@ -1393,7 +1401,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
       const updated = await masterDataService.tambahSatuan(inputSatuanBaru.trim());
       setDaftarSatuan(updated);
       setInputSatuanBaru('');
-      tampilkanPesan(`✅ Master Satuan "${satuanResmi}" berhasil disimpan ke database.`);
+      tampilkanPesan(`✅ Master Satuan "${satuanResmi}" berhasil disimpan ke basis data.`);
     } catch (err) {
       alert(err.message);
     }
@@ -1425,7 +1433,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
       const updated = await masterDataService.tambahKecamatan(nama);
       setDaftarKecamatan(updated);
       setInputKecamatanBaru('');
-      tampilkanPesan(`✅ Kecamatan "${nama}" berhasil ditambahkan ke database master.`);
+      tampilkanPesan(`✅ Kecamatan "${nama}" berhasil ditambahkan ke basis data master.`);
     } catch (err) {
       alert(err.message);
     }
@@ -1506,7 +1514,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
       await penggunaService.adminResetPassword(userState.id, modalResetAdmin.userTarget.id, modalResetAdmin.sandiBaru);
       const users = await penggunaService.ambilSemuaPengguna();
       setDaftarPengguna(users);
-      tampilkanPesan(`✅ Kata sandi untuk ${modalResetAdmin.userTarget.username} berhasil di-reset.`);
+      tampilkanPesan(`✅ Kata sandi untuk ${modalResetAdmin.userTarget.username} berhasil diatur ulang.`);
       setModalResetAdmin({ buka: false, userTarget: null, sandiBaru: '', konfirmasiSandi: '', pesan: '' });
     } catch (err) {
       setModalResetAdmin(prev => ({ ...prev, pesan: err.message }));
@@ -1517,7 +1525,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
   const handleEksekusiUbahUsername = async (e) => {
     e.preventDefault();
     if (!modalEditUsername.usernameBaru.trim()) {
-      setModalEditUsername(prev => ({ ...prev, pesan: 'Username baru tidak boleh kosong!' }));
+      setModalEditUsername(prev => ({ ...prev, pesan: 'Nama pengguna baru tidak boleh kosong!' }));
       return;
     }
 
@@ -1525,7 +1533,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
       await penggunaService.adminUbahUsername(userState.id, modalEditUsername.userTarget.id, modalEditUsername.usernameBaru.trim());
       const users = await penggunaService.ambilSemuaPengguna();
       setDaftarPengguna(users);
-      tampilkanPesan(`✅ Username berhasil diperbarui menjadi ${modalEditUsername.usernameBaru.trim()}`);
+      tampilkanPesan(`✅ Nama pengguna berhasil diperbarui menjadi ${modalEditUsername.usernameBaru.trim()}`);
       setModalEditUsername({ buka: false, userTarget: null, usernameBaru: '', pesan: '' });
     } catch (err) {
       setModalEditUsername(prev => ({ ...prev, pesan: err.message }));
@@ -1536,7 +1544,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
   const handleEksekusiUbahEmail = async (e) => {
     e.preventDefault();
     if (!modalEditEmail.emailBaru.trim()) {
-      setModalEditEmail(prev => ({ ...prev, pesan: 'Alamat email baru tidak boleh kosong!' }));
+      setModalEditEmail(prev => ({ ...prev, pesan: 'Alamat surel baru tidak boleh kosong!' }));
       return;
     }
 
@@ -1544,7 +1552,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
       await penggunaService.adminUbahEmail(userState.id, modalEditEmail.userTarget.id, modalEditEmail.emailBaru.trim());
       const users = await penggunaService.ambilSemuaPengguna();
       setDaftarPengguna(users);
-      tampilkanPesan(`✅ Alamat email berhasil diperbarui menjadi ${modalEditEmail.emailBaru.trim()}`);
+      tampilkanPesan(`✅ Alamat surel berhasil diperbarui menjadi ${modalEditEmail.emailBaru.trim()}`);
       setModalEditEmail({ buka: false, userTarget: null, emailBaru: '', pesan: '' });
     } catch (err) {
       setModalEditEmail(prev => ({ ...prev, pesan: err.message }));
@@ -1707,10 +1715,17 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
   const rekapitulasiGPMList = listAcaraAman.map(a => {
     const pendaftarAcara = listPendaftarAman.filter(p => String(p.acara_id) === String(a.id));
     const st = jadwalGPMService.hitungStatusOperasional(a);
-    const terdaftarCount = Math.max(pendaftarAcara.length, st.terisi || 0);
+    const terdaftarAktif = pendaftarAcara.filter(
+      p => String(p.status_kehadiran || '').toLowerCase() !== 'hangus'
+    ).length;
+    const terdaftarCount = pendaftarAcara.length > 0 ? terdaftarAktif : (st.terisi || 0);
     const terlayaniCount = Math.max(
-      pendaftarAcara.filter(p => p.status_kehadiran === 'Hadir').length,
+      pendaftarAcara.filter(p => String(p.status_kehadiran || '').toLowerCase() === 'hadir').length,
       st.totalHadir || 0
+    );
+    const hangusCount = Math.max(
+      pendaftarAcara.filter(p => String(p.status_kehadiran || '').toLowerCase() === 'hangus').length,
+      st.totalHangus || 0
     );
     return {
       id: a.id,
@@ -1720,11 +1735,14 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
       tanggal: a.tanggal,
       jam_mulai: a.jam_mulai,
       jam_selesai: a.jam_selesai,
+      batas_hadir: a.batas_hadir || st.batasHadir,
+      mode_pendaftaran: a.mode_pendaftaran || 'online',
       mode_penerima: a.mode_penerima || 'individu',
       satuan_penerima: String(a.mode_penerima || 'individu').toLowerCase() === 'keluarga' ? 'KK' : 'Warga',
       target_kuota: st.kuotaMaks,
       terdaftar: terdaftarCount,
       terlayani: terlayaniCount,
+      total_hangus: hangusCount,
       status: st.sudahBerakhir ? 'Selesai' : 'Aktif',
       komoditas_tersedia: a.komoditas_tersedia || '-',
       daftar_warga: pendaftarAcara
@@ -1861,7 +1879,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
             <div>
               <h3 className="dept-header-title">Bidang Cadangan dan Distribusi Pangan</h3>
               <p className="breadcrumb-subtitle">
-                Masuk Sebagai: <strong>{userState.nama || 'Petugas'}</strong> (Peran: <span style={{ color: '#8b1e1e', fontWeight: 700 }}>{namaLengkapPeran(peran)}</span>)
+                Masuk Sebagai: <strong>{userState.nama || 'Petugas'}</strong> (<span style={{ color: '#8b1e1e', fontWeight: 700 }}>{namaLengkapPeran(peran)}</span>)
               </p>
             </div>
           </div>
@@ -1977,7 +1995,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
               type="button"
               className="topbar-quick-logout-btn"
               onClick={onKeluar}
-              title="Keluar dari Akun (Logout)"
+              title="Keluar dari Akun"
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
@@ -2003,12 +2021,9 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
             <div className="staf-hero-banner">
               <div className="staf-hero-text">
                 <span className="staf-hero-date-pill">📅 Operasional Lapangan · {ringkasanBerandaStaf.hariIniID}</span>
-                <h1 className="dashboard-main-heading" style={{ margin: '6px 0 4px 0' }}>
-                  Beranda Kerja Staf — Survey Harga &amp; GPM
+                <h1 className="dashboard-main-heading" style={{ margin: '6px 0 0 0' }}>
+                  Beranda Staf
                 </h1>
-                <p className="dashboard-main-subheading" style={{ margin: 0 }}>
-                  Pantau pasar yang belum diperbarui hari ini, tindak lanjuti catatan revisi Kepala Bidang, dan buka pemindai QR GPM langsung dari satu layar.
-                </p>
               </div>
               <div className="staf-hero-actions">
                 <button
@@ -2016,7 +2031,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                   className="staf-btn-primary"
                   onClick={() => handleBukaInputCepatPasar(ringkasanBerandaStaf.statusPerPasar[0]?.nama_pasar || daftarPasar[0] || '')}
                 >
-                  📝 Input / Edit Harga Cepat
+                  📝 Isi / Ubah Harga Cepat
                 </button>
                 <button
                   type="button"
@@ -2038,7 +2053,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 <div className="stat-number-big">
                   {ringkasanBerandaStaf.kpi.pasarSelesaiHariIni} / {ringkasanBerandaStaf.kpi.totalPasar}
                 </div>
-                <div className="stat-title-label">Progres Survey Pasar Hari Ini</div>
+                <div className="stat-title-label">Progres Survei Pasar Hari Ini</div>
                 <div className="stat-caption-sub">
                   {ringkasanBerandaStaf.kpi.persenProgresPasar}% selesai · {ringkasanBerandaStaf.kpi.pasarPerluSurvey} pasar belum diperbarui
                 </div>
@@ -2062,7 +2077,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                     ? `⚠️ ${ringkasanBerandaStaf.kpi.pengajuanDitolak} ditolak`
                     : '0 ditolak'}
                   {ringkasanBerandaStaf.kpi.pengajuanDraft > 0
-                    ? ` · 📝 ${ringkasanBerandaStaf.kpi.pengajuanDraft} draft`
+                    ? ` · 📝 ${ringkasanBerandaStaf.kpi.pengajuanDraft} draf`
                     : ''}
                 </div>
               </div>
@@ -2093,13 +2108,13 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
               </div>
             </div>
 
-            {/* BAGIAN 1: CHECKLIST PROGRES SURVEY HARGA PER PASAR HARI INI */}
+            {/* BAGIAN 1: RINGKASAN RINGKAS STATUS SURVEI PASAR + TOMBOL BUKA MENU */}
             <section className="staf-ops-card" style={{ marginTop: '20px' }}>
               <div className="staf-ops-card-head">
                 <div>
-                  <h3 className="staf-ops-card-title">📋 Checklist Survey &amp; Pembaruan Harga per Pasar</h3>
+                  <h3 className="staf-ops-card-title">📋 Status Survei &amp; Pembaruan Harga per Pasar</h3>
                   <p className="staf-ops-card-sub">
-                    Diurutkan berdasarkan prioritas tugas: revisi ditolak &amp; pasar yang belum diperbarui hari ini tampil paling atas.
+                    {ringkasanBerandaStaf.kpi.pasarSelesaiHariIni} dari {ringkasanBerandaStaf.kpi.totalPasar} pasar sudah diperbarui hari ini.
                   </p>
                 </div>
                 <div className="staf-progress-pill">
@@ -2115,64 +2130,75 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
 
               {ringkasanBerandaStaf.statusPerPasar.length === 0 ? (
                 <div className="staf-empty-box">
-                  Belum ada pasar terdaftar di Master Pasar. Hubungi Admin untuk menambahkan daftar pasar resmi Kota Manado.
+                  Belum ada pasar terdaftar di Master Pasar. Hubungi Administrator untuk menambahkan daftar pasar resmi Kota Manado.
                 </div>
-              ) : (
-                <div className="staf-market-checklist-grid">
-                  {ringkasanBerandaStaf.statusPerPasar.map((pasar) => (
-                    <div key={pasar.nama_pasar} className={`staf-market-row-card is-${pasar.kodeStatus}`}>
-                      <div className="staf-market-row-main">
-                        <div className="staf-market-row-top">
-                          <strong className="staf-market-name">📍 {pasar.nama_pasar}</strong>
-                          <span className={`staf-status-chip is-${pasar.kodeStatus}`}>
-                            {pasar.kodeStatus === 'revisi' && '⚠️ '}
-                            {pasar.kodeStatus === 'menunggu' && '⏳ '}
-                            {pasar.kodeStatus === 'draft' && '📝 '}
-                            {pasar.kodeStatus === 'terbaru' && '✅ '}
-                            {pasar.kodeStatus === 'perlu_update' && '📌 '}
-                            {pasar.kodeStatus === 'kosong' && '📭 '}
-                            {pasar.labelStatus}
-                          </span>
-                        </div>
-
-                        <div className="staf-market-meta">
-                          <span>Kec. {pasar.kecamatan}</span>
-                          <span>·</span>
-                          <span>
-                            Kelengkapan: <strong>{pasar.jumlahTerbit}/{pasar.totalMasterKom || pasar.jumlahTerbit}</strong> komoditas ({pasar.persenKelengkapan}%)
-                          </span>
-                          <span>·</span>
-                          <span>Terakhir: <strong>{pasar.tanggalTerakhir}</strong></span>
-                        </div>
-
-                        <div className="staf-market-bar-track">
-                          <div className="staf-market-bar-fill" style={{ width: `${pasar.persenKelengkapan}%` }} />
-                        </div>
-
-                        {pasar.catatanPenolakanTerbaru && (
-                          <div className="staf-reject-note-inline">
-                            💬 <strong>Catatan Kepala Bidang:</strong> {pasar.catatanPenolakanTerbaru}
-                          </div>
-                        )}
+              ) : (() => {
+                const semuaPasarStaf = ringkasanBerandaStaf.statusPerPasar;
+                const jmlSudah = semuaPasarStaf.filter((p) => p.kodeStatus === 'terbaru').length;
+                const jmlRevisi = semuaPasarStaf.filter((p) => p.kodeStatus === 'revisi').length;
+                const jmlMenungguDraf = semuaPasarStaf.filter((p) => p.kodeStatus === 'menunggu' || p.kodeStatus === 'draft').length;
+                const jmlBelum = semuaPasarStaf.filter((p) => p.kodeStatus === 'perlu_update' || p.kodeStatus === 'kosong').length;
+                const pasarRevisi = semuaPasarStaf.filter((p) => p.kodeStatus === 'revisi');
+                return (
+                  <>
+                    <div className="market-status-summary-grid">
+                      <div className="market-status-mini-tile is-ok">
+                        <span>✅ Sudah Diperbarui</span>
+                        <strong>{jmlSudah} Pasar</strong>
                       </div>
-
-                      <div className="staf-market-row-action">
-                        <button
-                          type="button"
-                          className={`staf-btn-market-go ${pasar.kodeStatus === 'revisi' ? 'is-urgent' : ''}`}
-                          onClick={() => handleBukaInputCepatPasar(pasar.nama_pasar)}
-                        >
-                          {pasar.kodeStatus === 'revisi'
-                            ? '🔄 Perbaiki Harga →'
-                            : pasar.jumlahTerbit === 0
-                              ? '➕ Input Pasar Ini →'
-                              : '✏️ Edit Harga Pasar →'}
-                        </button>
+                      <div className="market-status-mini-tile is-wait">
+                        <span>⏳ Menunggu / Draf</span>
+                        <strong>{jmlMenungguDraf} Pasar</strong>
+                      </div>
+                      <div className="market-status-mini-tile is-pending">
+                        <span>📌 Belum Diperbarui</span>
+                        <strong>{jmlBelum} Pasar</strong>
+                      </div>
+                      <div className={`market-status-mini-tile ${jmlRevisi > 0 ? 'is-urgent' : ''}`}>
+                        <span>⚠️ Perlu Revisi</span>
+                        <strong>{jmlRevisi} Pasar</strong>
                       </div>
                     </div>
-                  ))}
-                </div>
-              )}
+
+                    {pasarRevisi.length > 0 && (
+                      <div className="staf-market-checklist-grid" style={{ marginBottom: '12px' }}>
+                        {pasarRevisi.map((pasar) => (
+                          <div key={pasar.nama_pasar} className="staf-market-row-card is-revisi">
+                            <div className="staf-market-row-main">
+                              <div className="staf-market-row-top">
+                                <strong className="staf-market-name">📍 {pasar.nama_pasar}</strong>
+                                <span className="staf-status-chip is-revisi">⚠️ {pasar.labelStatus}</span>
+                              </div>
+                              {pasar.catatanPenolakanTerbaru && (
+                                <div className="staf-reject-note-inline">
+                                  💬 <strong>Catatan Kepala Bidang:</strong> {pasar.catatanPenolakanTerbaru}
+                                </div>
+                              )}
+                            </div>
+                            <div className="staf-market-row-action">
+                              <button
+                                type="button"
+                                className="staf-btn-market-go is-urgent"
+                                onClick={() => handleBukaInputCepatPasar(pasar.nama_pasar)}
+                              >
+                                🔄 Perbaiki Harga →
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      className="btn-buka-menu-pasar"
+                      onClick={() => setModalStatusPasar({ buka: true, mode: 'staf', filterStatus: 'semua', pencarian: '' })}
+                    >
+                      📂 Buka Menu Rincian Status Pasar ({semuaPasarStaf.length} Pasar) →
+                    </button>
+                  </>
+                );
+              })()}
             </section>
 
             {/* BAGIAN 2: GRID 2 KOLOM (STATUS PENGAJUAN TERBARU + AGENDA GPM TERDEKAT) */}
@@ -2182,7 +2208,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 <div className="staf-ops-card-head">
                   <div>
                     <h3 className="staf-ops-card-title">📨 Status Pengajuan Harga Terbaru</h3>
-                    <p className="staf-ops-card-sub">Pantau hasil verifikasi Kepala Bidang atas pengajuan batch per pasar Anda.</p>
+                    <p className="staf-ops-card-sub">Pantau hasil verifikasi Kepala Bidang atas paket pengajuan per pasar Anda.</p>
                   </div>
                   <button
                     type="button"
@@ -2199,7 +2225,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 {ringkasanBerandaStaf.pengajuanTerbaru.length === 0 ? (
                   <div className="staf-empty-box">
                     {belumMigrasiPengajuan
-                      ? 'Tabel pengajuan_harga belum aktif di basis data. Ajukan harga melalui menu Input Harga.'
+                      ? 'Tabel pengajuan_harga belum aktif di basis data. Ajukan harga melalui menu Masukan Data Pangan.'
                       : 'Belum ada dokumen pengajuan harga. Pilih salah satu pasar di atas untuk mulai membuat pengajuan harga.'}
                   </div>
                 ) : (
@@ -2332,12 +2358,9 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 <span className="staf-hero-date-pill">
                   🏛️ {ringkasanBerandaKabid.hariIniID} · Periode: {ringkasanBerandaKabid.labelPeriode}
                 </span>
-                <h1 className="dashboard-main-heading" style={{ marginTop: '8px', marginBottom: '4px' }}>
-                  Beranda Kepala Bidang — Pengawasan &amp; Verifikasi
+                <h1 className="dashboard-main-heading" style={{ marginTop: '8px', marginBottom: 0 }}>
+                  Beranda Kepala Bidang
                 </h1>
-                <p className="dashboard-main-subheading" style={{ marginBottom: 0 }}>
-                  Ringkasan real-time verifikasi harga pasar, progres update harian staf, dan capaian Gerakan Pangan Murah ({ringkasanBerandaKabid.labelPeriode}).
-                </p>
               </div>
               <div className="kabid-hero-controls">
                 <div className="kabid-period-switch" role="group" aria-label="Pilih periode ringkasan">
@@ -2375,7 +2398,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                       setMenuAktif('verif-harga');
                     }}
                   >
-                    ⚡ Input Langsung
+                    ⚡ Catat Langsung
                   </button>
                   <button
                     type="button"
@@ -2408,16 +2431,13 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
               <div
                 className="stat-card-white"
                 style={{ cursor: 'pointer' }}
-                onClick={() => {
-                  setSubTabVerifKabid('terbit');
-                  setMenuAktif('verif-harga');
-                }}
+                onClick={() => setModalStatusPasar({ buka: true, mode: 'kabid', filterStatus: 'semua', pencarian: '' })}
               >
                 <div className="stat-icon-square icon-pink">🏪</div>
                 <div className="stat-number-big">
                   {ringkasanBerandaKabid.kpi.pasarSelesaiHariIni}/{ringkasanBerandaKabid.kpi.totalPasar}
                 </div>
-                <div className="stat-title-label">Update Pasar Hari Ini</div>
+                <div className="stat-title-label">Pembaruan Pasar Hari Ini</div>
                 <div className="stat-caption-sub">
                   {ringkasanBerandaKabid.kpi.persenKepatuhanPasar}% pasar diperbarui · {ringkasanBerandaKabid.kpi.totalHargaTerbit} harga terbit
                 </div>
@@ -2502,11 +2522,11 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 )}
               </section>
 
-              {/* Kanan: Status Update Pasar Hari Ini */}
+              {/* Kanan: Ringkasan Status Pembaruan Pasar Hari Ini + Tombol Buka Menu */}
               <section className="staf-ops-card">
                 <div className="staf-ops-card-head">
                   <div>
-                    <h3 className="staf-ops-card-title">🏪 Status Update Pasar Hari Ini</h3>
+                    <h3 className="staf-ops-card-title">🏪 Status Pembaruan Pasar Hari Ini</h3>
                     <p className="staf-ops-card-sub">
                       {ringkasanBerandaKabid.kpi.pasarSelesaiHariIni} dari {ringkasanBerandaKabid.kpi.totalPasar} pasar sudah melaporkan harga hari ini.
                     </p>
@@ -2520,25 +2540,38 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 </div>
 
                 {ringkasanBerandaKabid.kepatuhanPerPasar.length === 0 ? (
-                  <div className="staf-empty-box">Belum ada data master pasar di database.</div>
-                ) : (
-                  <div className="staf-market-checklist-grid">
-                    {ringkasanBerandaKabid.kepatuhanPerPasar.map((m) => (
-                      <div key={m.nama_pasar} className={`staf-market-row-card is-${m.kodeStatus}`}>
-                        <div className="staf-market-row-main">
-                          <div className="staf-market-row-top">
-                            <strong className="staf-market-name">{m.nama_pasar}</strong>
-                            <span className={`staf-status-chip is-${m.kodeStatus}`}>{m.labelStatus}</span>
-                          </div>
-                          <div className="staf-market-meta" style={{ marginBottom: 0 }}>
-                            <span>{m.jumlahTerbit} komoditas terbit</span>
-                            {m.jumlahPengajuanMenunggu > 0 && <span>· {m.jumlahPengajuanMenunggu} paket menunggu verifikasi</span>}
-                          </div>
+                  <div className="staf-empty-box">Belum ada data master pasar di basis data.</div>
+                ) : (() => {
+                  const daftarPasarKabid = ringkasanBerandaKabid.kepatuhanPerPasar;
+                  const jmlSudah = daftarPasarKabid.filter((m) => m.kodeStatus === 'terbaru').length;
+                  const jmlMenunggu = daftarPasarKabid.filter((m) => m.kodeStatus === 'menunggu').length;
+                  const jmlBelum = daftarPasarKabid.length - jmlSudah - jmlMenunggu;
+                  return (
+                    <>
+                      <div className="market-status-summary-grid">
+                        <div className="market-status-mini-tile is-ok">
+                          <span>✅ Sudah Diperbarui</span>
+                          <strong>{jmlSudah} Pasar</strong>
+                        </div>
+                        <div className="market-status-mini-tile is-wait">
+                          <span>⏳ Menunggu Verifikasi</span>
+                          <strong>{jmlMenunggu} Pasar</strong>
+                        </div>
+                        <div className="market-status-mini-tile is-pending">
+                          <span>📌 Belum Diperbarui</span>
+                          <strong>{jmlBelum} Pasar</strong>
                         </div>
                       </div>
-                    ))}
-                  </div>
-                )}
+                      <button
+                        type="button"
+                        className="btn-buka-menu-pasar"
+                        onClick={() => setModalStatusPasar({ buka: true, mode: 'kabid', filterStatus: 'semua', pencarian: '' })}
+                      >
+                        📂 Buka Menu Status Pasar ({daftarPasarKabid.length} Pasar) →
+                      </button>
+                    </>
+                  );
+                })()}
               </section>
 
               {/* Bawah Full: Monitoring Pelaksanaan GPM Periode Aktif */}
@@ -2618,12 +2651,9 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 <span className="staf-hero-date-pill">
                   🏛️ {ringkasanBerandaKadis.hariIniID} · Periode: {ringkasanBerandaKadis.labelPeriode}
                 </span>
-                <h1 className="dashboard-main-heading" style={{ marginTop: '8px', marginBottom: '4px' }}>
-                  Beranda Eksekutif — Kepala Dinas Pangan Kota Manado
+                <h1 className="dashboard-main-heading" style={{ marginTop: '8px', marginBottom: 0 }}>
+                  Beranda Kepala Dinas
                 </h1>
-                <p className="dashboard-main-subheading" style={{ marginBottom: 0 }}>
-                  Ringkasan strategis stabilitas harga pangan pokok, disparitas antar pasar, dan pemerataan Gerakan Pangan Murah ({ringkasanBerandaKadis.labelPeriode}).
-                </p>
               </div>
               <div className="kabid-hero-controls">
                 <div className="kabid-period-switch" role="group" aria-label="Pilih periode eksekutif">
@@ -2753,7 +2783,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 </div>
 
                 {ringkasanBerandaKadis.pemerataanKecamatan.length === 0 ? (
-                  <div className="staf-empty-box">Belum ada data master kecamatan di database.</div>
+                  <div className="staf-empty-box">Belum ada data master kecamatan di basis data.</div>
                 ) : (
                   <div className="staf-market-checklist-grid">
                     {ringkasanBerandaKadis.pemerataanKecamatan.slice(0, 8).map((k) => (
@@ -2809,7 +2839,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 </div>
 
                 {ringkasanBerandaKadis.sorotanDisparitasHarga.length === 0 ? (
-                  <div className="staf-empty-box">Belum ada data harga resmi terbit di database.</div>
+                  <div className="staf-empty-box">Belum ada data harga resmi terbit di basis data.</div>
                 ) : (
                   <div className="staf-submission-list">
                     {ringkasanBerandaKadis.sorotanDisparitasHarga.map((item) => (
@@ -2850,11 +2880,8 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
           <div className="dashboard-page-container">
             <div className="staf-hero-banner">
               <div className="staf-hero-main">
-                <div className="staf-hero-date-pill">🛡️ {ringkasanBerandaAdmin.hariIniID} · Panel Administrator Sistem</div>
-                <h1 className="dashboard-main-heading">Beranda Administrator — Tata Kelola Akun &amp; Master Data</h1>
-                <p className="dashboard-main-subheading">
-                  Kelola akun kedinasan (Staf, Kabid, Kadis, Admin), referensi Master Komoditas, Satuan, Pasar + titik peta, Kecamatan, dan supervisi GPM.
-                </p>
+                <div className="staf-hero-date-pill">🛡️ {ringkasanBerandaAdmin.hariIniID}</div>
+                <h1 className="dashboard-main-heading" style={{ marginTop: '8px', marginBottom: 0 }}>Beranda Administrator</h1>
               </div>
               <div className="staf-hero-actions">
                 <button type="button" className="staf-btn-primary" onClick={() => setMenuAktif('kelola-user')}>
@@ -2951,7 +2978,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                       <div key={p.id || p.nama_pasar} className="staf-submission-item">
                         <div>
                           <strong>⚠️ {p.nama_pasar}</strong>
-                          <div className="staf-sub-meta">Belum memiliki koordinat Latitude / Longitude</div>
+                          <div className="staf-sub-meta">Belum memiliki koordinat Garis Lintang / Garis Bujur</div>
                         </div>
                         <button type="button" className="kabid-btn-outline" onClick={() => setMenuAktif('master-wilayah')}>
                           Lengkapi
@@ -2970,11 +2997,8 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
           <div className="dashboard-page-container">
             <div className="staf-hero-banner">
               <div className="staf-hero-main">
-                <div className="staf-hero-date-pill">👑 {ringkasanBerandaAdmin.hariIniID} · Mode Akses Penuh (Superadmin)</div>
-                <h1 className="dashboard-main-heading">Pusat Kendali Superadmin — Seluruh Modul SIPATOKAAN</h1>
-                <p className="dashboard-main-subheading">
-                  Kendali terpadu lintas peran (Staf, Kepala Bidang, Kepala Dinas, dan Administrator) dengan 100% data riil Supabase.
-                </p>
+                <div className="staf-hero-date-pill">👑 {ringkasanBerandaAdmin.hariIniID}</div>
+                <h1 className="dashboard-main-heading" style={{ marginTop: '8px', marginBottom: 0 }}>Beranda Superadmin</h1>
               </div>
               <div className="staf-hero-actions">
                 <button type="button" className="staf-btn-primary" onClick={() => setMenuAktif('verif-harga')}>
@@ -3024,24 +3048,24 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
 
             <div style={{ marginTop: '20px' }}>
               <h3 style={{ fontSize: '1rem', color: '#1e293b', margin: '0 0 14px 0' }}>
-                🧭 Akses Cepat Seluruh 10 Modul Kedinasan (Full Feature):
+                🧭 Akses Cepat Seluruh 10 Modul Kedinasan (Fitur Lengkap):
               </h3>
               <div className="superadmin-quick-grid">
                 <div className="stat-card-white" style={{ cursor: 'pointer' }} onClick={() => setMenuAktif('input-harga')}>
                   <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>📝 Masukan Data Pangan (Staf)</h4>
-                  <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>Input &amp; ajukan paket harga komoditas per pasar.</p>
+                  <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>Isi &amp; ajukan paket harga komoditas per pasar.</p>
                 </div>
                 <div className="stat-card-white" style={{ cursor: 'pointer' }} onClick={() => setMenuAktif('verif-harga')}>
-                  <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>✅ Verifikasi &amp; Input Langsung (Kabid)</h4>
+                  <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>✅ Verifikasi &amp; Catat Langsung (Kabid)</h4>
                   <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>{ringkasanBerandaAdmin.kpi.pengajuanMenunggu} paket antrean + mode terbit langsung.</p>
                 </div>
                 <div className="stat-card-white" style={{ cursor: 'pointer' }} onClick={() => setMenuAktif('kelola-gpm')}>
                   <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>🎟️ Kelola &amp; Pindai GPM</h4>
-                  <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>Buat jadwal GPM, scan QR, atur kuota, &amp; selesaikan acara.</p>
+                  <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>Buat jadwal GPM, pindai QR, atur kuota, &amp; selesaikan acara.</p>
                 </div>
                 <div className="stat-card-white" style={{ cursor: 'pointer' }} onClick={() => setMenuAktif('laporan')}>
                   <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>📑 Laporan Bidang Pangan (Kabid)</h4>
-                  <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>Ekspor Excel (.xlsx) 2-sheet &amp; cetak PDF A4 harga dan GPM.</p>
+                  <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>Ekspor Excel (.xlsx) 2 lembar &amp; cetak PDF A4 harga dan GPM.</p>
                 </div>
                 <div className="stat-card-white" style={{ cursor: 'pointer' }} onClick={() => setMenuAktif('grafik-pangan')}>
                   <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>📈 Grafik Tren Pangan (Kadis)</h4>
@@ -3052,12 +3076,12 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                   <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>Rekapitulasi GPM &amp; harga terbit bertanda tangan Kadis.</p>
                 </div>
                 <div className="stat-card-white" style={{ cursor: 'pointer' }} onClick={() => setMenuAktif('kelola-user')}>
-                  <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>👥 Kelola Pengguna &amp; RBAC</h4>
+                  <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>👥 Kelola Pengguna &amp; Hak Akses</h4>
                   <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>Kelola semua {ringkasanBerandaAdmin.kpi.totalPengguna} akun termasuk peran Superadmin.</p>
                 </div>
                 <div className="stat-card-white" style={{ cursor: 'pointer' }} onClick={() => setMenuAktif('master-komoditas')}>
                   <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>🌾 Master Komoditas &amp; Satuan</h4>
-                  <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>Tambah/edit komoditas induk &amp; varian, urutan tampil publik, dan satuan.</p>
+                  <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>Tambah/ubah komoditas induk &amp; varian, urutan tampil publik, dan satuan.</p>
                 </div>
                 <div className="stat-card-white" style={{ cursor: 'pointer' }} onClick={() => setMenuAktif('master-wilayah')}>
                   <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>🗺️ Master Pasar &amp; Wilayah</h4>
@@ -3108,7 +3132,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
               <div className="dashboard-hero-title-box">
                 <h1 className="dashboard-main-heading">Pengajuan Harga Pangan per Pasar</h1>
                 <p className="dashboard-main-subheading">
-                  Tambahkan komoditas satu per satu atau muat langsung seluruh harga pasar untuk diedit cepat, simpan sebagai Draft, lalu ajukan ke Kepala Bidang.
+                  Tambahkan komoditas satu per satu atau muat langsung seluruh harga pasar untuk diubah cepat, simpan sebagai Draf, lalu ajukan ke Kepala Bidang.
                 </p>
               </div>
 
@@ -3162,7 +3186,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                           </>
                         ) : dokumenPengajuanDiedit.status === 'Draft' ? (
                           <>
-                            <strong>📝 Sedang Membuka Draft ({dokumenPengajuanDiedit.nama_pasar}):</strong> Anda dapat menambah/mengubah daftar komoditas, klik <strong>Simpan</strong> untuk memperbarui Draft, atau <strong>Ajukan</strong> ke Kepala Bidang.
+                            <strong>📝 Sedang Membuka Draf ({dokumenPengajuanDiedit.nama_pasar}):</strong> Anda dapat menambah/mengubah daftar komoditas, klik <strong>Simpan</strong> untuk memperbarui Draf, atau <strong>Ajukan</strong> ke Kepala Bidang.
                           </>
                         ) : (
                           <>
@@ -3190,7 +3214,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                           </>
                         ) : (
                           <>
-                            <strong>📝 Anda memiliki Draft tersimpan ({draftAktifPasarIni.items?.length || 0} komoditas)</strong> untuk <strong>{formHarga.nama_pasar}</strong> pada tanggal ini.
+                            <strong>📝 Anda memiliki Draf tersimpan ({draftAktifPasarIni.items?.length || 0} komoditas)</strong> untuk <strong>{formHarga.nama_pasar}</strong> pada tanggal ini.
                           </>
                         )}
                       </div>
@@ -3221,7 +3245,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                   {daftarPengajuanHarga.some((p) => p.status === 'Draft') && (
                     <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '10px', padding: '10px 12px', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                       <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#1e3a8a' }}>
-                        📝 Draft Tersimpan (Terpisah per Pasar):
+                        📝 Draf Tersimpan (Terpisah per Pasar):
                       </span>
                       {daftarPengajuanHarga
                         .filter((p) => p.status === 'Draft')
@@ -3400,7 +3424,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                             className="pengajuan-btn-simpan"
                             disabled={sedangMenyimpan || ringkasanKeranjangStaf.valid.length === 0}
                             onClick={() => handleSimpanAtauAjukanPengajuan('Draft')}
-                            title="Simpan daftar ke Draft (belum dikirim ke Kepala Bidang)"
+                            title="Simpan daftar ke Draf (belum dikirim ke Kepala Bidang)"
                           >
                             💾 Simpan
                           </button>
@@ -3441,7 +3465,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                             className="pengajuan-btn-hybrid-load"
                             disabled={!formHarga.nama_pasar || sedangMenyimpan}
                             onClick={handleMuatSemuaHargaPasarKeKeranjang}
-                            title="Muat seluruh komoditas & harga terbit pasar ini sekaligus untuk edit cepat"
+                            title="Muat seluruh komoditas & harga terbit pasar ini sekaligus untuk ubah cepat"
                           >
                             ⚡ Muat Harga Pasar Ini
                           </button>
@@ -3591,7 +3615,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                             disabled={sedangMenyimpan || ringkasanKeranjangStaf.valid.length === 0}
                             onClick={() => handleSimpanAtauAjukanPengajuan('Draft')}
                           >
-                            💾 Simpan Draft
+                            💾 Simpan Draf
                           </button>
                           <button
                             type="button"
@@ -3619,7 +3643,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                     <div>
                       <h3 className="staf-ops-card-title">📋 Daftar Pengajuan Harga Pangan</h3>
                       <p className="staf-ops-card-sub">
-                        Kelola Draft tersimpan, pantau pengajuan yang sedang diverifikasi, revisi penolakan, dan lihat riwayat yang telah Disetujui.
+                        Kelola Draf tersimpan, pantau pengajuan yang sedang diverifikasi, revisi penolakan, dan lihat riwayat yang telah Disetujui.
                       </p>
                     </div>
                     <button
@@ -3645,7 +3669,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                       className={`fast-pill-btn ${filterStatusPengajuanStaf === 'Draft' ? 'active' : ''}`}
                       onClick={() => setFilterStatusPengajuanStaf('Draft')}
                     >
-                      📝 Draft ({jumlahDraft})
+                      📝 Draf ({jumlahDraft})
                     </button>
                     <button
                       type="button"
@@ -3905,7 +3929,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
               <div className="dashboard-hero-title-box">
                 <h1 className="dashboard-main-heading">Verifikasi &amp; Penetapan Harga Pangan</h1>
                 <p className="dashboard-main-subheading">
-                  Tinjau dan setujui paket pengajuan harga per pasar dari staf (bisa 1 klik sekaligus), atau gunakan tab <strong>Input &amp; Terbitkan Langsung</strong> bila staf berhalangan.
+                  Tinjau dan setujui paket pengajuan harga per pasar dari staf (bisa 1 klik sekaligus), atau gunakan tab <strong>Catat &amp; Terbitkan Langsung</strong> bila staf berhalangan.
                 </p>
               </div>
 
@@ -3934,7 +3958,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                     setSubTabVerifKabid('input');
                   }}
                 >
-                  ⚡ Input &amp; Terbitkan Langsung
+                  ⚡ Catat &amp; Terbitkan Langsung
                 </button>
                 <button
                   type="button"
@@ -3993,7 +4017,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                           <thead>
                             <tr>
                               <th>Pasar Pantauan</th>
-                              <th>Tanggal Survey</th>
+                              <th>Tanggal Survei</th>
                               <th>Staf Pengaju</th>
                               <th>Jumlah Komoditas</th>
                               <th>Status</th>
@@ -4392,7 +4416,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                                     onClick={() => handleBukaEditKabid(h)}
                                     style={{ background: 'none', border: 'none', color: '#1d4ed8', fontSize: '0.8rem', cursor: 'pointer', fontWeight: 600, marginRight: '10px' }}
                                   >
-                                    ✏️ Edit
+                                    ✏️ Ubah
                                   </button>
                                   <button
                                     type="button"
@@ -4589,6 +4613,11 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                         <div>
                           <h3 style={{ margin: '0 0 4px 0', fontSize: '1.02rem', color: '#8b1e1e' }}>{gpm.nama_acara}</h3>
                           <p style={{ margin: 0, fontSize: '0.84rem', color: '#475569' }}>📍 {gpm.lokasi} (Kec. {gpm.kecamatan})</p>
+                          {gpm.mode_pendaftaran !== 'langsung' && gpm.batas_hadir && (
+                            <p style={{ margin: '3px 0 0 0', fontSize: '0.76rem', color: '#991b1b', fontWeight: 700 }}>
+                              ⏱️ Batas Hadir Daring: {gpm.batas_hadir} WITA
+                            </p>
+                          )}
                         </div>
 
                         <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '8px' }}>
@@ -4597,15 +4626,21 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                             <strong>{gpm.target_kuota} {satuan}</strong>
                           </div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: '4px' }}>
-                            <span>Terdaftar:</span>
+                            <span>Antrean Aktif:</span>
                             <strong style={{ color: '#1d4ed8' }}>{gpm.terdaftar} {satuan}</strong>
                           </div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: '6px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: gpm.total_hangus > 0 ? '4px' : '6px' }}>
                             <span>Terlayani (Hadir):</span>
                             <strong style={{ color: gpm.terlayani > 0 ? '#166534' : '#64748b' }}>
                               {gpm.terlayani} {satuan}
                             </strong>
                           </div>
+                          {gpm.total_hangus > 0 && (
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '6px', color: '#991b1b' }}>
+                              <span>Hangus (Dialihkan):</span>
+                              <strong>{gpm.total_hangus} {satuan}</strong>
+                            </div>
+                          )}
                           <div className="kabid-gpm-mini-bar">
                             <div className="kabid-gpm-mini-fill" style={{ width: `${persenHadir}%` }} />
                           </div>
@@ -5071,7 +5106,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '6px' }}>
                 <h3 style={{ margin: 0, color: komoditasMasterDiedit ? '#1d4ed8' : '#8b1e1e' }}>
                   {komoditasMasterDiedit
-                    ? `✏️ Edit Master Komoditas: ${komoditasMasterDiedit.nama_komoditas}`
+                    ? `✏️ Ubah Master Komoditas: ${komoditasMasterDiedit.nama_komoditas}`
                     : '🌾 Tambah & Kelola Master Komoditas Resmi'}
                 </h3>
                 {komoditasMasterDiedit && (
@@ -5080,7 +5115,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                     onClick={handleBatalEditMasterKomoditas}
                     style={{ background: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1', padding: '6px 12px', borderRadius: '8px', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}
                   >
-                    ✕ Batal Edit
+                    ✕ Batal Ubah
                   </button>
                 )}
               </div>
@@ -5387,7 +5422,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
               <h1 className="dashboard-main-heading">👥 Kelola Pengguna &amp; Manajemen Akses ({namaLengkapPeran(peran)})</h1>
               <p className="dashboard-main-subheading">
                 {isSuperadmin
-                  ? 'Mode Superadmin: Anda berwenang penuh menambah, mengubah profil, peran (termasuk Superadmin), reset sandi, dan menghapus akun.'
+                  ? 'Mode Superadmin: Anda berwenang penuh menambah, mengubah profil, peran (termasuk Superadmin), mengatur ulang sandi, dan menghapus akun.'
                   : 'Mode Administrator: Anda berwenang mengelola akun Staf, Kepala Bidang, Kepala Dinas, dan Admin. Akun Superadmin dilindungi sistem.'}
               </p>
 
@@ -5409,11 +5444,11 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: '4px' }}>Nama Pengguna (Username) *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: '4px' }}>Nama Pengguna *</label>
                       <input
                         type="text"
                         required
-                        placeholder="username tanpa spasi"
+                        placeholder="nama pengguna tanpa spasi"
                         className="field-input-box"
                         value={formUserBaru.username}
                         onChange={(e) => setFormUserBaru({ ...formUserBaru, username: e.target.value })}
@@ -5421,7 +5456,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: '4px' }}>Alamat Email (Opsional)</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: '4px' }}>Alamat Surel (Opsional)</label>
                       <input
                         type="email"
                         placeholder="contoh@manado.go.id (otomatis jika kosong)"
@@ -5498,7 +5533,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                     <input
                       type="text"
                       className="verif-filter-input"
-                      placeholder="🔍 Cari nama, username, email..."
+                      placeholder="🔍 Cari nama, nama pengguna, surel..."
                       value={filterCariPengguna}
                       onChange={(e) => setFilterCariPengguna(e.target.value)}
                     />
@@ -5555,7 +5590,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
 
                             {dilindungi ? (
                               <div style={{ marginTop: '10px', padding: '8px 10px', borderRadius: '7px', background: '#fffbeb', border: '1px solid #fde68a', fontSize: '0.76rem', color: '#92400e', fontWeight: 600 }}>
-                                🔒 Akun Superadmin dilindungi hierarki RBAC — hanya dapat dikelola oleh Superadmin.
+                                🔒 Akun Superadmin dilindungi hierarki hak akses — hanya dapat dikelola oleh Superadmin.
                               </div>
                             ) : (
                               <div className="admin-user-actions-row">
@@ -5579,7 +5614,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                                   className="kabid-btn-outline"
                                   style={{ padding: '5px 9px', fontSize: '0.76rem' }}
                                 >
-                                  👤 Edit Nama
+                                  👤 Ubah Nama
                                 </button>
 
                                 <button
@@ -5588,7 +5623,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                                   className="kabid-btn-outline"
                                   style={{ padding: '5px 9px', fontSize: '0.76rem' }}
                                 >
-                                  ✏️ Username
+                                  ✏️ Nama Pengguna
                                 </button>
 
                                 <button
@@ -5596,7 +5631,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                                   onClick={() => setModalEditEmail({ buka: true, userTarget: u, emailBaru: u.email || `${u.username}@manado.go.id`, pesan: '' })}
                                   style={{ background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd', padding: '5px 9px', borderRadius: '7px', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}
                                 >
-                                  ✉️ Email
+                                  ✉️ Surel
                                 </button>
 
                                 <button
@@ -5604,7 +5639,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                                   onClick={() => setModalResetAdmin({ buka: true, userTarget: u, sandiBaru: '', konfirmasiSandi: '', pesan: '' })}
                                   style={{ background: '#fee2e2', color: '#991b1b', border: '1px solid #fecaca', padding: '5px 9px', borderRadius: '7px', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}
                                 >
-                                  🔒 Reset Sandi
+                                  🔒 Atur Ulang Sandi
                                 </button>
 
                                 {!akunSendiri && (
@@ -5764,7 +5799,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                   Belum Ada Data Harga / Riwayat untuk Pilihan Ini
                 </strong>
                 <span style={{ fontSize: '0.84rem' }}>
-                  Grafik menampilkan 100% catatan harga resmi dari database (tanpa simulasi/data dummy). Pilih komoditas/pasar lain atau tunggu penetapan harga dari bidang terkait.
+                  Grafik menampilkan 100% catatan harga resmi dari basis data (tanpa data buatan). Pilih komoditas/pasar lain atau tunggu penetapan harga dari bidang terkait.
                 </span>
               </div>
             ) : (
@@ -6382,7 +6417,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 style={{ margin: '0 0 8px 0', color: '#8b1e1e' }}>🔒 Hard Reset Kata Sandi (Admin)</h3>
+            <h3 style={{ margin: '0 0 8px 0', color: '#8b1e1e' }}>🔒 Atur Ulang Kata Sandi (Administrator)</h3>
             <p style={{ margin: '0 0 14px 0', fontSize: '0.85rem', color: '#64748b' }}>
               Target: <strong>{modalResetAdmin.userTarget?.nama}</strong> ({modalResetAdmin.userTarget?.username})
             </p>
@@ -6436,7 +6471,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                   type="submit"
                   style={{ background: '#8b1e1e', color: '#ffffff', border: 'none', padding: '10px 18px', borderRadius: '8px', fontWeight: 800, cursor: 'pointer' }}
                 >
-                  Terapkan Reset Sandi
+                  Simpan Kata Sandi Baru
                 </button>
               </div>
             </form>
@@ -6474,7 +6509,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 style={{ margin: '0 0 8px 0', color: '#8b1e1e' }}>✏️ Ubah Username Pengguna (Admin)</h3>
+            <h3 style={{ margin: '0 0 8px 0', color: '#8b1e1e' }}>✏️ Ubah Nama Pengguna (Administrator)</h3>
             <p style={{ margin: '0 0 14px 0', fontSize: '0.85rem', color: '#64748b' }}>
               Pengguna: <strong>{modalEditUsername.userTarget?.nama}</strong>
             </p>
@@ -6487,11 +6522,11 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
 
             <form onSubmit={handleEksekusiUbahUsername} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '4px' }}>Username Baru</label>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '4px' }}>Nama Pengguna Baru</label>
                 <input
                   type="text"
                   required
-                  placeholder="username baru"
+                  placeholder="nama pengguna baru"
                   className="field-input-box"
                   value={modalEditUsername.usernameBaru}
                   onChange={(e) => setModalEditUsername({ ...modalEditUsername, usernameBaru: e.target.value })}
@@ -6510,7 +6545,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                   type="submit"
                   style={{ background: '#8b1e1e', color: '#ffffff', border: 'none', padding: '10px 18px', borderRadius: '8px', fontWeight: 800, cursor: 'pointer' }}
                 >
-                  Simpan Username
+                  Simpan Nama Pengguna
                 </button>
               </div>
             </form>
@@ -6548,7 +6583,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 style={{ margin: '0 0 8px 0', color: '#8b1e1e' }}>✉️ Ubah Email Pengguna (Admin)</h3>
+            <h3 style={{ margin: '0 0 8px 0', color: '#8b1e1e' }}>✉️ Ubah Surel Pengguna (Administrator)</h3>
             <p style={{ margin: '0 0 14px 0', fontSize: '0.85rem', color: '#64748b' }}>
               Pengguna: <strong>{modalEditEmail.userTarget?.nama}</strong> ({modalEditEmail.userTarget?.username})
             </p>
@@ -6561,7 +6596,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
 
             <form onSubmit={handleEksekusiUbahEmail} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '4px' }}>Alamat Email Baru</label>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '4px' }}>Alamat Surel Baru</label>
                 <input
                   type="email"
                   required
@@ -6584,7 +6619,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                   type="submit"
                   style={{ background: '#8b1e1e', color: '#ffffff', border: 'none', padding: '10px 18px', borderRadius: '8px', fontWeight: 800, cursor: 'pointer' }}
                 >
-                  Simpan Email
+                  Simpan Surel
                 </button>
               </div>
             </form>
@@ -7049,7 +7084,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                   })}
                 >
                   <option value="Terbit">Terbit (Ditampilkan ke Publik Masyarakat)</option>
-                  <option value="Draft">Draft (Ditahan sebagai Draf Usulan)</option>
+                  <option value="Draft">Draf (Ditahan sebagai Draf Usulan)</option>
                 </select>
               </div>
 
@@ -7128,8 +7163,13 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 : (Array.isArray(daftarPendaftarGPM?.data) ? daftarPendaftarGPM.data : []);
               const pendaftarAcara = listWarga.filter(p => String(p.acara_id) === String(modalDetailWarga.acara.id));
               const satuanModal = modalDetailWarga.acara.satuan_penerima || (String(modalDetailWarga.acara.mode_penerima || 'individu').toLowerCase() === 'keluarga' ? 'KK' : 'Warga');
-              const totalTerdaftar = Math.max(pendaftarAcara.length, modalDetailWarga.acara.terdaftar || 0);
-              const totalHadir = pendaftarAcara.filter(p => p.status_kehadiran === 'Hadir').length || (modalDetailWarga.acara.terlayani || 0);
+              const totalHangus = Math.max(
+                pendaftarAcara.filter(p => String(p.status_kehadiran || '').toLowerCase() === 'hangus').length,
+                modalDetailWarga.acara.total_hangus || 0
+              );
+              const totalTerdaftarAktif = pendaftarAcara.filter(p => String(p.status_kehadiran || '').toLowerCase() !== 'hangus').length;
+              const totalTerdaftar = pendaftarAcara.length > 0 ? totalTerdaftarAktif : (modalDetailWarga.acara.terdaftar || 0);
+              const totalHadir = pendaftarAcara.filter(p => String(p.status_kehadiran || '').toLowerCase() === 'hadir').length || (modalDetailWarga.acara.terlayani || 0);
               const totalBelum = Math.max(0, totalTerdaftar - totalHadir);
 
               const pendaftarTersaring = pendaftarAcara.filter(p => {
@@ -7143,13 +7183,13 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
 
               return (
                 <div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '10px', marginBottom: '16px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))', gap: '10px', marginBottom: '16px' }}>
                     <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '8px', border: '1px solid #e2e8f0', textAlign: 'center' }}>
                       <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Target Alokasi Kuota</div>
                       <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#1e293b' }}>{modalDetailWarga.acara.target_kuota} {satuanModal}</div>
                     </div>
                     <div style={{ background: '#eff6ff', padding: '12px', borderRadius: '8px', border: '1px solid #bfdbfe', textAlign: 'center' }}>
-                      <div style={{ fontSize: '0.75rem', color: '#1d4ed8' }}>Terdaftar</div>
+                      <div style={{ fontSize: '0.75rem', color: '#1d4ed8' }}>Antrean Aktif</div>
                       <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#1e40af' }}>{totalTerdaftar} {satuanModal}</div>
                     </div>
                     <div style={{ background: '#f0fdf4', padding: '12px', borderRadius: '8px', border: '1px solid #bbf7d0', textAlign: 'center' }}>
@@ -7157,8 +7197,12 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                       <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#15803d' }}>{totalHadir} {satuanModal}</div>
                     </div>
                     <div style={{ background: '#fffbeb', padding: '12px', borderRadius: '8px', border: '1px solid #fef3c7', textAlign: 'center' }}>
-                      <div style={{ fontSize: '0.75rem', color: '#92400e' }}>Belum Hadir</div>
+                      <div style={{ fontSize: '0.75rem', color: '#92400e' }}>Menunggu</div>
                       <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#b45309' }}>{totalBelum} {satuanModal}</div>
+                    </div>
+                    <div style={{ background: '#fef2f2', padding: '12px', borderRadius: '8px', border: '1px solid #fecaca', textAlign: 'center' }}>
+                      <div style={{ fontSize: '0.75rem', color: '#991b1b' }}>Hangus (Dialihkan)</div>
+                      <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#b91c1c' }}>{totalHangus} {satuanModal}</div>
                     </div>
                   </div>
 
@@ -7271,14 +7315,16 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                                   borderRadius: '4px',
                                   fontSize: '0.72rem',
                                   fontWeight: 700,
-                                  background: w.status_kehadiran === 'Hadir' ? '#dcfce7' : '#fef3c7',
-                                  color: w.status_kehadiran === 'Hadir' ? '#166534' : '#92400e'
+                                  background: w.status_kehadiran === 'Hadir' ? '#dcfce7' : w.status_kehadiran === 'Hangus' ? '#fee2e2' : '#fef3c7',
+                                  color: w.status_kehadiran === 'Hadir' ? '#166534' : w.status_kehadiran === 'Hangus' ? '#991b1b' : '#92400e'
                                 }}>
-                                  {w.status_kehadiran === 'Hadir' ? 'Hadir' : 'Menunggu'}
+                                  {w.status_kehadiran === 'Hadir' ? 'Hadir' : w.status_kehadiran === 'Hangus' ? '✕ Hangus' : 'Menunggu'}
                                 </span>
                               </td>
                               <td style={{ padding: '8px 10px', fontSize: '0.78rem', color: '#64748b' }}>
-                                {w.waktu_kehadiran ? new Date(w.waktu_kehadiran).toLocaleString('id-ID') : (w.status_kehadiran === 'Hadir' ? 'Terverifikasi di Lokasi' : '-')}
+                                {w.waktu_kehadiran
+                                  ? new Date(w.waktu_kehadiran).toLocaleString('id-ID')
+                                  : (w.status_kehadiran === 'Hadir' ? 'Terverifikasi di Lokasi' : w.status_kehadiran === 'Hangus' ? 'Hangus (Dialihkan)' : '-')}
                               </td>
                             </tr>
                           ))
@@ -7292,6 +7338,158 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
           </div>
         </div>
       )}
+
+      {/* ─────────────────────────────────────────────
+          22B. MODAL MENU RINCIAN STATUS PEMBARUAN PASAR (KABID & STAF)
+          ───────────────────────────────────────────── */}
+      {modalStatusPasar.buka && (() => {
+        const isModeStaf = modalStatusPasar.mode === 'staf';
+        const daftarSumber = isModeStaf
+          ? ringkasanBerandaStaf.statusPerPasar
+          : ringkasanBerandaKabid.kepatuhanPerPasar;
+        const jmlSudah = daftarSumber.filter((m) => m.kodeStatus === 'terbaru').length;
+        const jmlMenunggu = daftarSumber.filter((m) => m.kodeStatus === 'menunggu' || m.kodeStatus === 'draft').length;
+        const jmlRevisi = daftarSumber.filter((m) => m.kodeStatus === 'revisi').length;
+        const jmlBelum = daftarSumber.filter((m) => m.kodeStatus === 'perlu_update' || m.kodeStatus === 'kosong').length;
+
+        const kataCari = modalStatusPasar.pencarian.trim().toLowerCase();
+        const daftarTersaring = daftarSumber.filter((m) => {
+          if (modalStatusPasar.filterStatus === 'sudah' && m.kodeStatus !== 'terbaru') return false;
+          if (modalStatusPasar.filterStatus === 'menunggu' && m.kodeStatus !== 'menunggu' && m.kodeStatus !== 'draft') return false;
+          if (modalStatusPasar.filterStatus === 'revisi' && m.kodeStatus !== 'revisi') return false;
+          if (modalStatusPasar.filterStatus === 'belum' && m.kodeStatus !== 'perlu_update' && m.kodeStatus !== 'kosong') return false;
+          if (kataCari && !`${m.nama_pasar} ${m.kecamatan || ''}`.toLowerCase().includes(kataCari)) return false;
+          return true;
+        });
+
+        return (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(15,23,42,0.55)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 1200,
+              padding: '16px'
+            }}
+            onClick={() => setModalStatusPasar(prev => ({ ...prev, buka: false }))}
+          >
+            <div
+              style={{
+                background: '#ffffff',
+                borderRadius: '16px',
+                width: '100%',
+                maxWidth: '820px',
+                maxHeight: '86vh',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+                boxShadow: '0 20px 50px rgba(0,0,0,0.22)'
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div style={{ padding: '18px 22px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#0f172a' }}>
+                    {isModeStaf ? '📋 Daftar Survei & Pembaruan Harga Pasar' : '🏪 Status Pembaruan Pasar Hari Ini'}
+                  </h3>
+                  <p style={{ margin: '3px 0 0 0', fontSize: '0.82rem', color: '#64748b' }}>
+                    {jmlSudah} dari {daftarSumber.length} pasar sudah melaporkan pembaruan harga hari ini.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setModalStatusPasar(prev => ({ ...prev, buka: false }))}
+                  style={{ background: '#f1f5f9', border: 'none', borderRadius: '8px', width: '34px', height: '34px', cursor: 'pointer', fontWeight: 800, color: '#475569' }}
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div style={{ padding: '14px 22px', borderBottom: '1px solid #f1f5f9', display: 'flex', flexDirection: 'column', gap: '10px', background: '#f8fafc' }}>
+                <input
+                  type="text"
+                  className="field-input-box"
+                  placeholder="🔍 Cari nama pasar atau kecamatan..."
+                  value={modalStatusPasar.pencarian}
+                  onChange={(e) => setModalStatusPasar(prev => ({ ...prev, pencarian: e.target.value }))}
+                  style={{ margin: 0, background: '#ffffff' }}
+                />
+                <div className="market-modal-filter-pills">
+                  {[
+                    { id: 'semua', label: `Semua (${daftarSumber.length})` },
+                    { id: 'belum', label: `📌 Belum Diperbarui (${jmlBelum})` },
+                    { id: 'menunggu', label: `⏳ Menunggu / Draf (${jmlMenunggu})` },
+                    ...(isModeStaf ? [{ id: 'revisi', label: `⚠️ Perlu Revisi (${jmlRevisi})` }] : []),
+                    { id: 'sudah', label: `✅ Sudah Diperbarui (${jmlSudah})` }
+                  ].map((pil) => (
+                    <button
+                      key={pil.id}
+                      type="button"
+                      className={`market-modal-pill ${modalStatusPasar.filterStatus === pil.id ? 'active' : ''}`}
+                      onClick={() => setModalStatusPasar(prev => ({ ...prev, filterStatus: pil.id }))}
+                    >
+                      {pil.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ padding: '16px 22px', overflowY: 'auto', flex: 1 }}>
+                {daftarTersaring.length === 0 ? (
+                  <div className="staf-empty-box">
+                    Tidak ada pasar yang sesuai dengan pencarian atau penyaring status ini.
+                  </div>
+                ) : (
+                  <div className="staf-market-checklist-grid">
+                    {daftarTersaring.map((m) => (
+                      <div key={m.nama_pasar} className={`staf-market-row-card is-${m.kodeStatus}`}>
+                        <div className="staf-market-row-main">
+                          <div className="staf-market-row-top">
+                            <strong className="staf-market-name">📍 {m.nama_pasar}</strong>
+                            <span className={`staf-status-chip is-${m.kodeStatus}`}>{m.labelStatus}</span>
+                          </div>
+                          <div className="staf-market-meta" style={{ marginBottom: 0 }}>
+                            {m.kecamatan && <span>Kec. {m.kecamatan} ·</span>}
+                            <span>{m.jumlahTerbit} komoditas terbit</span>
+                            {isModeStaf && <span>· Terakhir: <strong>{m.tanggalTerakhir}</strong></span>}
+                            {m.jumlahPengajuanMenunggu > 0 && <span>· {m.jumlahPengajuanMenunggu} paket menunggu verifikasi</span>}
+                          </div>
+                          {isModeStaf && m.catatanPenolakanTerbaru && (
+                            <div className="staf-reject-note-inline" style={{ marginTop: '6px' }}>
+                              💬 <strong>Catatan Kepala Bidang:</strong> {m.catatanPenolakanTerbaru}
+                            </div>
+                          )}
+                        </div>
+                        {isModeStaf && (
+                          <div className="staf-market-row-action">
+                            <button
+                              type="button"
+                              className={`staf-btn-market-go ${m.kodeStatus === 'revisi' ? 'is-urgent' : ''}`}
+                              onClick={() => {
+                                setModalStatusPasar(prev => ({ ...prev, buka: false }));
+                                handleBukaInputCepatPasar(m.nama_pasar);
+                              }}
+                            >
+                              {m.kodeStatus === 'revisi'
+                                ? '🔄 Perbaiki Harga →'
+                                : m.jumlahTerbit === 0
+                                  ? '➕ Isi Harga Pasar →'
+                                  : '✏️ Ubah Harga Pasar →'}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ─────────────────────────────────────────────
           23. MODAL PILIHAN CETAK REKAPITULASI GPM (KADIS & SUPERADMIN)

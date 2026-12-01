@@ -78,7 +78,7 @@
         </div>
         <div id="petaDaftarPasarMobile" class="m-dp-leaflet-box"></div>
         <div v-if="pasarBertitikPeta.length === 0" class="m-dp-map-note">
-          ℹ️ Belum ada titik koordinat pada pasar di filter ini. Pin peta akan otomatis muncul setelah Admin mengatur lokasi di Master Pasar.
+          ℹ️ Belum ada titik koordinat pada pasar di penyaring ini. Penanda peta akan otomatis muncul setelah Administrator mengatur lokasi di Master Pasar.
         </div>
       </div>
 

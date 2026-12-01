@@ -21,6 +21,7 @@ export interface DataTiketUnduhGPM {
     lokasi?: string;
     tanggal?: string;
     jam?: string;
+    batas_hadir?: string | null;
   };
 }
 
@@ -66,6 +67,9 @@ export class TiketGPMMobileService {
     const kodeQR = String(tiket.kode_barcode || '').trim();
     const lokasiGabung = [acara.nama_acara, acara.lokasi].filter(Boolean).join(' — ') || 'Gerakan Pangan Murah Kota Manado';
     const waktuGabung = `${acara.tanggal || '-'}${acara.jam ? ` (${acara.jam})` : ''}`;
+    const batasHadirTeks = acara.batas_hadir
+      ? `Sebelum ${acara.batas_hadir} WITA (lewat batas, tiket Hangus & dialihkan ke lokasi)`
+      : 'Sebelum jam pelaksanaan berakhir';
 
     const qrDataUrl = await QRCode.toDataURL(kodeQR || nomorStr, {
       width: 340,
@@ -90,12 +94,14 @@ export class TiketGPMMobileService {
     const barisNama = this.bungkusTeks(uCtx, namaBersih, innerW - 40);
     const barisLokasi = this.bungkusTeks(uCtx, lokasiGabung, innerW - 40);
     const barisWaktu = this.bungkusTeks(uCtx, waktuGabung, innerW - 40);
+    const barisBatas = this.bungkusTeks(uCtx, batasHadirTeks, innerW - 40);
 
     const tinggiDetail =
       36 +
       (28 + barisNama.length * 32 + 18) +
       (28 + barisLokasi.length * 32 + 18) +
-      (28 + barisWaktu.length * 32 + 12);
+      (28 + barisWaktu.length * 32 + 18) +
+      (28 + barisBatas.length * 32 + 12);
     const H = 148 + 168 + 380 + tinggiDetail + 132;
 
     const canvas = document.createElement('canvas');
@@ -200,13 +206,21 @@ export class TiketGPMMobileService {
     drawField('NAMA PENDAFTAR', barisNama);
     drawField('LOKASI GPM', barisLokasi);
     drawField('WAKTU PELAKSANAAN', barisWaktu);
+    drawField('BATAS HADIR DARING', barisBatas);
 
     y += tinggiDetail + 24;
     ctx.textAlign = 'center';
     ctx.fillStyle = '#475569';
     ctx.font = '600 17px "Segoe UI", Arial, sans-serif';
-    ctx.fillText('Tunjukkan Kode QR ini bersama KTP fisik kepada petugas', W / 2, y + 18);
-    ctx.fillText('di lokasi GPM sebelum jam pelaksanaan berakhir.', W / 2, y + 44);
+    ctx.fillText('Tunjukkan Kode QR ini bersama KTP fisik kepada petugas di lokasi GPM.', W / 2, y + 18);
+    ctx.fillStyle = '#991b1b';
+    ctx.fillText(
+      acara.batas_hadir
+        ? `Wajib hadir sebelum ${acara.batas_hadir} WITA agar tiket tidak Hangus.`
+        : 'Hadir sebelum jam pelaksanaan berakhir.',
+      W / 2,
+      y + 44
+    );
 
     const slugNama = namaBersih.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 24) || 'Warga';
     const namaFile = `Tiket_GPM_${String(tiket.nomor_antrean || 1).padStart(3, '0')}_${slugNama}.png`;

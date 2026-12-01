@@ -68,7 +68,7 @@ function PenentuTitikPasar({ posisi, onPilihTitik, targetTerbang }) {
         <br />
         Lng: {posisi[1].toFixed(6)}
         <br />
-        <small>Geser pin atau klik titik lain di peta untuk ubah</small>
+        <small>Geser penanda atau klik titik lain di peta untuk ubah</small>
       </Popup>
     </Marker>
   );
@@ -170,7 +170,7 @@ export default function AdminMasterPasarPanel({
     if (kandidat.length === 0) {
       setInfoGeocode('Lokasi tidak ditemukan di OpenStreetMap — silakan klik langsung titik pasar di peta.');
     } else {
-      setInfoGeocode(`Ditemukan ${kandidat.length} lokasi — klik salah satu hasil untuk pasang pin.`);
+      setInfoGeocode(`Ditemukan ${kandidat.length} lokasi — klik salah satu hasil untuk pasang penanda.`);
     }
   };
 
@@ -189,7 +189,7 @@ export default function AdminMasterPasarPanel({
 
   const gunakanGpsAdmin = () => {
     if (!navigator.geolocation) {
-      alert('Browser Anda tidak mendukung GPS.');
+      alert('Peramban Anda tidak mendukung GPS.');
       return;
     }
     setInfoGeocode('📡 Mengambil koordinat GPS perangkat...');
@@ -219,9 +219,9 @@ export default function AdminMasterPasarPanel({
     setKataCariPeta(pasar.nama_pasar || '');
     if (pasar.punyaKoordinat) {
       setTargetTerbang([pasar.latitude, pasar.longitude]);
-      setInfoGeocode(`✏️ Mode Edit "${pasar.nama_pasar}". Geser pin atau klik peta untuk ubah titik.`);
+      setInfoGeocode(`✏️ Mode Ubah "${pasar.nama_pasar}". Geser penanda atau klik peta untuk ubah titik.`);
     } else {
-      setInfoGeocode(`✏️ Mode Edit "${pasar.nama_pasar}". Belum ada titik peta — klik peta atau tombol Cari Lokasi untuk menentukan titik.`);
+      setInfoGeocode(`✏️ Mode Ubah "${pasar.nama_pasar}". Belum ada titik peta — klik peta atau tombol Cari Lokasi untuk menentukan titik.`);
     }
   };
 
@@ -237,11 +237,11 @@ export default function AdminMasterPasarPanel({
     const adaLat = String(form.latitude).trim() !== '';
     const adaLng = String(form.longitude).trim() !== '';
     if (adaLat !== adaLng) {
-      setPesanError('Latitude dan Longitude harus diisi berpasangan (atau kosongkan keduanya).');
+      setPesanError('Garis Lintang dan Garis Bujur harus diisi berpasangan (atau kosongkan keduanya).');
       return;
     }
     if (adaLat && adaLng && !geocodingService.punyaKoordinatValid(form.latitude, form.longitude)) {
-      setPesanError('Format koordinat Latitude / Longitude tidak valid.');
+      setPesanError('Format koordinat Lintang / Bujur tidak valid.');
       return;
     }
 
@@ -316,10 +316,10 @@ export default function AdminMasterPasarPanel({
         {/* KIRI: FORM TAMBAH / EDIT + PENCARIAN PETA */}
         <div className="amp-form-col">
           <div className="amp-mode-banner">
-            <strong>{modeEditPasar ? `✏️ Mengedit Pasar: ${modeEditPasar.nama_pasar}` : '➕ Tambah Pasar Baru ke Peta Publik'}</strong>
+            <strong>{modeEditPasar ? `✏️ Mengubah Pasar: ${modeEditPasar.nama_pasar}` : '➕ Tambah Pasar Baru ke Peta Publik'}</strong>
             {modeEditPasar && (
               <button type="button" className="amp-btn-cancel-edit" onClick={resetForm}>
-                Batal Edit
+                Batal Ubah
               </button>
             )}
           </div>
@@ -371,7 +371,7 @@ export default function AdminMasterPasarPanel({
 
             <div className="amp-coord-row">
               <div className="amp-field">
-                <label>Latitude</label>
+                <label>Garis Lintang</label>
                 <input
                   type="number"
                   step="0.000001"
@@ -382,7 +382,7 @@ export default function AdminMasterPasarPanel({
                 />
               </div>
               <div className="amp-field">
-                <label>Longitude</label>
+                <label>Garis Bujur</label>
                 <input
                   type="number"
                   step="0.000001"
@@ -493,7 +493,7 @@ export default function AdminMasterPasarPanel({
             </MapContainer>
           </div>
           <p className="amp-map-caption">
-            💡 <strong>Klik di mana saja pada peta</strong> (atau geser pin merah) untuk memasang titik pasar dan mengisi alamat otomatis. Pin biru adalah pasar lain yang sudah tersimpan.
+            💡 <strong>Klik di mana saja pada peta</strong> (atau geser penanda merah) untuk memasang titik pasar dan mengisi alamat otomatis. Penanda biru adalah pasar lain yang sudah tersimpan.
           </p>
         </div>
       </div>
@@ -524,7 +524,7 @@ export default function AdminMasterPasarPanel({
                       )}
                     </div>
                     <div className="amp-market-sub">
-                      {p.alamat ? `Alamat: ${p.alamat}` : 'Alamat belum diisi — klik Edit untuk mengatur di peta.'}
+                      {p.alamat ? `Alamat: ${p.alamat}` : 'Alamat belum diisi — klik Ubah untuk mengatur di peta.'}
                     </div>
                     {p.punyaKoordinat && (
                       <div className="amp-market-coord">
@@ -539,7 +539,7 @@ export default function AdminMasterPasarPanel({
                       className="amp-btn-edit"
                       onClick={() => mulaiEditPasar(p)}
                     >
-                      ✏️ {p.punyaKoordinat ? 'Edit' : 'Atur Peta'}
+                      ✏️ {p.punyaKoordinat ? 'Ubah' : 'Atur Peta'}
                     </button>
                     <button
                       type="button"

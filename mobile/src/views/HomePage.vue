@@ -39,14 +39,14 @@
         <!-- Form Login Mobile -->
         <form @submit.prevent="eksekusiLogin" class="mobile-login-form">
           <div class="m-input-group">
-            <label>NAMA PENGGUNA / EMAIL</label>
+            <label>NAMA PENGGUNA / SUREL</label>
             <div class="m-input-icon-box">
               <span class="m-icon">👤</span>
               <input 
                 type="text" 
                 v-model="loginInput.email" 
                 required 
-                placeholder="Masukan nama pengguna atau email"
+                placeholder="Masukan nama pengguna atau surel"
               />
             </div>
           </div>
@@ -112,7 +112,7 @@
                   title="Status Koneksi Sistem"
                 >
                   <span class="status-pulse-dot"></span>
-                  <span class="status-label-short">{{ statusKoneksi.online ? 'Online' : 'Offline' }}</span>
+                  <span class="status-label-short">{{ statusKoneksi.online ? 'Terhubung' : 'Luring' }}</span>
                 </button>
               </div>
               <div class="staff-header-sub-row">
@@ -174,7 +174,7 @@
             <div>
               <h1 class="staff-view-title">Pengajuan Harga Pangan per Pasar</h1>
               <p class="staff-view-desc">
-                Tambahkan komoditas satu per satu atau muat semua harga pasar untuk edit cepat, simpan Draft, lalu ajukan ke Kepala Bidang.
+                Tambahkan komoditas satu per satu atau muat semua harga pasar untuk ubah cepat, simpan Draf, lalu ajukan ke Kepala Bidang.
               </p>
             </div>
             <button
@@ -244,7 +244,7 @@
                   {{ dokumenPengajuanDieditMobile.catatan_verifikasi || 'Perbaiki harga lalu Ajukan kembali.' }}
                 </template>
                 <template v-else-if="dokumenPengajuanDieditMobile.status === 'Draft'">
-                  <strong>📝 Membuka Draft ({{ dokumenPengajuanDieditMobile.nama_pasar }}):</strong> Ubah daftar lalu klik Simpan atau Ajukan.
+                  <strong>📝 Membuka Draf ({{ dokumenPengajuanDieditMobile.nama_pasar }}):</strong> Ubah daftar lalu klik Simpan atau Ajukan.
                 </template>
                 <template v-else>
                   <strong>⏳ Mengubah Pengajuan Aktif ({{ dokumenPengajuanDieditMobile.nama_pasar }}):</strong> Mengajukan ulang akan otomatis menimpa paket ini.
@@ -265,7 +265,7 @@
                   <strong>⏳ Ada Pengajuan Aktif ({{ pengajuanAktifPasarIniMobile.items?.length || 0 }} komoditas)</strong> untuk {{ formPenetapan.nama_pasar }} tanggal ini. Muat untuk ubah agar item lama terbawa.
                 </template>
                 <template v-else-if="draftAktifPasarIniMobile">
-                  <strong>📝 Ada Draft Tersimpan ({{ draftAktifPasarIniMobile.items?.length || 0 }} komoditas)</strong> untuk {{ formPenetapan.nama_pasar }} tanggal ini.
+                  <strong>📝 Ada Draf Tersimpan ({{ draftAktifPasarIniMobile.items?.length || 0 }} komoditas)</strong> untuk {{ formPenetapan.nama_pasar }} tanggal ini.
                 </template>
               </div>
               <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;">
@@ -295,7 +295,7 @@
               style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 8px 10px; margin-bottom: 10px;"
             >
               <div style="font-size: 0.72rem; font-weight: 800; color: #1e3a8a; margin-bottom: 6px;">
-                📝 Draft Tersimpan (Terpisah per Pasar):
+                📝 Draf Tersimpan (Terpisah per Pasar):
               </div>
               <div style="display: flex; gap: 6px; flex-wrap: wrap;">
                 <button
@@ -557,7 +557,7 @@
                     :disabled="sedangAjukanBatchMobile || ringkasanKeranjangMobile.valid.length === 0"
                     @click="simpanAtauAjukanPengajuanMobile('Draft')"
                   >
-                    💾 Simpan Draft
+                    💾 Simpan Draf
                   </button>
                   <button
                     type="button"
@@ -601,7 +601,7 @@
                 :class="['m-fast-pill', filterStatusPengajuanStafMobile === 'Draft' ? 'active' : '']"
                 @click="filterStatusPengajuanStafMobile = 'Draft'"
               >
-                Draft ({{ daftarPengajuanHargaMobile.filter((x) => x.status === 'Draft').length }})
+                Draf ({{ daftarPengajuanHargaMobile.filter((x) => x.status === 'Draft').length }})
               </button>
               <button
                 type="button"
@@ -739,17 +739,14 @@
           <template v-if="peranAktif === 'Staf'">
             <div class="m-staf-hero-box">
               <span class="m-staf-date-chip">📅 Operasional · {{ ringkasanBerandaStafMobile.hariIniID }}</span>
-              <h2 class="m-staf-hero-title">Halo, {{ userAktif?.nama || 'Staf Pangan' }}</h2>
-              <p class="m-staf-hero-desc">
-                Pantau progres survey harga per pasar hari ini, revisi dari Kepala Bidang, dan agenda pemindaian QR GPM.
-              </p>
+              <h2 class="m-staf-hero-title">Beranda Staf</h2>
               <div class="m-staf-hero-btns">
                 <button
                   type="button"
                   class="m-staf-hero-btn primary"
                   @click="bukaInputCepatPasarMobile(ringkasanBerandaStafMobile.statusPerPasar[0]?.nama_pasar || daftarPasar[0] || '')"
                 >
-                  📝 Input / Edit Harga
+                  📝 Isi / Ubah Harga
                 </button>
                 <button
                   type="button"
@@ -762,9 +759,9 @@
             </div>
 
             <div class="staff-stats-grid">
-              <div class="stat-box-card">
+              <div class="stat-box-card" @click="bukaModalStatusPasarMobile('staf')" style="cursor: pointer;">
                 <div class="stat-val">{{ ringkasanBerandaStafMobile.kpi.pasarSelesaiHariIni }}/{{ ringkasanBerandaStafMobile.kpi.totalPasar }}</div>
-                <div class="stat-lbl">Survey Hari Ini</div>
+                <div class="stat-lbl">Survei Hari Ini</div>
                 <div class="stat-sub">{{ ringkasanBerandaStafMobile.kpi.persenProgresPasar }}% pasar selesai</div>
               </div>
               <div class="stat-box-card" @click="subTabPengajuanStafMobile = 'daftar'; menuPetugas = 'input-harga'" style="cursor: pointer;">
@@ -774,7 +771,7 @@
                 <div class="stat-lbl">Menunggu Kabid</div>
                 <div class="stat-sub">
                   {{ ringkasanBerandaStafMobile.kpi.pengajuanDitolak > 0 ? `⚠️ ${ringkasanBerandaStafMobile.kpi.pengajuanDitolak} ditolak` : '0 ditolak' }}
-                  {{ ringkasanBerandaStafMobile.kpi.pengajuanDraft > 0 ? ` · 📝 ${ringkasanBerandaStafMobile.kpi.pengajuanDraft} draft` : '' }}
+                  {{ ringkasanBerandaStafMobile.kpi.pengajuanDraft > 0 ? ` · 📝 ${ringkasanBerandaStafMobile.kpi.pengajuanDraft} draf` : '' }}
                 </div>
               </div>
               <div class="stat-box-card">
@@ -789,12 +786,12 @@
               </div>
             </div>
 
-            <!-- Checklist Progres Survey Harga per Pasar -->
+            <!-- Ringkasan Status Survei Pasar + Tombol Buka Menu -->
             <div class="m-staf-ops-section">
               <div class="m-staf-sec-head">
                 <div>
-                  <h3>📋 Progres Survey per Pasar Hari Ini</h3>
-                  <small>{{ ringkasanBerandaStafMobile.kpi.pasarPerluSurvey }} pasar belum diperbarui hari ini</small>
+                  <h3>📋 Status Survei per Pasar Hari Ini</h3>
+                  <small>{{ ringkasanBerandaStafMobile.kpi.pasarSelesaiHariIni }} dari {{ ringkasanBerandaStafMobile.kpi.totalPasar }} pasar sudah diperbarui</small>
                 </div>
                 <span class="m-staf-pct-pill">{{ ringkasanBerandaStafMobile.kpi.persenProgresPasar }}%</span>
               </div>
@@ -806,31 +803,62 @@
               <div v-if="ringkasanBerandaStafMobile.statusPerPasar.length === 0" class="m-empty-box" style="margin-top: 10px;">
                 Belum ada pasar di Master Pasar.
               </div>
-              <div v-else class="m-staf-market-list">
-                <div
-                  v-for="pasar in ringkasanBerandaStafMobile.statusPerPasar"
-                  :key="pasar.nama_pasar"
-                  :class="['m-staf-market-card', 'st-' + pasar.kodeStatus]"
-                >
-                  <div class="m-staf-mc-top">
-                    <strong>📍 {{ pasar.nama_pasar }}</strong>
-                    <span :class="['m-staf-status-tag', 'st-' + pasar.kodeStatus]">{{ pasar.labelStatus }}</span>
+              <template v-else>
+                <div class="m-market-summary-grid">
+                  <div class="m-ms-tile is-ok">
+                    <span>✅ Sudah</span>
+                    <strong>{{ ringkasanBerandaStafMobile.statusPerPasar.filter(p => p.kodeStatus === 'terbaru').length }}</strong>
                   </div>
-                  <div class="m-staf-mc-meta">
-                    Kec. {{ pasar.kecamatan }} · {{ pasar.jumlahTerbit }}/{{ pasar.totalMasterKom || pasar.jumlahTerbit }} komoditas · Update: {{ pasar.tanggalTerakhir }}
+                  <div class="m-ms-tile is-wait">
+                    <span>⏳ Tunggu/Draf</span>
+                    <strong>{{ ringkasanBerandaStafMobile.statusPerPasar.filter(p => p.kodeStatus === 'menunggu' || p.kodeStatus === 'draft').length }}</strong>
                   </div>
-                  <div v-if="pasar.catatanPenolakanTerbaru" class="m-staf-sub-note is-reject">
-                    💬 Catatan Kabid: {{ pasar.catatanPenolakanTerbaru }}
+                  <div class="m-ms-tile is-pending">
+                    <span>📌 Belum</span>
+                    <strong>{{ ringkasanBerandaStafMobile.statusPerPasar.filter(p => p.kodeStatus === 'perlu_update' || p.kodeStatus === 'kosong').length }}</strong>
                   </div>
-                  <button
-                    type="button"
-                    :class="['m-staf-mc-btn', pasar.kodeStatus === 'revisi' ? 'is-urgent' : '']"
-                    @click="bukaInputCepatPasarMobile(pasar.nama_pasar)"
-                  >
-                    {{ pasar.kodeStatus === 'revisi' ? '🔄 Perbaiki Harga Pasar Ini →' : '✏️ Input / Edit Harga Pasar →' }}
-                  </button>
+                  <div :class="['m-ms-tile', ringkasanBerandaStafMobile.statusPerPasar.some(p => p.kodeStatus === 'revisi') ? 'is-urgent' : '']">
+                    <span>⚠️ Revisi</span>
+                    <strong>{{ ringkasanBerandaStafMobile.statusPerPasar.filter(p => p.kodeStatus === 'revisi').length }}</strong>
+                  </div>
                 </div>
-              </div>
+
+                <!-- Tampilkan cepat jika ada pasar yang ditolak Kabid -->
+                <div
+                  v-if="ringkasanBerandaStafMobile.statusPerPasar.some(p => p.kodeStatus === 'revisi')"
+                  class="m-staf-market-list"
+                  style="margin-bottom: 10px;"
+                >
+                  <div
+                    v-for="pasar in ringkasanBerandaStafMobile.statusPerPasar.filter(p => p.kodeStatus === 'revisi')"
+                    :key="pasar.nama_pasar"
+                    class="m-staf-market-card st-revisi"
+                  >
+                    <div class="m-staf-mc-top">
+                      <strong>📍 {{ pasar.nama_pasar }}</strong>
+                      <span class="m-staf-status-tag st-revisi">{{ pasar.labelStatus }}</span>
+                    </div>
+                    <div v-if="pasar.catatanPenolakanTerbaru" class="m-staf-sub-note is-reject">
+                      💬 Catatan Kabid: {{ pasar.catatanPenolakanTerbaru }}
+                    </div>
+                    <button
+                      type="button"
+                      class="m-staf-mc-btn is-urgent"
+                      @click="bukaInputCepatPasarMobile(pasar.nama_pasar)"
+                    >
+                      🔄 Perbaiki Harga Pasar Ini →
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  class="m-btn-buka-menu-pasar"
+                  @click="bukaModalStatusPasarMobile('staf')"
+                >
+                  📂 Buka Menu Status Pasar ({{ ringkasanBerandaStafMobile.statusPerPasar.length }} Pasar) →
+                </button>
+              </template>
             </div>
 
             <!-- Status Pengajuan Harga Terbaru -->
@@ -838,12 +866,12 @@
               <div class="m-staf-sec-head">
                 <div>
                   <h3>📨 Status Pengajuan Harga Terbaru</h3>
-                  <small>Hasil verifikasi Kepala Bidang atas batch pasar Anda</small>
+                  <small>Hasil verifikasi Kepala Bidang atas paket pasar Anda</small>
                 </div>
               </div>
 
               <div v-if="ringkasanBerandaStafMobile.pengajuanTerbaru.length === 0" class="m-empty-box">
-                Belum ada pengajuan harga batch tercatat.
+                Belum ada paket pengajuan harga tercatat.
               </div>
               <div v-else class="m-staf-market-list">
                 <div v-for="p in ringkasanBerandaStafMobile.pengajuanTerbaru" :key="p.id" class="m-staf-sub-card">
@@ -929,10 +957,7 @@
           <template v-else-if="peranAktif === 'Kabid'">
             <div class="m-staf-hero-box">
               <span class="m-staf-date-chip">🏛️ {{ ringkasanBerandaKabidMobile.hariIniID }} · {{ ringkasanBerandaKabidMobile.labelPeriode }}</span>
-              <h2 class="m-staf-hero-title">Halo, {{ userAktif?.nama || 'Kepala Bidang' }}</h2>
-              <p class="m-staf-hero-desc">
-                Ringkasan verifikasi harga pasar, progres update harian staf, dan capaian Gerakan Pangan Murah ({{ ringkasanBerandaKabidMobile.labelPeriode }}).
-              </p>
+              <h2 class="m-staf-hero-title">Beranda Kepala Bidang</h2>
 
               <div class="m-kabid-period-bar">
                 <button
@@ -963,7 +988,7 @@
                   ✅ Verifikasi ({{ ringkasanBerandaKabidMobile.kpi.totalMenungguVerifikasi }})
                 </button>
                 <button type="button" class="m-staf-hero-btn secondary" @click="bukaTabInputLangsungKabidMobile">
-                  ⚡ Input Langsung
+                  ⚡ Catat Langsung
                 </button>
               </div>
             </div>
@@ -974,9 +999,9 @@
                 <div class="stat-lbl">Menunggu Verif</div>
                 <div class="stat-sub">paket pengajuan pasar</div>
               </div>
-              <div class="stat-box-card" @click="subTabVerifKabidMobile = 'terbit'; menuPetugas = 'verif-harga'" style="cursor: pointer;">
+              <div class="stat-box-card" @click="bukaModalStatusPasarMobile('kabid')" style="cursor: pointer;">
                 <div class="stat-val">{{ ringkasanBerandaKabidMobile.kpi.pasarSelesaiHariIni }}/{{ ringkasanBerandaKabidMobile.kpi.totalPasar }}</div>
-                <div class="stat-lbl">Update Pasar Hari Ini</div>
+                <div class="stat-lbl">Pembaruan Pasar</div>
                 <div class="stat-sub">{{ ringkasanBerandaKabidMobile.kpi.persenKepatuhanPasar }}% · {{ ringkasanBerandaKabidMobile.kpi.totalHargaTerbit }} terbit</div>
               </div>
               <div class="stat-box-card" @click="bukaMenuKelolaGpmMobile('riwayat')" style="cursor: pointer;">
@@ -1018,29 +1043,44 @@
               </div>
             </div>
 
-            <!-- Status Update Pasar Hari Ini -->
+            <!-- Ringkasan Status Pembaruan Pasar Hari Ini + Tombol Buka Menu -->
             <div class="m-staf-ops-section">
               <div class="m-staf-sec-head">
                 <div>
-                  <h3>🏪 Status Update Pasar Hari Ini</h3>
+                  <h3>🏪 Status Pembaruan Pasar Hari Ini</h3>
                   <small>{{ ringkasanBerandaKabidMobile.kpi.pasarSelesaiHariIni }} dari {{ ringkasanBerandaKabidMobile.kpi.totalPasar }} pasar sudah melapor</small>
                 </div>
                 <span class="m-staf-batch-pill st-diverifikasi">{{ ringkasanBerandaKabidMobile.kpi.persenKepatuhanPasar }}%</span>
               </div>
+              <div class="m-staf-bar-track" style="margin-bottom: 10px;">
+                <div class="m-staf-bar-fill" :style="{ width: ringkasanBerandaKabidMobile.kpi.persenKepatuhanPasar + '%' }"></div>
+              </div>
               <div v-if="ringkasanBerandaKabidMobile.kepatuhanPerPasar.length === 0" class="m-empty-box">
                 Belum ada data master pasar.
               </div>
-              <div v-else class="m-staf-market-list">
-                <div v-for="m in ringkasanBerandaKabidMobile.kepatuhanPerPasar" :key="m.nama_pasar" class="m-staf-market-card" :class="'st-' + m.kodeStatus">
-                  <div class="m-staf-mc-top">
-                    <strong>{{ m.nama_pasar }}</strong>
-                    <span class="m-staf-status-tag" :class="'st-' + m.kodeStatus">{{ m.labelStatus }}</span>
+              <template v-else>
+                <div class="m-market-summary-grid m-ms-3col">
+                  <div class="m-ms-tile is-ok">
+                    <span>✅ Sudah</span>
+                    <strong>{{ ringkasanBerandaKabidMobile.kepatuhanPerPasar.filter(m => m.kodeStatus === 'terbaru').length }}</strong>
                   </div>
-                  <div class="m-staf-sub-meta">
-                    {{ m.jumlahTerbit }} komoditas terbit<span v-if="m.jumlahPengajuanMenunggu > 0"> · {{ m.jumlahPengajuanMenunggu }} paket menunggu verif</span>
+                  <div class="m-ms-tile is-wait">
+                    <span>⏳ Menunggu</span>
+                    <strong>{{ ringkasanBerandaKabidMobile.kepatuhanPerPasar.filter(m => m.kodeStatus === 'menunggu').length }}</strong>
+                  </div>
+                  <div class="m-ms-tile is-pending">
+                    <span>📌 Belum</span>
+                    <strong>{{ ringkasanBerandaKabidMobile.kepatuhanPerPasar.filter(m => m.kodeStatus !== 'terbaru' && m.kodeStatus !== 'menunggu').length }}</strong>
                   </div>
                 </div>
-              </div>
+                <button
+                  type="button"
+                  class="m-btn-buka-menu-pasar"
+                  @click="bukaModalStatusPasarMobile('kabid')"
+                >
+                  📂 Buka Menu Status Pasar ({{ ringkasanBerandaKabidMobile.kepatuhanPerPasar.length }} Pasar) →
+                </button>
+              </template>
             </div>
 
             <!-- Pelaksanaan GPM Periode Aktif -->
@@ -1085,10 +1125,7 @@
           <template v-else-if="peranAktif === 'Kadis'">
             <div class="m-staf-hero-box">
               <span class="m-staf-date-chip">🏛️ {{ ringkasanBerandaKadisMobile.hariIniID }} · {{ ringkasanBerandaKadisMobile.labelPeriode }}</span>
-              <h2 class="m-staf-hero-title">Halo, {{ userAktif?.nama || 'Kepala Dinas' }}</h2>
-              <p class="m-staf-hero-desc">
-                Pemantauan strategis stabilitas harga pangan terbit, pemerataan Gerakan Pangan Murah per kecamatan, dan serapan kuota ({{ ringkasanBerandaKadisMobile.labelPeriode }}).
-              </p>
+              <h2 class="m-staf-hero-title">Beranda Kepala Dinas</h2>
 
               <div class="m-kabid-period-bar">
                 <button
@@ -1250,11 +1287,8 @@
           <!-- BERANDA ADMINISTRATOR SISTEM (100% DATA RIIL) -->
           <template v-else-if="peranAktif === 'Admin'">
             <div class="m-staf-hero-box">
-              <span class="m-staf-date-chip">🛡️ {{ ringkasanBerandaAdminMobile.hariIniID }} · Administrator Sistem</span>
-              <h2 class="m-staf-hero-title">Halo, {{ userAktif?.nama || 'Admin' }}</h2>
-              <p class="m-staf-hero-desc">
-                Tata kelola akun pengguna, referensi Master Komoditas, Satuan, Pasar &amp; titik peta, Kecamatan, serta supervisi GPM.
-              </p>
+              <span class="m-staf-date-chip">🛡️ {{ ringkasanBerandaAdminMobile.hariIniID }}</span>
+              <h2 class="m-staf-hero-title">Beranda Administrator</h2>
               <div class="m-staf-hero-btns">
                 <button type="button" class="m-staf-hero-btn primary" @click="menuPetugas = 'kelola-user'">
                   👥 Pengguna ({{ ringkasanBerandaAdminMobile.kpi.totalPengguna }})
@@ -1296,7 +1330,7 @@
               <div class="m-staf-sec-head">
                 <div>
                   <h3>👥 Distribusi Akun per Peran</h3>
-                  <small>Komposisi hak akses aktif di database</small>
+                  <small>Komposisi hak akses aktif di basis data</small>
                 </div>
                 <button type="button" class="m-btn-link-inline" @click="menuPetugas = 'kelola-user'">Kelola →</button>
               </div>
@@ -1327,7 +1361,7 @@
                     <strong>⚠️ {{ p.nama_pasar }}</strong>
                     <span class="m-staf-batch-pill st-diajukan">Belum berpeta</span>
                   </div>
-                  <div class="m-staf-sub-meta">Lengkapi koordinat Latitude &amp; Longitude di menu Master Pasar &amp; Wilayah.</div>
+                  <div class="m-staf-sub-meta">Lengkapi koordinat Garis Lintang &amp; Garis Bujur di menu Master Pasar &amp; Wilayah.</div>
                 </div>
               </div>
             </div>
@@ -1336,11 +1370,8 @@
           <!-- BERANDA PUSAT KENDALI SUPERADMIN (FULL FEATURE LINTAS PERAN) -->
           <template v-else>
             <div class="m-staf-hero-box">
-              <span class="m-staf-date-chip">👑 {{ ringkasanBerandaAdminMobile.hariIniID }} · Mode Akses Penuh (Superadmin)</span>
-              <h2 class="m-staf-hero-title">Halo, {{ userAktif?.nama || 'Superadmin' }}</h2>
-              <p class="m-staf-hero-desc">
-                Kendali penuh lintas peran (Staf, Kabid, Kadis, &amp; Admin) dengan data riil real-time Supabase.
-              </p>
+              <span class="m-staf-date-chip">👑 {{ ringkasanBerandaAdminMobile.hariIniID }}</span>
+              <h2 class="m-staf-hero-title">Beranda Superadmin</h2>
               <div class="m-staf-hero-btns">
                 <button type="button" class="m-staf-hero-btn primary" @click="menuPetugas = 'verif-harga'">
                   ✅ Verifikasi ({{ ringkasanBerandaAdminMobile.kpi.pengajuanMenunggu }})
@@ -1376,27 +1407,27 @@
 
             <!-- Akses Cepat Seluruh 10 Modul (Superadmin Full Feature) -->
             <div class="m-qa-panel">
-              <h3 class="m-qa-title">🧭 Akses Cepat Seluruh 10 Modul (Full Feature):</h3>
+              <h3 class="m-qa-title">🧭 Akses Cepat Seluruh 10 Modul (Fitur Lengkap):</h3>
               <div class="m-qa-grid">
                 <button type="button" class="m-qa-card" @click="menuPetugas = 'input-harga'">
                   <span class="m-qa-icon">📝</span>
                   <div class="m-qa-detail">
                     <strong>Masukan Data Pangan (Staf)</strong>
-                    <small>Input &amp; ajukan paket harga komoditas per pasar</small>
+                    <small>Isi &amp; ajukan paket harga komoditas per pasar</small>
                   </div>
                 </button>
                 <button type="button" class="m-qa-card m-qa-primary" @click="menuPetugas = 'verif-harga'">
                   <span class="m-qa-icon">✅</span>
                   <div class="m-qa-detail">
-                    <strong>Verifikasi &amp; Input Langsung (Kabid)</strong>
-                    <small>{{ ringkasanBerandaAdminMobile.kpi.pengajuanMenunggu }} paket menunggu + input darurat</small>
+                    <strong>Verifikasi &amp; Catat Langsung (Kabid)</strong>
+                    <small>{{ ringkasanBerandaAdminMobile.kpi.pengajuanMenunggu }} paket menunggu + pencatatan langsung</small>
                   </div>
                 </button>
                 <button type="button" class="m-qa-card" @click="menuPetugas = 'kelola-gpm'">
                   <span class="m-qa-icon">🎟️</span>
                   <div class="m-qa-detail">
                     <strong>Kelola &amp; Pindai QR GPM</strong>
-                    <small>Jadwal GPM, scan QR, kuota &amp; selesaikan acara</small>
+                    <small>Jadwal GPM, pindai QR, kuota &amp; selesaikan acara</small>
                   </div>
                 </button>
                 <button type="button" class="m-qa-card" @click="menuPetugas = 'laporan'">
@@ -1423,15 +1454,15 @@
                 <button type="button" class="m-qa-card m-qa-primary" @click="menuPetugas = 'kelola-user'">
                   <span class="m-qa-icon">👥</span>
                   <div class="m-qa-detail">
-                    <strong>Kelola Pengguna &amp; RBAC</strong>
-                    <small>Atur semua peran (termasuk Superadmin) &amp; reset sandi</small>
+                    <strong>Kelola Pengguna &amp; Hak Akses</strong>
+                    <small>Atur semua peran (termasuk Superadmin) &amp; atur ulang sandi</small>
                   </div>
                 </button>
                 <button type="button" class="m-qa-card" @click="menuPetugas = 'master-komoditas'">
                   <span class="m-qa-icon">🌾</span>
                   <div class="m-qa-detail">
                     <strong>Master Komoditas &amp; Satuan</strong>
-                    <small>Komoditas induk/varian, edit, urutan tampil &amp; satuan</small>
+                    <small>Komoditas induk/varian, ubah, urutan tampil &amp; satuan</small>
                   </div>
                 </button>
                 <button type="button" class="m-qa-card" @click="menuPetugas = 'master-wilayah'">
@@ -1500,7 +1531,7 @@
                     🎟️ GPM Aktif &amp; Dijadwalkan
                   </h3>
                   <p style="margin: 2px 0 0 0; font-size: 0.76rem; color: #64748b;">
-                    Ketuk acara untuk membuka Scan QR &amp; Rekap Antrean khusus acara tersebut.
+                    Ketuk acara untuk membuka Pindai QR &amp; Rekap Antrean khusus acara tersebut.
                   </p>
                 </div>
                 <button
@@ -1561,6 +1592,11 @@
                   <p class="m-gpm-ac-meta">📍 {{ acara.lokasi }} (Kec. {{ acara.kecamatan }})</p>
                   <p class="m-gpm-ac-meta">
                     📅 {{ jadwalGPMMobileService.formatTanggalID(acara.tanggal) }} · ⏰ {{ acara.jam_mulai }}–{{ acara.jam_selesai }} WITA
+                    <template v-if="acara.mode_pendaftaran !== 'langsung'">
+                      · <strong :style="{ color: jadwalGPMMobileService.hitungStatusOperasional(acara, waktuSekarangGPMMs).lewatBatasHadir ? '#b45309' : '#991b1b' }">
+                        ⏱️ Batas Daring {{ jadwalGPMMobileService.hitungStatusOperasional(acara, waktuSekarangGPMMs).batasHadir }} WITA
+                      </strong>
+                    </template>
                   </p>
 
                   <div class="m-gpm-ac-metrics">
@@ -1569,7 +1605,7 @@
                       <strong>{{ jadwalGPMMobileService.hitungStatusOperasional(acara, waktuSekarangGPMMs).kuotaMaks }}</strong>
                     </div>
                     <div class="m-gpm-ac-m">
-                      <span>Daftar</span>
+                      <span>Aktif</span>
                       <strong style="color: #1d4ed8;">{{ jadwalGPMMobileService.hitungStatusOperasional(acara, waktuSekarangGPMMs).terisi }}</strong>
                     </div>
                     <div class="m-gpm-ac-m">
@@ -1580,6 +1616,13 @@
                       <span>Menunggu</span>
                       <strong style="color: #b45309;">{{ Math.max(0, (jadwalGPMMobileService.hitungStatusOperasional(acara, waktuSekarangGPMMs).terisi || 0) - (jadwalGPMMobileService.hitungStatusOperasional(acara, waktuSekarangGPMMs).totalHadir || 0)) }}</strong>
                     </div>
+                  </div>
+
+                  <div
+                    v-if="jadwalGPMMobileService.hitungStatusOperasional(acara, waktuSekarangGPMMs).totalHangus > 0"
+                    style="font-size: 0.72rem; font-weight: 700; color: #991b1b; background: #fef2f2; border: 1px solid #fecaca; border-radius: 7px; padding: 5px 8px;"
+                  >
+                    🔄 {{ jadwalGPMMobileService.hitungStatusOperasional(acara, waktuSekarangGPMMs).totalHangus }} tiket daring Hangus — kuota dialihkan ke jalur Langsung
                   </div>
 
                   <div class="m-gpm-progress-track">
@@ -1599,14 +1642,14 @@
                     class="m-gpm-ac-open-btn"
                     @click="bukaKelolaAcaraMobile(acara, 'scan')"
                   >
-                    📂 Kelola Acara (Scan QR &amp; Antrean) →
+                    📂 Kelola Acara (Pindai QR &amp; Antrean) →
                   </button>
 
                   <div class="m-gpm-ac-secondary-row">
                     <button
                       type="button"
                       class="m-gpm-ac-sec-btn is-manual"
-                      :disabled="!jadwalGPMMobileService.hitungStatusOperasional(acara, waktuSekarangGPMMs).bisaDaftar"
+                      :disabled="!jadwalGPMMobileService.hitungStatusOperasional(acara, waktuSekarangGPMMs).bisaDaftarLangsung"
                       @click="bukaModalManualMobile(acara.id)"
                     >
                       ➕ Manual
@@ -1731,8 +1774,8 @@
                           </div>
                           <span style="font-size: 0.74rem; color: #64748b;">NIK: {{ gpmMobileService.parseDataPendaftar(p).nik || '-' }} · {{ gpmMobileService.parseDataPendaftar(p).nomor_telepon }} · <code>{{ gpmMobileService.parseDataPendaftar(p).kode_barcode }}</code></span>
                         </div>
-                        <span :class="['m-status-tag', p.status_kehadiran === 'Hadir' ? 'hadir' : 'menunggu']">
-                          {{ p.status_kehadiran === 'Hadir' ? '✓ Hadir' : 'Menunggu' }}
+                        <span :class="['m-status-tag', p.status_kehadiran === 'Hadir' ? 'hadir' : p.status_kehadiran === 'Hangus' ? 'hangus' : 'menunggu']">
+                          {{ p.status_kehadiran === 'Hadir' ? '✓ Hadir' : p.status_kehadiran === 'Hangus' ? '✕ Hangus' : 'Menunggu' }}
                         </span>
                       </div>
                     </div>
@@ -1779,29 +1822,56 @@
                   📅 {{ jadwalGPMMobileService.formatTanggalID(acaraGPMDipilih.tanggal) }} · ⏰ {{ acaraGPMDipilih.jam_mulai }}–{{ acaraGPMDipilih.jam_selesai }} WITA
                 </p>
 
-                <div v-if="statusAcaraDipilihMobile" class="m-gpm-ac-metrics" style="margin-top: 10px;">
+                <div
+                  v-if="statusAcaraDipilihMobile && acaraGPMDipilih.mode_pendaftaran !== 'langsung'"
+                  :class="['m-gpm-batas-banner', statusAcaraDipilihMobile.lewatBatasHadir ? 'is-reallocated' : 'is-protected']"
+                >
+                  <div>
+                    <template v-if="statusAcaraDipilihMobile.lewatBatasHadir">
+                      🔄 <strong>Batas Hadir Daring ({{ statusAcaraDipilihMobile.batasHadir }} WITA) Terlewati:</strong> Pendaftaran daring ditutup. {{ ringkasanAntreanAcaraMobile.hangus }} tiket daring Hangus &amp; sisa <strong>{{ ringkasanAntreanAcaraMobile.sisa }}</strong> kuota kini terbuka untuk jalur Langsung.
+                    </template>
+                    <template v-else>
+                      🛡️ <strong>Batas Hadir Daring: {{ statusAcaraDipilihMobile.batasHadir }} WITA.</strong> Lewat jam tersebut, tiket daring yang belum datang otomatis Hangus &amp; kuotanya dialihkan ke warga lokal di lokasi.
+                    </template>
+                  </div>
+                  <button
+                    v-if="statusAcaraDipilihMobile.lewatBatasHadir"
+                    type="button"
+                    class="m-gpm-btn-alihkan"
+                    :disabled="sedangAlihkanHangusMobile"
+                    @click="alihkanKuotaHangusMobile(acaraGPMDipilih.id)"
+                  >
+                    {{ sedangAlihkanHangusMobile ? '⏳ Menyinkronkan...' : '🔄 Sinkron & Alihkan Hangus' }}
+                  </button>
+                </div>
+
+                <div v-if="statusAcaraDipilihMobile" class="m-gpm-ac-metrics m-gpm-ac-metrics-auto" style="margin-top: 10px;">
                   <div class="m-gpm-ac-m">
                     <span>Kuota</span>
                     <strong>{{ statusAcaraDipilihMobile.kuotaMaks }}</strong>
                   </div>
                   <div class="m-gpm-ac-m">
-                    <span>Daftar</span>
-                    <strong style="color: #1d4ed8;">{{ Math.max(pendaftarGPMList.length, statusAcaraDipilihMobile.terisi || 0) }}</strong>
+                    <span>Aktif</span>
+                    <strong style="color: #1d4ed8;">{{ ringkasanAntreanAcaraMobile.daftarAktif }}</strong>
                   </div>
                   <div class="m-gpm-ac-m">
                     <span>Hadir</span>
-                    <strong style="color: #15803d;">{{ Math.max(pendaftarGPMList.filter(p => p.status_kehadiran === 'Hadir').length, statusAcaraDipilihMobile.totalHadir || 0) }}</strong>
+                    <strong style="color: #15803d;">{{ ringkasanAntreanAcaraMobile.hadir }}</strong>
                   </div>
                   <div class="m-gpm-ac-m">
                     <span>Menunggu</span>
-                    <strong style="color: #b45309;">{{ Math.max(0, Math.max(pendaftarGPMList.length, statusAcaraDipilihMobile.terisi || 0) - Math.max(pendaftarGPMList.filter(p => p.status_kehadiran === 'Hadir').length, statusAcaraDipilihMobile.totalHadir || 0)) }}</strong>
+                    <strong style="color: #b45309;">{{ ringkasanAntreanAcaraMobile.menunggu }}</strong>
+                  </div>
+                  <div class="m-gpm-ac-m">
+                    <span>Hangus</span>
+                    <strong style="color: #991b1b;">{{ ringkasanAntreanAcaraMobile.hangus }}</strong>
                   </div>
                 </div>
 
                 <div v-if="statusAcaraDipilihMobile" class="m-gpm-progress-track" style="margin-top: 8px;">
                   <div
                     class="m-gpm-progress-fill"
-                    :class="{ full: statusAcaraDipilihMobile.kuotaPenuh }"
+                    :class="{ full: ringkasanAntreanAcaraMobile.sisa <= 0 }"
                     :style="{ width: statusAcaraDipilihMobile.persenTerisi + '%' }"
                   ></div>
                 </div>
@@ -1810,10 +1880,10 @@
                   <button
                     type="button"
                     class="btn-m-tambah-manual"
-                    :disabled="!statusAcaraDipilihMobile?.bisaDaftar"
+                    :disabled="!statusAcaraDipilihMobile?.bisaDaftarLangsung || ringkasanAntreanAcaraMobile.sisa <= 0"
                     @click="bukaModalManualMobile(acaraGPMDipilih.id)"
                   >
-                    {{ statusAcaraDipilihMobile?.kuotaPenuh ? '🚫 Penuh' : '➕ Daftar Manual' }}
+                    {{ ringkasanAntreanAcaraMobile.sisa <= 0 ? '🚫 Penuh' : '➕ Daftar Manual' }}
                   </button>
                   <button
                     type="button"
@@ -1878,7 +1948,7 @@
                     @click="mulaiScanKameraMobile"
                     style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 13px; font-size: 0.92rem; font-weight: 700; background: #8b1e1e; color: #ffffff; border-radius: 10px; border: none; box-shadow: 0 4px 12px rgba(139,30,30,0.25); cursor: pointer;"
                   >
-                    📷 Buka Kamera Pemindai (Scan QR)
+                    📷 Buka Kamera Pemindai QR
                   </button>
                   <button
                     v-else
@@ -1921,21 +1991,25 @@
                   ⚠️ {{ pesanScanErrorPetugas }}
                 </div>
 
-                <!-- HASIL SCAN PROFIL PENDAFTAR (RINGKAS: NOMOR ANTREAN, NAMA, NIK + TOLAK SALAH ACARA) -->
+                <!-- HASIL SCAN PROFIL PENDAFTAR (RINGKAS: NOMOR ANTREAN, NAMA, NIK + TOLAK SALAH ACARA / HANGUS) -->
                 <div
                   v-if="hasilScanPetugas"
                   class="m-scan-profile-result"
-                  :style="isTiketSalahAcaraMobile ? { borderColor: '#dc2626' } : undefined"
+                  :style="(isTiketSalahAcaraMobile || isTiketHangusMobile) ? { borderColor: '#dc2626' } : undefined"
                 >
                   <div class="m-profile-header">
                     <span
                       :style="{
                         fontSize: '0.8rem',
                         fontWeight: 800,
-                        color: isTiketSalahAcaraMobile ? '#dc2626' : '#2e7d32'
+                        color: (isTiketSalahAcaraMobile || isTiketHangusMobile) ? '#dc2626' : '#2e7d32'
                       }"
                     >
-                      {{ isTiketSalahAcaraMobile ? '⚠️ TIKET BUKAN UNTUK ACARA INI' : '✓ DATA PENDAFTAR VALID' }}
+                      {{ isTiketSalahAcaraMobile
+                        ? '⚠️ TIKET BUKAN UNTUK ACARA INI'
+                        : isTiketHangusMobile
+                          ? '⛔ TIKET HANGUS (MELEWATI BATAS HADIR)'
+                          : '✓ DATA PENDAFTAR VALID' }}
                     </span>
                     <span class="m-badge-queue">
                       #{{ String(hasilScanPetugas.nomor_antrean).padStart(3, '0') }}
@@ -1945,6 +2019,11 @@
                   <!-- Blokir otomatis bila tiket milik acara GPM lain -->
                   <div v-if="isTiketSalahAcaraMobile" class="m-error-alert" style="margin: 8px 0;">
                     🚫 Tiket ini terdaftar untuk acara lain: <strong>{{ hasilScanPetugas.acara?.nama_acara || 'kegiatan GPM lain' }}</strong><span v-if="hasilScanPetugas.acara?.lokasi"> ({{ hasilScanPetugas.acara.lokasi }})</span>. Verifikasi dikunci agar tidak salah lokasi.
+                  </div>
+
+                  <!-- Blokir otomatis bila tiket sudah Hangus melewati batas hadir -->
+                  <div v-else-if="isTiketHangusMobile" class="m-error-alert" style="margin: 8px 0;">
+                    ⛔ Tiket antrean daring ini sudah <strong>HANGUS</strong> karena melewati batas hadir (<strong>{{ hasilScanPetugas.acara?.batas_hadir || statusAcaraDipilihMobile?.batasHadir || '-' }} WITA</strong>). Kuotanya telah dialihkan untuk antrean langsung warga lokal di lokasi.
                   </div>
 
                   <div class="m-profile-info-grid">
@@ -1964,13 +2043,13 @@
                     </div>
                     <div style="grid-column: 1 / -1;">
                       <span class="m-info-lbl">Status Kehadiran</span>
-                      <span :class="['m-status-tag', hasilScanPetugas.status_kehadiran === 'Hadir' ? 'hadir' : 'menunggu']">
-                        {{ hasilScanPetugas.status_kehadiran === 'Hadir' ? '✓ Hadir / Terverifikasi' : '⏳ Menunggu Verifikasi' }}
+                      <span :class="['m-status-tag', hasilScanPetugas.status_kehadiran === 'Hadir' ? 'hadir' : isTiketHangusMobile ? 'hangus' : 'menunggu']">
+                        {{ hasilScanPetugas.status_kehadiran === 'Hadir' ? '✓ Hadir / Terverifikasi' : isTiketHangusMobile ? '✕ Hangus (Dialihkan)' : '⏳ Menunggu Verifikasi' }}
                       </span>
                     </div>
                   </div>
 
-                  <template v-if="!isTiketSalahAcaraMobile">
+                  <template v-if="!isTiketSalahAcaraMobile && !isTiketHangusMobile">
                     <div
                       v-if="hasilScanPetugas.acara?.terkunci_waktu || (hasilScanPetugas.acara?.status || '').toLowerCase() === 'selesai'"
                       class="m-gpm-locked-banner locked-ended"
@@ -2064,13 +2143,14 @@
                       })"
                       :key="item.id"
                       class="m-queue-item-row"
+                      :style="item.status_kehadiran === 'Hangus' ? { background: '#fff5f5', opacity: 0.82 } : undefined"
                     >
-                      <div class="m-queue-number-badge">
+                      <div class="m-queue-number-badge" :style="item.status_kehadiran === 'Hangus' ? { background: '#94a3b8' } : undefined">
                         #{{ String(gpmMobileService.parseDataPendaftar(item).nomor_antrean || item.nomor_antrean).padStart(3, '0') }}
                       </div>
                       <div class="m-queue-meta">
                         <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                          <strong>{{ gpmMobileService.parseDataPendaftar(item).nama_bersih }}</strong>
+                          <strong :style="item.status_kehadiran === 'Hangus' ? { textDecoration: 'line-through' } : undefined">{{ gpmMobileService.parseDataPendaftar(item).nama_bersih }}</strong>
                           <span :class="['m-jalur-tag', gpmMobileService.parseDataPendaftar(item).jalur_pendaftaran === 'Langsung' ? 'jalur-langsung' : 'jalur-daring']">
                             {{ gpmMobileService.parseDataPendaftar(item).jalur_pendaftaran === 'Langsung' ? '📍 Langsung' : '🌐 Daring' }}
                           </span>
@@ -2083,17 +2163,23 @@
                         </div>
                       </div>
                       <div class="m-queue-right-col">
-                        <span :class="['m-status-tag', item.status_kehadiran === 'Hadir' ? 'hadir' : 'menunggu']">
-                          {{ item.status_kehadiran === 'Hadir' ? '✓ Hadir' : 'Menunggu' }}
+                        <span :class="['m-status-tag', item.status_kehadiran === 'Hadir' ? 'hadir' : item.status_kehadiran === 'Hangus' ? 'hangus' : 'menunggu']">
+                          {{ item.status_kehadiran === 'Hadir' ? '✓ Hadir' : item.status_kehadiran === 'Hangus' ? '✕ Hangus' : 'Menunggu' }}
                         </span>
                         <span
-                          v-if="item.status_kehadiran === 'Hadir'"
+                          v-if="item.status_kehadiran === 'Hangus'"
+                          style="font-size: 0.68rem; font-weight: 700; color: #991b1b;"
+                        >
+                          🔄 Dialihkan
+                        </span>
+                        <span
+                          v-else-if="item.status_kehadiran === 'Hadir'"
                           :style="{ fontSize: '0.68rem', fontWeight: 700, color: item.status_pengambilan === 'Sudah Diambil' ? '#15803d' : '#b45309' }"
                         >
                           {{ item.status_pengambilan === 'Sudah Diambil' ? '📦 Diambil' : '⏳ Belum Diambil' }}
                         </span>
                         <button
-                          v-if="!statusAcaraDipilihMobile?.sudahBerakhir"
+                          v-if="!statusAcaraDipilihMobile?.sudahBerakhir && item.status_kehadiran !== 'Hangus'"
                           type="button"
                           :class="['btn-m-toggle-hadir', item.status_kehadiran === 'Hadir' ? 'batal' : 'hadirkan']"
                           @click="ubahStatusPendaftarDiListMobile(item)"
@@ -2161,12 +2247,28 @@
               <div class="s-row-two">
                 <div class="s-field">
                   <label>Jam Mulai (WITA)</label>
-                  <input type="time" v-model="formGPMBaru.jam_mulai" required />
+                  <input type="time" v-model="formGPMBaru.jam_mulai" @change="perbaruiBatasHadirOtomatisMobile" required />
                 </div>
                 <div class="s-field">
-                  <label>Jam Selesai / Auto-Close (WITA)</label>
-                  <input type="time" v-model="formGPMBaru.jam_selesai" required />
+                  <label>Jam Selesai / Tutup Otomatis (WITA)</label>
+                  <input type="time" v-model="formGPMBaru.jam_selesai" @change="perbaruiBatasHadirOtomatisMobile" required />
                 </div>
+              </div>
+              <div
+                v-if="formGPMBaru.mode_pendaftaran !== 'langsung'"
+                class="s-field"
+                style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 9px; padding: 10px 12px;"
+              >
+                <label style="color: #92400e; font-weight: 800;">⏱️ Batas Hadir Tiket Daring (WITA)</label>
+                <input
+                  type="time"
+                  v-model="formGPMBaru.batas_hadir"
+                  @input="batasHadirManualMobile = true"
+                  style="margin-top: 4px;"
+                />
+                <small style="display: block; margin-top: 5px; font-size: 0.72rem; color: #78350f; line-height: 1.4;">
+                  Lewat jam ini, pendaftaran daring ditutup &amp; tiket daring yang belum datang otomatis <strong>Hangus</strong> agar kuotanya terbuka untuk warga lokal di lokasi (bawaan: 2 jam sebelum selesai).
+                </small>
               </div>
               <div class="m-autoclose-hint">
                 ⏱️ Acara otomatis terkunci &amp; berpindah ke Riwayat pada pukul <strong>{{ formGPMBaru.jam_selesai || '14:00' }} WITA</strong>.
@@ -2189,11 +2291,11 @@
               </div>
               <div class="s-row-two">
                 <div class="s-field">
-                  <label>Latitude Peta</label>
+                  <label>Garis Lintang Peta</label>
                   <input type="number" step="0.0001" v-model.number="formGPMBaru.latitude" required />
                 </div>
                 <div class="s-field">
-                  <label>Longitude Peta</label>
+                  <label>Garis Bujur Peta</label>
                   <input type="number" step="0.0001" v-model.number="formGPMBaru.longitude" required />
                 </div>
               </div>
@@ -2268,8 +2370,8 @@
                 <div class="s-field">
                   <label>Mode Pendaftaran Warga</label>
                   <select v-model="formGPMBaru.mode_pendaftaran" class="s-select-market">
-                    <option value="online">🌐 Online + Lokasi</option>
-                    <option value="keduanya">🔄 Online &amp; Langsung</option>
+                    <option value="online">🌐 Daring + Lokasi</option>
+                    <option value="keduanya">🔄 Daring &amp; Langsung</option>
                     <option value="langsung">📍 Datang Langsung Saja</option>
                   </select>
                 </div>
@@ -2293,7 +2395,7 @@
         <div v-if="menuPetugas === 'verif-harga'" class="staff-view-container">
           <div class="staff-heading-area">
             <h1 class="staff-view-title">Verifikasi &amp; Penetapan Harga</h1>
-            <p class="staff-view-desc">Setujui paket harga dari staf sekaligus, atau input &amp; terbitkan langsung bila staf berhalangan</p>
+            <p class="staff-view-desc">Setujui paket harga dari staf sekaligus, atau catat &amp; terbitkan langsung bila staf berhalangan</p>
           </div>
 
           <div v-if="pesanSuksesMobile" class="staff-success-banner">
@@ -2314,7 +2416,7 @@
               :class="['m-verif-tab', subTabVerifKabidMobile === 'input' ? 'active' : '']"
               @click="bukaTabInputLangsungKabidMobile"
             >
-              ⚡ Input Langsung
+              ⚡ Catat Langsung
             </button>
             <button
               type="button"
@@ -2597,7 +2699,7 @@
                   </div>
                 </div>
                 <div class="m-verif-actions">
-                  <button type="button" class="btn-m-edit" @click="bukaModalEditKabid(item)">✏️ Edit</button>
+                  <button type="button" class="btn-m-edit" @click="bukaModalEditKabid(item)">✏️ Ubah</button>
                   <button type="button" class="btn-m-del" @click="hapusItem(item)">🗑️ Hapus</button>
                 </div>
               </div>
@@ -2643,7 +2745,7 @@
         <div v-if="menuPetugas === 'laporan'" class="staff-view-container">
           <div class="staff-heading-area">
             <h1 class="staff-view-title">Laporan Bidang Pangan</h1>
-            <p class="staff-view-desc">Unduh Microsoft Excel resmi (.xlsx) multi-sheet atau cetak dokumen PDF A4 dari data riil Supabase</p>
+            <p class="staff-view-desc">Unduh Microsoft Excel resmi (.xlsx) multi-lembar atau cetak dokumen PDF A4 dari data riil Supabase</p>
           </div>
 
           <!-- Sub-tab Harga Pangan vs Pelaksanaan GPM -->
@@ -2722,7 +2824,7 @@
                   🖨️ Cetak / PDF
                 </button>
               </div>
-              <p class="export-hint">Excel (.xlsx) berisi 2 sheet: Laporan Harga Pangan + Ringkasan per Pasar dengan format Rupiah asli.</p>
+              <p class="export-hint">Excel (.xlsx) berisi 2 lembar: Laporan Harga Pangan + Ringkasan per Pasar dengan format Rupiah asli.</p>
             </div>
 
             <div class="m-report-table-card">
@@ -2804,7 +2906,7 @@
                   🖨️ Cetak PDF GPM
                 </button>
               </div>
-              <p class="export-hint">Excel (.xlsx) berisi 2 sheet: Rekap Pelaksanaan GPM + Ringkasan per Kecamatan.</p>
+              <p class="export-hint">Excel (.xlsx) berisi 2 lembar: Rekap Pelaksanaan GPM + Ringkasan per Kecamatan.</p>
             </div>
 
             <div class="m-report-table-card">
@@ -2890,6 +2992,9 @@
                 <h3>{{ acara.nama_acara }}</h3>
                 <p class="m-super-loc">🏢 {{ acara.lokasi }}</p>
                 <p class="m-super-time">📅 {{ jadwalGPMMobileService.formatTanggalID(acara.tanggal) }} · {{ acara.jam_mulai || '08:00' }} - {{ acara.jam_selesai || '14:00' }} WITA</p>
+                <p v-if="acara.mode_pendaftaran !== 'langsung' && acara.batas_hadir" class="m-super-time" style="color: #991b1b; font-weight: 700;">
+                  ⏱️ Batas Hadir Daring: {{ acara.batas_hadir }} WITA
+                </p>
               </div>
 
               <div class="m-super-quota-section">
@@ -2908,12 +3013,16 @@
                   <strong>{{ acara.target_kuota }}</strong>
                 </div>
                 <div class="super-stat-col">
-                  <span class="lbl">Terdaftar</span>
+                  <span class="lbl">Aktif</span>
                   <strong style="color: #1d4ed8;">{{ acara.terdaftar }}</strong>
                 </div>
                 <div class="super-stat-col">
                   <span class="lbl">Hadir</span>
                   <strong style="color: #166534;">{{ acara.terlayani }}</strong>
+                </div>
+                <div v-if="acara.total_hangus > 0" class="super-stat-col">
+                  <span class="lbl">Hangus</span>
+                  <strong style="color: #991b1b;">{{ acara.total_hangus }}</strong>
                 </div>
               </div>
 
@@ -2966,7 +3075,7 @@
                 class="m-gpm-btn-back"
                 @click="batalEditMasterKomoditasMobile"
               >
-                ✕ Batal Edit
+                ✕ Batal Ubah
               </button>
             </div>
 
@@ -3196,7 +3305,7 @@
               v-model="filterCariPenggunaMobile"
               type="text"
               class="m-kabid-filter-input"
-              placeholder="🔍 Cari nama, username, atau email..."
+              placeholder="🔍 Cari nama, nama pengguna, atau surel..."
             />
             <select v-model="filterPeranPenggunaMobile" class="m-kabid-filter-select">
               <option value="Semua">🔖 Semua Peran ({{ daftarSemuaPengguna.length }})</option>
@@ -3240,7 +3349,7 @@
               </div>
 
               <div v-if="user.peran === 'Superadmin' && !isSuperadmin" class="m-user-locked-note">
-                🔒 Akun Superadmin dilindungi hierarki RBAC — hanya dapat dikelola oleh Superadmin.
+                🔒 Akun Superadmin dilindungi hierarki hak akses — hanya dapat dikelola oleh Superadmin.
               </div>
 
               <template v-else>
@@ -3265,13 +3374,13 @@
                     👤 Nama
                   </button>
                   <button type="button" class="btn-m-u-edit" @click="bukaModalUbahUsername(user)">
-                    ✏️ Username
+                    ✏️ Nama Pengguna
                   </button>
                   <button type="button" class="btn-m-u-edit" @click="bukaModalUbahEmail(user)">
-                    ✉️ Email
+                    ✉️ Surel
                   </button>
                   <button type="button" class="btn-m-u-pwd" @click="bukaModalResetSandi(user)">
-                    🔑 Reset Sandi
+                    🔑 Atur Ulang Sandi
                   </button>
                   <button
                     v-if="String(userAktif?.id) !== String(user.id)"
@@ -3291,7 +3400,7 @@
         <div v-if="menuPetugas === 'grafik-pangan'" class="staff-view-container">
           <div class="staff-heading-area">
             <h1 class="staff-view-title">Grafik Tren Fluktuasi Harga</h1>
-            <p class="staff-view-desc">Monitoring visual pergerakan dan stabilitas harga komoditas pangan Kota Manado dari riwayat resmi database</p>
+            <p class="staff-view-desc">Pemantauan visual pergerakan dan stabilitas harga komoditas pangan Kota Manado dari riwayat resmi basis data</p>
           </div>
 
           <!-- Filter Selector Kadis -->
@@ -3354,7 +3463,7 @@
             <div style="font-size: 1.6rem; margin-bottom: 6px;">📉</div>
             <strong style="color: #1e293b; display: block; margin-bottom: 4px;">Belum Ada Data Harga / Riwayat</strong>
             <p style="margin: 0; font-size: 0.8rem;">
-              Grafik menampilkan 100% catatan harga resmi dari database (tanpa simulasi/dummy). Pilih komoditas atau pasar lain.
+              Grafik menampilkan 100% catatan harga resmi dari basis data (tanpa data buatan). Pilih komoditas atau pasar lain.
             </p>
           </div>
 
@@ -3405,7 +3514,7 @@
                   🖨️ Cetak PDF Tren
                 </button>
               </div>
-              <p class="export-hint">Ekspor riwayat fluktuasi harga resmi (tanpa dummy) lengkap dengan pengesahan Kepala Dinas.</p>
+              <p class="export-hint">Ekspor riwayat fluktuasi harga resmi (tanpa data buatan) lengkap dengan pengesahan Kepala Dinas.</p>
             </div>
 
             <!-- SVG Interactive Line & Point Chart (100% Riil) -->
@@ -3596,7 +3705,7 @@
                   🖨️ Cetak PDF GPM
                 </button>
               </div>
-              <p class="export-hint">Excel (.xlsx) berisi 2 sheet (Rekap GPM + Ringkasan per Kecamatan) &amp; PDF A4 ditandatangani Kepala Dinas.</p>
+              <p class="export-hint">Excel (.xlsx) berisi 2 lembar (Rekap GPM + Ringkasan per Kecamatan) &amp; PDF A4 ditandatangani Kepala Dinas.</p>
             </div>
 
             <div v-if="daftarLaporanGPMKadisTerfilterMobile.length === 0" class="m-empty-box" style="margin-top: 12px;">
@@ -3759,10 +3868,10 @@
               class="btn-server-status" 
               :class="statusKoneksi.online ? 'is-online' : 'is-offline'" 
               @click="bukaModalServer"
-              title="Koneksi Website & Backend"
+              title="Koneksi Peladen & Situs Web"
             >
               <span class="status-pulse-dot"></span>
-              <span class="status-label-short">{{ statusKoneksi.online ? 'Web Online' : 'Offline' }}</span>
+              <span class="status-label-short">{{ statusKoneksi.online ? 'Terhubung' : 'Luring' }}</span>
             </button>
 
             <button class="btn-login-mobile" @click="bukaLoginMobile">
@@ -3810,7 +3919,7 @@
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                 <path d="M18 20V10M12 20V4M6 20v-6"/>
               </svg>
-              <span>Pemantauan Harga Pangan Real-Time</span>
+              <span>Pemantauan Harga Pangan Terkini</span>
             </div>
 
             <h2 class="hero-title-text">Harga Pangan Kota Manado</h2>
@@ -3830,140 +3939,127 @@
             </div>
           </div>
 
-          <!-- 4. Filter Kategori Chips (Hitungan Riil dari DB) -->
-          <div class="mobile-chips-scroll">
-            <button
-              v-for="kat in daftarKategoriList"
-              :key="kat.key"
-              :class="['mobile-chip-btn', kategoriAktif === kat.key ? 'active' : '']"
-              @click="pilihKategori(kat.key)"
-            >
-              <span v-if="kat.icon" class="chip-emoji">{{ kat.icon }}</span>
-              <span>{{ kat.label }}</span>
-              <span class="chip-number">{{ statistikPublikRiil[kat.key] ?? 0 }}</span>
-            </button>
-          </div>
-
-          <!-- 4b. Filter Cepat Kelompok Komoditas Induk (Murni dari Data Terbit DB) -->
-          <div v-if="daftarKelompokIndukPublik.length > 0" class="m-parent-scroll">
-            <button
-              type="button"
-              :class="['m-parent-pill', kelompokAktifPublik === 'Semua' ? 'active' : '']"
-              @click="pilihKelompokIndukPublik('Semua')"
-            >
-              Semua Jenis
-            </button>
-            <button
-              v-for="k in daftarKelompokIndukPublik"
-              :key="k.kelompok"
-              type="button"
-              :class="['m-parent-pill', kelompokAktifPublik === k.kelompok ? 'active' : '']"
-              @click="pilihKelompokIndukPublik(kelompokAktifPublik === k.kelompok ? 'Semua' : k.kelompok)"
-            >
-              <span>{{ k.kelompok }}</span>
-              <span v-if="k.jumlahVarian > 1" class="m-parent-badge">{{ k.jumlahVarian }}</span>
-            </button>
-          </div>
-
-          <!-- 5. Search Bar Pintar, Multi-Select Pasar, Sub-Varian & 3 Mode Tampilan -->
+          <!-- 4. Panel Pencarian, Filter 3-Level Kategori, 2-Level Wilayah (Kecamatan -> Pasar), Urutkan & Mode Tampilan -->
           <div class="mobile-search-section m-enhanced-controls">
             <div class="mobile-search-box">
               <input
                 type="text"
                 v-model="kataKunciPencarian"
-                @input="varianAktifPublik = 'Semua'"
-                placeholder="Cari komoditas/varian/pasar: beras biasa, rica, bahu..."
+                placeholder="Cari komoditas/varian/sinonim: beras, rica, goroho..."
                 class="mobile-search-input"
               />
               <button v-if="kataKunciPencarian" class="btn-clear-mobile" @click="resetPencarian">✕</button>
             </div>
 
-            <!-- Bar Chip Sub-Varian Otomatis (muncul saat cari "beras" atau pilih induk ber-varian) -->
-            <div v-if="tampilkanBarSubVarianPublik" class="m-subvariant-panel">
-              <div class="m-subvar-head">
-                <span>✨ {{ daftarSubVarianPublik.length }} varian ditemukan</span>
-                <button
-                  v-if="modeTampilanPublik !== 'matriks'"
-                  type="button"
-                  class="m-btn-jump-matrix"
-                  @click="modeTampilanPublik = 'matriks'"
+            <!-- Filter 3-Level Cascading Kategori: Kategori -> Kelompok -> Jenis/Varian -->
+            <div class="m-cascade-box">
+              <div class="m-cascade-head">🌾 Filter Komoditas Bertingkat (Kategori → Kelompok → Jenis)</div>
+              <div class="m-cascade-stack">
+                <div class="m-cascade-field">
+                  <label>1. Kategori</label>
+                  <select
+                    :value="kategoriAktif"
+                    @change="pilihKategori(($event.target as HTMLSelectElement).value)"
+                    class="m-sort-select"
+                    aria-label="Filter kategori pangan"
+                  >
+                    <option v-for="kat in daftarKategoriList" :key="kat.key" :value="kat.key">
+                      {{ kat.key === 'Semua' ? 'Semua Kategori' : kat.label }} ({{ statistikPublikRiil[kat.key] ?? 0 }})
+                    </option>
+                  </select>
+                </div>
+
+                <div class="m-cascade-row2">
+                  <div class="m-cascade-field">
+                    <label>2. Kelompok</label>
+                    <select
+                      :value="kelompokAktifPublik"
+                      @change="pilihKelompokIndukPublik(($event.target as HTMLSelectElement).value)"
+                      class="m-sort-select"
+                      :disabled="daftarKelompokIndukPublik.length === 0"
+                      aria-label="Filter kelompok pangan"
+                    >
+                      <option value="Semua">Semua Kelompok ({{ daftarKelompokIndukPublik.length }})</option>
+                      <option v-for="k in daftarKelompokIndukPublik" :key="k.kelompok" :value="k.kelompok">
+                        {{ k.kelompok }} ({{ k.jumlahVarian }})
+                      </option>
+                    </select>
+                  </div>
+
+                  <div class="m-cascade-field">
+                    <label>3. Jenis / Varian</label>
+                    <select
+                      :value="varianAktifPublik"
+                      @change="pilihVarianPublik(($event.target as HTMLSelectElement).value)"
+                      class="m-sort-select"
+                      :disabled="daftarSubVarianPublik.length === 0"
+                      aria-label="Filter jenis varian komoditas"
+                    >
+                      <option value="Semua">Semua Jenis ({{ daftarSubVarianPublik.length }})</option>
+                      <option v-for="v in daftarSubVarianPublik" :key="v.kunci" :value="v.kunci">
+                        {{ v.nama_komoditas }} ({{ formatRupiah(v.hargaMin) }})
+                      </option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Filter 2-Level Wilayah: Kecamatan DULU -> Pasar di Kecamatan Tsb. -->
+            <div class="m-cascade-box" style="margin-top: 6px;">
+              <div class="m-cascade-head">📍 Wilayah (Kecamatan → Pasar) &amp; Urutan</div>
+              <div class="m-filter-row-2">
+                <select
+                  :value="kecamatanAktifPublik"
+                  @change="pilihKecamatanPublik(($event.target as HTMLSelectElement).value)"
+                  class="m-sort-select"
+                  aria-label="Filter kecamatan pasar"
                 >
-                  📊 Bandingkan di Tabel
+                  <option value="Semua">🏘️ Semua Kecamatan ({{ daftarKecamatanAktifPublik.length }})</option>
+                  <option v-for="k in daftarKecamatanAktifPublik" :key="k.kecamatan" :value="k.kecamatan">
+                    Kec. {{ k.kecamatan }} ({{ k.jumlahPasar }})
+                  </option>
+                </select>
+
+                <!-- Tombol Multi-Select Pasar (Hanya Pasar di Kecamatan Terpilih!) -->
+                <button
+                  type="button"
+                  :class="['m-multi-market-btn', pasarTerpilihPublik.length > 0 ? 'has-pick' : '']"
+                  @click="modalPilihPasarBuka = true"
+                >
+                  <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">🏪 {{ labelTombolPasarPublik }}</span>
+                  <span class="m-chev">▼</span>
                 </button>
               </div>
-              <div class="m-subvar-scroll">
-                <button
-                  type="button"
-                  :class="['m-subvar-chip', varianAktifPublik === 'Semua' ? 'active' : '']"
-                  @click="varianAktifPublik = 'Semua'"
-                >
-                  Semua Varian
-                </button>
-                <button
-                  v-for="v in daftarSubVarianPublik"
-                  :key="v.kunci"
-                  type="button"
-                  :class="['m-subvar-chip', varianAktifPublik === v.kunci ? 'active' : '']"
-                  @click="varianAktifPublik = varianAktifPublik === v.kunci ? 'Semua' : v.kunci"
-                >
-                  <span>{{ v.nama_komoditas }}</span>
-                  <span class="m-subvar-price">{{ formatRupiah(v.hargaMin) }}</span>
-                </button>
+
+              <!-- Dropdown Urutkan (DEFAULT: Termurah -> Termahal, tanpa Prioritas Masyarakat) -->
+              <div style="margin-top: 6px;">
+                <select v-model="urutanPublik" class="m-sort-select" style="width: 100%;" aria-label="Urutkan harga">
+                  <option value="termurah">⬇️ Harga Termurah → Termahal</option>
+                  <option value="termahal">⬆️ Harga Termahal → Termurah</option>
+                  <option value="terpopuler">🔥 Paling Banyak Dicari</option>
+                  <option value="abjad">🔤 Nama Komoditas (A–Z)</option>
+                </select>
               </div>
             </div>
 
-            <div class="m-filter-row-2">
-              <!-- Tombol Multi-Select Pasar -->
-              <button
-                type="button"
-                :class="['m-multi-market-btn', pasarTerpilihPublik.length > 0 ? 'has-pick' : '']"
-                @click="modalPilihPasarBuka = true"
-              >
-                <span>📍 {{ labelTombolPasarPublik }}</span>
-                <span class="m-chev">▼</span>
-              </button>
-
-              <!-- Dropdown Urutkan (Adil per Satuan Standar) -->
-              <select v-model="urutanPublik" class="m-sort-select" aria-label="Urutkan harga">
-                <option value="prioritas">⭐ Prioritas Masyarakat</option>
-                <option value="termurah">💰 Termurah → Termahal</option>
-                <option value="termahal">📈 Termahal → Termurah</option>
-                <option value="terpopuler">🔥 Paling Dilihat</option>
-                <option value="abjad">🔤 Nama (A–Z)</option>
-              </select>
+            <!-- Info Algoritma saat mode Paling Banyak Dicari -->
+            <div v-if="urutanPublik === 'terpopuler'" class="m-pop-algo-banner">
+              🔥 <strong>Paling Banyak Dicari:</strong> Diurutkan otomatis berdasarkan jumlah klik/detail dibuka, pilihan varian &amp; pencarian masyarakat secara langsung.
             </div>
 
-            <!-- Baris Filter Wilayah Kecamatan & Tanggal Penetapan -->
-            <div v-if="daftarKecamatanPasarPublik.length > 0 || daftarTanggalUnikPublik.length > 0" class="m-filter-row-2" style="margin-top: 6px;">
-              <select
-                v-if="daftarKecamatanPasarPublik.length > 0"
-                v-model="kecamatanAktifPublik"
-                @change="pilihKecamatanPublik(kecamatanAktifPublik)"
-                class="m-sort-select"
-                aria-label="Filter kecamatan pasar"
-              >
-                <option value="Semua">🏘️ Semua Kecamatan</option>
-                <option v-for="kec in daftarKecamatanPasarPublik" :key="kec" :value="kec">Kec. {{ kec }}</option>
-              </select>
-              <select
-                v-if="daftarTanggalUnikPublik.length > 0"
-                v-model="tanggalFilterPublik"
-                class="m-sort-select"
-                aria-label="Filter tanggal penetapan"
-              >
-                <option value="Semua">📅 Semua Tanggal</option>
-                <option v-for="tgl in daftarTanggalUnikPublik" :key="tgl" :value="tgl">{{ tgl }}</option>
-              </select>
-            </div>
-
-            <!-- Pill Pasar Terpilih (jika ada) -->
-            <div v-if="pasarTerpilihPublik.length > 0" class="m-picked-markets-bar">
+            <!-- Pill Filter Wilayah Aktif (jika ada) -->
+            <div v-if="kecamatanAktifPublik !== 'Semua' || pasarTerpilihPublik.length > 0" class="m-picked-markets-bar">
+              <span v-if="kecamatanAktifPublik !== 'Semua'" class="m-picked-chip">
+                🏘️ Kec. {{ kecamatanAktifPublik }}
+                <button type="button" @click="pilihKecamatanPublik('Semua')">✕</button>
+              </span>
               <span v-for="p in pasarTerpilihPublik" :key="p" class="m-picked-chip">
                 📍 {{ p }}
                 <button type="button" @click="togglePasarPublik(p)">✕</button>
               </span>
-              <button type="button" class="m-clear-picked-btn" @click="pasarTerpilihPublik = []">
-                Semua Pasar
+              <button type="button" class="m-clear-picked-btn" @click="pilihKecamatanPublik('Semua')">
+                Atur Ulang Wilayah
               </button>
             </div>
 
@@ -3981,7 +4077,7 @@
                 :class="['m-mode-btn', modeTampilanPublik === 'matriks' ? 'active' : '']"
                 @click="modeTampilanPublik = 'matriks'"
               >
-                📊 Tabel Banding
+                📊 Tabel Pasar
               </button>
               <button
                 type="button"
@@ -3996,7 +4092,8 @@
           <!-- 6. Subheader InfoRow -->
           <div class="mobile-info-summary-row">
             <span class="info-found-text">
-              Menampilkan {{ totalTampilPublik }} komoditas
+              Menampilkan {{ totalTampilPublik }} {{ modeTampilanPublik === 'semua-pasar' ? 'catatan' : 'komoditas' }}
+              {{ kecamatanAktifPublik !== 'Semua' ? `di Kec. ${kecamatanAktifPublik}` : '' }}
             </span>
           </div>
 
@@ -4015,33 +4112,37 @@
             <button type="button" class="m-pub-retry-btn" @click="resetFilterPublik">Atur Ulang Filter</button>
           </div>
 
-          <!-- MODE MATRIKS: TABEL PERBANDINGAN VARIAN × PASAR -->
+          <!-- MODE MATRIKS: TABEL PERBANDINGAN VARIAN × PASAR (SCALABLE 15+ PASAR) -->
           <div v-else-if="modeTampilanPublik === 'matriks'" class="m-matrix-wrap">
             <div class="m-matrix-card">
               <div class="m-matrix-legend">
+                <span class="m-leg-count">🏪 {{ matriksPerbandinganPublik.daftarKolomPasar.length }} Pasar</span>
                 <span class="m-leg-cheap">🟢 Termurah</span>
                 <span class="m-leg-exp">🔴 Termahal</span>
-                <span>— = Tidak tercatat</span>
+                <span>↔ Geser kanan/kiri</span>
               </div>
               <div class="m-matrix-scroll">
                 <table class="m-matrix-table">
                   <thead>
                     <tr>
                       <th class="m-mx-sticky">Komoditas / Varian</th>
-                      <th v-for="pasar in matriksPerbandinganPublik.daftarKolomPasar" :key="pasar" class="m-mx-num">
-                        📍 {{ pasar }}
+                      <th v-for="pMeta in matriksPerbandinganPublik.daftarKolomPasarMeta" :key="pMeta.nama_pasar" class="m-mx-num">
+                        <div>📍 {{ pMeta.nama_pasar }}</div>
+                        <small v-if="pMeta.kecamatan" style="display: block; font-size: 0.62rem; font-weight: 500; opacity: 0.85;">
+                          Kec. {{ pMeta.kecamatan }}
+                        </small>
                       </th>
                       <th class="m-mx-num">Rata-rata</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr v-for="baris in matriksPerbandinganPublik.daftarBarisMatriks" :key="baris.kunci">
-                      <td class="m-mx-sticky" @click="grupDetailDipilih = baris">
-                        <div class="m-mx-name">{{ baris.nama_komoditas }}</div>
-                        <div class="m-mx-sub">{{ baris.kelompok }} • {{ baris.satuanUtama }}</div>
-                        <div v-if="baris.tanggalPenetapanTerbaru" class="m-mx-sub" style="font-size: 0.65rem; color: #64748b;">
-                          {{ baris.tanggalPenetapanTerbaru }}
+                    <tr v-for="(baris, idxB) in matriksPerbandinganPublik.daftarBarisMatriks" :key="baris.kunci">
+                      <td class="m-mx-sticky" @click="bukaDetailKomoditasPublik(baris)">
+                        <div class="m-mx-name">
+                          <span v-if="urutanPublik === 'terpopuler' && idxB < 3" class="m-pop-rank">#{{ idxB + 1 }}</span>
+                          {{ baris.nama_komoditas }}
                         </div>
+                        <div class="m-mx-sub">{{ baris.kelompok }} • {{ baris.satuanUtama }} • 🔥 {{ baris.jumlahDicari }}x</div>
                         <div
                           v-if="baris.deltaTerbaru && baris.deltaTerbaru.selisih !== 0"
                           class="m-mx-sub"
@@ -4058,7 +4159,7 @@
                           baris.selPerPasar[pasar]?.posisi === 'termurah' ? 'is-cheap' : '',
                           baris.selPerPasar[pasar]?.posisi === 'termahal' ? 'is-exp' : ''
                         ]"
-                        @click="grupDetailDipilih = baris"
+                        @click="bukaDetailKomoditasPublik(baris)"
                       >
                         <template v-if="baris.selPerPasar[pasar]">
                           <div class="m-mx-val">{{ formatRupiah(baris.selPerPasar[pasar].harga) }}</div>
@@ -4067,7 +4168,7 @@
                         </template>
                         <span v-else class="m-mx-empty">—</span>
                       </td>
-                      <td class="m-mx-avg" @click="grupDetailDipilih = baris">
+                      <td class="m-mx-avg" @click="bukaDetailKomoditasPublik(baris)">
                         <div class="m-mx-avg-val">{{ formatRupiah(baris.hargaRataRata) }}</div>
                         <span class="m-mx-hist">Riwayat →</span>
                       </td>
@@ -4081,28 +4182,32 @@
           <!-- MODE 1: KARTU KOMODITAS TERKELOMPOK (SMART CARDS) -->
           <div v-else-if="modeTampilanPublik === 'ringkasan'" class="m-smart-cards-stack">
             <div
-              v-for="grup in daftarRingkasanPublik"
+              v-for="(grup, idxG) in daftarRingkasanPublik"
               :key="grup.kunci"
               class="m-smart-card"
-              @click="grupDetailDipilih = grup"
+              @click="bukaDetailKomoditasPublik(grup)"
             >
               <div class="m-sc-top">
-                <span class="unit-label">SATUAN {{ grup.satuanUtama }} • {{ grup.kategori }}</span>
-                <span
-                  v-if="grup.deltaTerbaru && grup.deltaTerbaru.selisih > 0"
-                  class="m-delta-pill up"
-                >
-                  ▲ +{{ formatRupiah(grup.deltaTerbaru.selisih) }}
-                </span>
-                <span
-                  v-else-if="grup.deltaTerbaru && grup.deltaTerbaru.selisih < 0"
-                  class="m-delta-pill down"
-                >
-                  ▼ -{{ formatRupiah(Math.abs(grup.deltaTerbaru.selisih)) }}
-                </span>
-                <span v-else class="m-delta-pill stable">• Stabil</span>
+                <span class="unit-label">{{ grup.satuanUtama }} • {{ grup.kategori }}</span>
+                <div style="display: flex; align-items: center; gap: 5px;">
+                  <span v-if="urutanPublik === 'terpopuler' && idxG < 3" class="m-pop-rank">#{{ idxG + 1 }}</span>
+                  <span
+                    v-if="grup.deltaTerbaru && grup.deltaTerbaru.selisih > 0"
+                    class="m-delta-pill up"
+                  >
+                    ▲ +{{ formatRupiah(grup.deltaTerbaru.selisih) }}
+                  </span>
+                  <span
+                    v-else-if="grup.deltaTerbaru && grup.deltaTerbaru.selisih < 0"
+                    class="m-delta-pill down"
+                  >
+                    ▼ -{{ formatRupiah(Math.abs(grup.deltaTerbaru.selisih)) }}
+                  </span>
+                  <span v-else class="m-delta-pill stable">• Stabil</span>
+                </div>
               </div>
 
+              <div class="m-sc-parent-lbl">{{ grup.kelompok }}</div>
               <h3 class="m-sc-title">{{ grup.nama_komoditas }}</h3>
 
               <div class="m-sc-price">
@@ -4128,19 +4233,16 @@
                   </div>
                 </template>
                 <div v-else-if="grup.jumlahPasar > 1" class="m-sc-single-info">
-                  📍 Harga seragam di <strong>{{ grup.jumlahPasar }} pasar</strong> terpilih
+                  📍 Harga seragam di <strong>{{ grup.jumlahPasar }} pasar</strong>
                 </div>
                 <div v-else class="m-sc-single-info">
                   <span class="market-pill-tag">📍 {{ grup.pasarTermurah.nama_pasar }}</span>
-                  <span v-if="grup.pasarTermurah.perluKonversi" class="m-sc-conv">
-                    ≈ {{ formatRupiah(grup.pasarTermurah.hargaStandar) }}/{{ grup.labelStandar }}
-                  </span>
                 </div>
               </div>
 
               <div class="m-sc-footer">
-                <span class="item-date-text">Ditetapkan {{ grup.tanggalPenetapanTerbaru }}</span>
-                <span class="m-sc-cta">Riwayat & Pasar →</span>
+                <span class="m-pop-chip">🔥 {{ grup.jumlahDicari }}x dicari</span>
+                <span class="m-sc-cta">Bandingkan {{ grup.jumlahPasar }} Pasar →</span>
               </div>
             </div>
           </div>
@@ -4154,7 +4256,7 @@
                 'mobile-item-card m-flat-clickable',
                 item.posisiPasar === 'termurah' ? 'm-flat-cheap' : item.posisiPasar === 'termahal' ? 'm-flat-exp' : ''
               ]"
-              @click="grupDetailDipilih = item.grupKomoditas"
+              @click="bukaDetailKomoditasPublik(item.grupKomoditas)"
             >
               <div class="item-header-row">
                 <span class="unit-label">{{ item.satuan }}</span>
@@ -4174,21 +4276,8 @@
                 {{ formatRupiah(item.harga) }}
               </div>
 
-              <div v-if="item.perluKonversi" class="m-flat-conv-hint">
-                ≈ {{ formatRupiah(item.hargaStandar) }}/{{ item.labelStandar }}
-              </div>
-
               <div class="item-footer-row" style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
-                <span class="item-date-text">
-                  <template v-if="item.delta && item.delta.selisih !== 0">
-                    <span :style="{ color: item.delta.selisih > 0 ? '#dc2626' : '#15803d', fontWeight: 700 }">
-                      {{ item.delta.selisih > 0 ? '▲ +' : '▼ -' }}{{ formatRupiah(Math.abs(item.delta.selisih)) }}
-                    </span>
-                  </template>
-                  <template v-else>
-                    Ditetapkan {{ item.tanggal_penetapan || '-' }}
-                  </template>
-                </span>
+                <span class="item-date-text">🔥 {{ item.jumlahDicari }}x</span>
                 <span class="item-date-text" style="font-weight: 700; color: #8b1e1e;">Riwayat →</span>
               </div>
             </div>
@@ -4205,7 +4294,7 @@
             </div>
             <h2 class="hero-title-text">Gerakan Pangan Murah</h2>
             <p class="hero-desc-text">
-              Dapatkan komoditas pangan pokok berkualitas dengan harga terjangkau di Kota Manado. <strong>Cukup isi NIK 16 digit & nama tanpa perlu login.</strong>
+              Dapatkan komoditas pangan pokok berkualitas dengan harga terjangkau di Kota Manado. <strong>Cukup isi NIK 16 digit & nama tanpa perlu masuk akun.</strong>
             </p>
             <div class="hero-update-date" style="display: flex; gap: 10px; flex-wrap: wrap;">
               <span>📍 {{ semuaAcaraGPMAktif.length }} Jadwal Aktif</span>
@@ -4264,10 +4353,16 @@
                   <p><span>Nama Pendaftar:</span> <strong>{{ gpmMobileService.parseDataPendaftar(tiketGPMHasil.tiket).nama_bersih || tiketGPMHasil.tiket.nama_pendaftar }}</strong></p>
                   <p><span>Lokasi GPM:</span> <strong>{{ tiketGPMHasil.acara.nama_acara }} — {{ tiketGPMHasil.acara.lokasi }}</strong></p>
                   <p><span>Waktu Pelaksanaan:</span> <strong>{{ tiketGPMHasil.acara.tanggal }} ({{ tiketGPMHasil.acara.jam }})</strong></p>
+                  <p>
+                    <span>Batas Hadir Daring:</span>
+                    <strong style="color: #b91c1c;">
+                      Sebelum {{ tiketGPMHasil.acara.batas_hadir || jadwalGPMMobileService.hitungBatasHadir(tiketGPMHasil.acara) }} WITA
+                    </strong>
+                  </p>
                 </div>
 
                 <div class="m-ticket-instruction">
-                  📱 <strong>Petunjuk:</strong> Tunjukkan Kode QR ini bersama KTP fisik kepada petugas Dinas Pangan di lokasi GPM sebelum jam pelaksanaan berakhir.
+                  📱 <strong>Petunjuk:</strong> Tunjukkan Kode QR ini bersama KTP fisik kepada petugas di lokasi GPM <strong>sebelum pukul {{ tiketGPMHasil.acara.batas_hadir || jadwalGPMMobileService.hitungBatasHadir(tiketGPMHasil.acara) }} WITA</strong>. Lewat batas waktu tersebut, tiket otomatis <strong>Hangus</strong> dan kuota dialihkan ke antrean langsung di lokasi.
                 </div>
 
                 <div class="m-ticket-actions-stack">
@@ -4345,7 +4440,7 @@
                 <div class="m-map-visual-card">
                   <div class="m-map-header">
                     <span>🗺️ Titik Lokasi GPM Aktif ({{ daftarAcaraGPMPublikAktif.length }})</span>
-                    <span style="font-size: 0.72rem; color: #8b1e1e; font-weight: 700;">Auto-Close WITA</span>
+                    <span style="font-size: 0.72rem; color: #8b1e1e; font-weight: 700;">Tutup Otomatis WITA</span>
                   </div>
                   
                   <!-- Peta Leaflet Interaktif (100% Data Riil DB) -->
@@ -4375,6 +4470,7 @@
                         <span class="pin-sub">📍 {{ acara.lokasi }} (Kec. {{ acara.kecamatan }})</span>
                         <span class="pin-time-sub">
                           📅 {{ jadwalGPMMobileService.formatTanggalID(acara.tanggal) }} · ⏰ {{ acara.jam_mulai }}–{{ acara.jam_selesai }} WITA
+                          <template v-if="acara.mode_pendaftaran !== 'langsung'"> · ⏱️ Batas Daring {{ acara.statusOperasional.batasHadir }} WITA</template>
                           <template v-if="acara.jarakKm !== null && acara.jarakKm !== undefined"> · 🧭 {{ acara.jarakKm }} km</template>
                         </span>
                       </div>
@@ -4401,7 +4497,16 @@
                   <div class="m-event-info">
                     <p>📍 {{ acaraGPMDipilihTeranalisis.lokasi }} (Kec. {{ acaraGPMDipilihTeranalisis.kecamatan }})</p>
                     <p>📅 {{ jadwalGPMMobileService.formatTanggalID(acaraGPMDipilihTeranalisis.tanggal) }} · ⏰ {{ acaraGPMDipilihTeranalisis.jam_mulai }} - {{ acaraGPMDipilihTeranalisis.jam_selesai }} WITA</p>
-                    <p style="font-size: 0.75rem; color: #64748b;">⏱️ {{ acaraGPMDipilihTeranalisis.statusOperasional.keteranganWaktu }} · Otomatis ditutup pukul {{ acaraGPMDipilihTeranalisis.jam_selesai }} WITA</p>
+                    <p
+                      v-if="acaraGPMDipilihTeranalisis.mode_pendaftaran !== 'langsung'"
+                      :style="{ fontSize: '0.77rem', fontWeight: 700, color: acaraGPMDipilihTeranalisis.statusOperasional.lewatBatasHadir ? '#b45309' : '#991b1b' }"
+                    >
+                      ⏱️ Batas Hadir Daring: Sebelum {{ acaraGPMDipilihTeranalisis.statusOperasional.batasHadir }} WITA
+                      {{ acaraGPMDipilihTeranalisis.statusOperasional.lewatBatasHadir
+                        ? '(Terlewati — kuota dialihkan ke warga lokal di lokasi)'
+                        : '(Lewat jam ini tiket daring Hangus & dialihkan ke lokasi)' }}
+                    </p>
+                    <p style="font-size: 0.75rem; color: #64748b;">🕒 {{ acaraGPMDipilihTeranalisis.statusOperasional.keteranganWaktu }} · Otomatis ditutup pukul {{ acaraGPMDipilihTeranalisis.jam_selesai }} WITA</p>
                   </div>
 
                   <!-- Progress Kuota Riil -->
@@ -4449,8 +4554,19 @@
                   <div v-else-if="acaraGPMDipilihTeranalisis.mode_pendaftaran === 'langsung'" class="m-gpm-locked-banner" style="background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a;">
                     <span class="m-lock-ico">📍</span>
                     <div>
-                      <strong>Datang Langsung ke Lokasi (Tanpa Daftar Online)</strong>
-                      <p>Kegiatan ini tidak memerlukan antrean online. Silakan datang langsung ke <strong>{{ acaraGPMDipilihTeranalisis.lokasi }}</strong> dengan membawa KTP/KK pada jadwal yang tertera.</p>
+                      <strong>Datang Langsung ke Lokasi (Tanpa Daftar Daring)</strong>
+                      <p>Kegiatan ini tidak memerlukan antrean daring. Silakan datang langsung ke <strong>{{ acaraGPMDipilihTeranalisis.lokasi }}</strong> dengan membawa KTP/KK pada jadwal yang tertera.</p>
+                    </div>
+                  </div>
+
+                  <!-- KONDISI 2C: LEWAT BATAS HADIR DARING — KUOTA DIALIHKAN KE WARGA LOKAL DI LOKASI -->
+                  <div v-else-if="acaraGPMDipilihTeranalisis.statusOperasional.lewatBatasHadir" class="m-gpm-locked-banner" style="background: #fffbeb; border-color: #fde68a; color: #92400e;">
+                    <span class="m-lock-ico">⏱️</span>
+                    <div>
+                      <strong>Pendaftaran Daring Ditutup — Kuota Dialihkan ke Lokasi</strong>
+                      <p>
+                        Batas hadir tiket daring (<strong>{{ acaraGPMDipilihTeranalisis.statusOperasional.batasHadir }} WITA</strong>) telah terlewati. Tiket daring yang tidak datang otomatis <strong>Hangus</strong> dan sisa <strong>{{ acaraGPMDipilihTeranalisis.statusOperasional.sisaKuota }} kuota</strong> kini terbuka untuk warga yang datang langsung ke <strong>{{ acaraGPMDipilihTeranalisis.lokasi }}</strong> hingga pukul {{ acaraGPMDipilihTeranalisis.jam_selesai }} WITA (bawa KTP/KK).
+                      </p>
                     </div>
                   </div>
 
@@ -4459,8 +4575,11 @@
                     <h4 class="m-form-heading">🎟️ Formulir Ambil Nomor Antrean</h4>
                     <p class="m-form-subheading">
                       {{ acaraGPMDipilihTeranalisis.mode_penerima === 'keluarga'
-                        ? 'Berbasis Keluarga: 1 Kartu Keluarga (16 digit) = 1 nomor antrean.'
-                        : 'Masyarakat tidak perlu masuk akun, cukup isi NIK (16 digit) dan nama lengkap:' }}
+                        ? 'Berbasis Keluarga: 1 Kartu Keluarga (16 digit) = 1 nomor antrean. '
+                        : 'Masyarakat tidak perlu masuk akun, cukup isi NIK (16 digit) dan nama lengkap. ' }}
+                      <strong style="color: #991b1b;">
+                        Wajib hadir &amp; pindai QR sebelum {{ acaraGPMDipilihTeranalisis.statusOperasional.batasHadir }} WITA agar tiket tidak hangus.
+                      </strong>
                     </p>
 
                     <div v-if="pesanErrorGPM" class="m-error-alert">
@@ -4658,7 +4777,7 @@
             <span class="server-icon-pulse">🌐</span>
             <div>
               <h3 class="server-m-title">Koneksi Server & Web</h3>
-              <p class="server-m-sub">Sinkronisasi data HP dan Website Dinas Pangan</p>
+              <p class="server-m-sub">Sinkronisasi data ponsel dan Situs Web Dinas Pangan</p>
             </div>
           </div>
           <button type="button" class="btn-close-server-modal" @click="tampilkanModalServer = false">✕</button>
@@ -4681,12 +4800,12 @@
 
           <!-- Petunjuk Cepat -->
           <div class="server-hint-box">
-            💡 <strong>Panduan:</strong> Pastikan backend server <code>node backend/server.js</code> sedang menyala di laptop/PC dan HP terhubung ke Wi-Fi yang sama.
+            💡 <strong>Panduan:</strong> Pastikan peladen lokal <code>node backend/server.js</code> sedang menyala di laptop/PC dan HP terhubung ke Wi-Fi yang sama.
           </div>
 
           <!-- Form Input Alamat IP Server -->
           <div class="server-form-group">
-            <label>ALAMAT IP / URL SERVER BACKEND</label>
+            <label>ALAMAT IP / URL PELADEN</label>
             <div class="server-input-wrapper">
               <input 
                 type="text" 
@@ -4714,7 +4833,7 @@
                 class="btn-preset-chip is-cloud" 
                 @click="pilihPreset(VERCEL_HOST)"
               >
-                ☁️ Vercel Hosting (Online)
+                ☁️ Peladen Awan Vercel (Daring)
               </button>
               <button 
                 type="button" 
@@ -4816,7 +4935,7 @@
 
         <div class="server-modal-footer" style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
           <button type="button" class="btn-cancel-server" style="background: #fee2e2; color: #991b1b; font-weight: 700; border: 1px solid #fecaca;" @click="modalProfilBuka = false; eksekusiLogout()">
-            🚪 Keluar (Logout)
+            🚪 Keluar Akun
           </button>
           <div style="display: flex; gap: 8px;">
             <button type="button" class="btn-cancel-server" @click="modalProfilBuka = false">Tutup</button>
@@ -4850,11 +4969,11 @@
             <input type="text" v-model="formPenggunaBaru.nama" placeholder="Contoh: Budi Santoso" />
           </div>
           <div class="s-field" style="margin-bottom: 8px;">
-            <label>Nama Pengguna (Username)</label>
+            <label>Nama Pengguna</label>
             <input type="text" v-model="formPenggunaBaru.username" placeholder="Contoh: budi" />
           </div>
           <div class="s-field" style="margin-bottom: 8px;">
-            <label>Alamat Email (Opsional)</label>
+            <label>Alamat Surel (Opsional)</label>
             <input type="email" v-model="formPenggunaBaru.email" placeholder="contoh@manado.go.id (Otomatis jika kosong)" />
           </div>
           <div class="s-field" style="margin-bottom: 8px;">
@@ -4895,7 +5014,7 @@
           <div class="server-modal-title-wrap">
             <span class="server-icon-pulse">🔑</span>
             <div>
-              <h3 class="server-m-title">Reset Kata Sandi Pengguna</h3>
+              <h3 class="server-m-title">Atur Ulang Kata Sandi Pengguna</h3>
               <p class="server-m-sub">Target: {{ targetResetUser?.nama }} ({{ targetResetUser?.username }})</p>
             </div>
           </div>
@@ -4919,7 +5038,7 @@
         <div class="server-modal-footer">
           <button type="button" class="btn-cancel-server" @click="modalResetSandiBuka = false">Batal</button>
           <button type="button" class="btn-save-server" @click="eksekusiResetSandi">
-            🔑 Simpan Reset Sandi
+            🔑 Simpan Kata Sandi Baru
           </button>
         </div>
       </div>
@@ -4934,7 +5053,7 @@
           <div class="server-modal-title-wrap">
             <span class="server-icon-pulse">✏️</span>
             <div>
-              <h3 class="server-m-title">Ubah Username Pengguna</h3>
+              <h3 class="server-m-title">Ubah Nama Pengguna</h3>
               <p class="server-m-sub">Target: {{ targetUbahUsername?.nama }}</p>
             </div>
           </div>
@@ -4943,15 +5062,15 @@
 
         <div class="server-modal-body">
           <div class="s-field">
-            <label>Username Baru</label>
-            <input type="text" v-model="inputUsernameBaru" placeholder="Masukan username baru (huruf kecil)" />
+            <label>Nama Pengguna Baru</label>
+            <input type="text" v-model="inputUsernameBaru" placeholder="Masukan nama pengguna baru (huruf kecil)" />
           </div>
         </div>
 
         <div class="server-modal-footer">
           <button type="button" class="btn-cancel-server" @click="modalUbahUsernameBuka = false">Batal</button>
           <button type="button" class="btn-save-server" @click="eksekusiUbahUsername">
-            ✓ Simpan Username
+            ✓ Simpan Nama Pengguna
           </button>
         </div>
       </div>
@@ -4966,7 +5085,7 @@
           <div class="server-modal-title-wrap">
             <span class="server-icon-pulse">✉️</span>
             <div>
-              <h3 class="server-m-title">Ubah Email Pengguna</h3>
+              <h3 class="server-m-title">Ubah Surel Pengguna</h3>
               <p class="server-m-sub">Target: {{ targetUbahEmail?.nama }} ({{ targetUbahEmail?.username }})</p>
             </div>
           </div>
@@ -4975,7 +5094,7 @@
 
         <div class="server-modal-body">
           <div class="s-field">
-            <label>Alamat Email Baru</label>
+            <label>Alamat Surel Baru</label>
             <input type="email" v-model="inputEmailBaru" placeholder="contoh@manado.go.id" />
           </div>
         </div>
@@ -4983,7 +5102,7 @@
         <div class="server-modal-footer">
           <button type="button" class="btn-cancel-server" @click="modalUbahEmailBuka = false">Batal</button>
           <button type="button" class="btn-save-server" @click="eksekusiUbahEmail">
-            ✓ Simpan Email
+            ✓ Simpan Surel
           </button>
         </div>
       </div>
@@ -5330,9 +5449,10 @@
           <div style="background: #f8fafc; padding: 10px; border-radius: 8px; margin-bottom: 12px; font-size: 0.8rem; color: #475569;">
             <div>📍 {{ modalDetailWargaMobile.acara.lokasi }} ({{ modalDetailWargaMobile.acara.kecamatan }})</div>
             <div style="margin-top: 2px;">📅 {{ modalDetailWargaMobile.acara.tanggal }}</div>
-            <div style="margin-top: 6px; display: flex; gap: 8px; font-weight: 700;">
-              <span style="color: #1e40af;">Terdaftar: {{ pendaftarAcaraMobileTersaring.length }}</span>
+            <div style="margin-top: 6px; display: flex; gap: 10px; flex-wrap: wrap; font-weight: 700;">
+              <span style="color: #1e40af;">Aktif: {{ pendaftarAcaraMobileTersaring.filter(p => p.status_kehadiran !== 'Hangus').length }}</span>
               <span style="color: #166534;">Hadir: {{ pendaftarAcaraMobileTersaring.filter(p => p.status_kehadiran === 'Hadir').length }}</span>
+              <span style="color: #991b1b;">Hangus: {{ pendaftarAcaraMobileTersaring.filter(p => p.status_kehadiran === 'Hangus').length }}</span>
             </div>
           </div>
 
@@ -5367,9 +5487,9 @@
                 <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px;">
                   <span 
                     style="padding: 2px 6px; border-radius: 4px; font-size: 0.7rem; font-weight: 700;"
-                    :style="w.status_kehadiran === 'Hadir' ? 'background: #dcfce7; color: #166534;' : 'background: #fef3c7; color: #92400e;'"
+                    :style="w.status_kehadiran === 'Hadir' ? 'background: #dcfce7; color: #166534;' : w.status_kehadiran === 'Hangus' ? 'background: #fee2e2; color: #991b1b;' : 'background: #fef3c7; color: #92400e;'"
                   >
-                    {{ w.status_kehadiran === 'Hadir' ? 'Hadir' : 'Menunggu' }}
+                    {{ w.status_kehadiran === 'Hadir' ? 'Hadir' : w.status_kehadiran === 'Hangus' ? '✕ Hangus' : 'Menunggu' }}
                   </span>
                   <span 
                     style="padding: 1px 5px; border-radius: 3px; font-size: 0.68rem; font-weight: 600;"
@@ -5402,6 +5522,117 @@
             @click="cetakPendaftarAcaraMobile(modalDetailWargaMobile.acara)"
           >
             🖨️ Cetak PDF
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===============================================================================
+         MODAL MENU STATUS PEMBARUAN PASAR HARI INI (KABID & STAF — RAPI UNTUK 15+ PASAR)
+         =============================================================================== -->
+    <div v-if="modalStatusPasarMobile.buka" class="server-config-modal-overlay" @click.self="modalStatusPasarMobile.buka = false">
+      <div class="server-config-modal-card" style="max-height: 86vh; display: flex; flex-direction: column;">
+        <div class="server-modal-header">
+          <div class="server-m-title-box">
+            <span class="server-m-icon">🏪</span>
+            <div>
+              <h3 class="server-m-title">
+                {{ modalStatusPasarMobile.mode === 'staf' ? 'Daftar Survei Pasar' : 'Status Pembaruan Pasar' }}
+              </h3>
+              <p class="server-m-sub">
+                {{ daftarPasarModalSumberMobile.filter(m => m.kodeStatus === 'terbaru').length }} dari {{ daftarPasarModalSumberMobile.length }} pasar sudah diperbarui hari ini
+              </p>
+            </div>
+          </div>
+          <button type="button" class="btn-close-modal-icon" @click="modalStatusPasarMobile.buka = false">✕</button>
+        </div>
+
+        <div class="server-modal-body" style="overflow-y: auto; flex: 1;">
+          <div class="s-field" style="margin-bottom: 10px;">
+            <input
+              type="text"
+              v-model="modalStatusPasarMobile.pencarian"
+              placeholder="🔍 Cari nama pasar atau kecamatan..."
+            />
+          </div>
+
+          <div class="m-market-filter-pills">
+            <button
+              type="button"
+              :class="['m-market-filter-pill', modalStatusPasarMobile.filterStatus === 'semua' ? 'active' : '']"
+              @click="modalStatusPasarMobile.filterStatus = 'semua'"
+            >
+              Semua ({{ daftarPasarModalSumberMobile.length }})
+            </button>
+            <button
+              type="button"
+              :class="['m-market-filter-pill', modalStatusPasarMobile.filterStatus === 'belum' ? 'active' : '']"
+              @click="modalStatusPasarMobile.filterStatus = 'belum'"
+            >
+              📌 Belum ({{ daftarPasarModalSumberMobile.filter(m => m.kodeStatus === 'perlu_update' || m.kodeStatus === 'kosong').length }})
+            </button>
+            <button
+              type="button"
+              :class="['m-market-filter-pill', modalStatusPasarMobile.filterStatus === 'menunggu' ? 'active' : '']"
+              @click="modalStatusPasarMobile.filterStatus = 'menunggu'"
+            >
+              ⏳ Tunggu/Draf ({{ daftarPasarModalSumberMobile.filter(m => m.kodeStatus === 'menunggu' || m.kodeStatus === 'draft').length }})
+            </button>
+            <button
+              v-if="modalStatusPasarMobile.mode === 'staf'"
+              type="button"
+              :class="['m-market-filter-pill', modalStatusPasarMobile.filterStatus === 'revisi' ? 'active' : '']"
+              @click="modalStatusPasarMobile.filterStatus = 'revisi'"
+            >
+              ⚠️ Revisi ({{ daftarPasarModalSumberMobile.filter(m => m.kodeStatus === 'revisi').length }})
+            </button>
+            <button
+              type="button"
+              :class="['m-market-filter-pill', modalStatusPasarMobile.filterStatus === 'sudah' ? 'active' : '']"
+              @click="modalStatusPasarMobile.filterStatus = 'sudah'"
+            >
+              ✅ Sudah ({{ daftarPasarModalSumberMobile.filter(m => m.kodeStatus === 'terbaru').length }})
+            </button>
+          </div>
+
+          <div v-if="daftarPasarModalTersaringMobile.length === 0" class="m-empty-box" style="margin-top: 10px;">
+            Tidak ada pasar yang cocok dengan pencarian atau penyaring ini.
+          </div>
+
+          <div v-else class="m-staf-market-list" style="margin-top: 10px;">
+            <div
+              v-for="m in daftarPasarModalTersaringMobile"
+              :key="m.nama_pasar"
+              :class="['m-staf-market-card', 'st-' + m.kodeStatus]"
+            >
+              <div class="m-staf-mc-top">
+                <strong>📍 {{ m.nama_pasar }}</strong>
+                <span :class="['m-staf-status-tag', 'st-' + m.kodeStatus]">{{ m.labelStatus }}</span>
+              </div>
+              <div class="m-staf-mc-meta">
+                <template v-if="m.kecamatan">Kec. {{ m.kecamatan }} · </template>
+                {{ m.jumlahTerbit }} komoditas terbit
+                <template v-if="modalStatusPasarMobile.mode === 'staf'"> · Terakhir: {{ m.tanggalTerakhir }}</template>
+                <template v-if="m.jumlahPengajuanMenunggu > 0"> · {{ m.jumlahPengajuanMenunggu }} menunggu</template>
+              </div>
+              <div v-if="modalStatusPasarMobile.mode === 'staf' && m.catatanPenolakanTerbaru" class="m-staf-sub-note is-reject">
+                💬 Catatan Kabid: {{ m.catatanPenolakanTerbaru }}
+              </div>
+              <button
+                v-if="modalStatusPasarMobile.mode === 'staf'"
+                type="button"
+                :class="['m-staf-mc-btn', m.kodeStatus === 'revisi' ? 'is-urgent' : '']"
+                @click="modalStatusPasarMobile.buka = false; bukaInputCepatPasarMobile(m.nama_pasar)"
+              >
+                {{ m.kodeStatus === 'revisi' ? '🔄 Perbaiki Harga Pasar →' : m.jumlahTerbit === 0 ? '➕ Isi Harga Pasar →' : '✏️ Ubah Harga Pasar →' }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="server-modal-footer">
+          <button type="button" class="btn-cancel-server" style="width: 100%;" @click="modalStatusPasarMobile.buka = false">
+            Tutup
           </button>
         </div>
       </div>
@@ -5453,43 +5684,59 @@
       </div>
     </div>
 
-    <!-- MODAL MULTI-SELECT WILAYAH PASAR (PUBLIK MOBILE) -->
+    <!-- MODAL MULTI-SELECT WILAYAH PASAR (PUBLIK MOBILE — TERSARING KECAMATAN) -->
     <div v-if="modalPilihPasarBuka" class="m-market-picker-overlay" @click.self="modalPilihPasarBuka = false">
       <div class="m-market-picker-sheet">
         <div class="m-mp-header">
           <div>
-            <h4>📍 Pilih Pasar untuk Dibandingkan</h4>
-            <p>Centang 2 atau lebih pasar untuk melihat termurah & termahal</p>
+            <h4>
+              📍 {{ kecamatanAktifPublik === 'Semua' ? 'Pilih Pasar di Kota Manado' : `Pasar di Kec. ${kecamatanAktifPublik}` }}
+            </h4>
+            <p>Centang 1 pasar untuk fokus atau 2+ pasar untuk perbandingan</p>
           </div>
           <button type="button" class="m-mp-close" @click="modalPilihPasarBuka = false">✕</button>
         </div>
 
         <div class="m-mp-quick-row">
-          <button type="button" @click="pasarTerpilihPublik = [...daftarPasarPublikDB]">Pilih Semua</button>
-          <button type="button" @click="pasarTerpilihPublik = []">Reset (Semua Pasar)</button>
+          <button type="button" @click="pasarTerpilihPublik = daftarPasarDiKecamatanPublik.map((p) => p.nama_pasar)">Pilih Semua</button>
+          <button type="button" @click="pasarTerpilihPublik = []">Atur Ulang</button>
+        </div>
+
+        <div v-if="daftarPasarDiKecamatanPublik.length > 5" style="padding: 8px 16px 0 16px;">
+          <input
+            type="text"
+            v-model="cariPasarModalMobile"
+            placeholder="🔍 Cari nama pasar..."
+            style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.82rem; box-sizing: border-box;"
+          />
         </div>
 
         <div class="m-mp-list">
-          <div v-if="daftarPasarPublikDB.length === 0" class="m-mp-empty">
-            Belum ada data pasar terverifikasi di basis data.
+          <div v-if="daftarPasarModalMobileTampil.length === 0" class="m-mp-empty">
+            Tidak ada pasar terverifikasi pada kecamatan atau pencarian ini.
           </div>
           <label
-            v-for="pasar in daftarPasarPublikDB"
-            :key="pasar"
-            :class="['m-mp-item', pasarTerpilihPublik.includes(pasar) ? 'checked' : '']"
+            v-for="p in daftarPasarModalMobileTampil"
+            :key="p.nama_pasar"
+            :class="['m-mp-item', pasarTerpilihPublik.includes(p.nama_pasar) ? 'checked' : '']"
           >
             <input
               type="checkbox"
-              :checked="pasarTerpilihPublik.includes(pasar)"
-              @change="togglePasarPublik(pasar)"
+              :checked="pasarTerpilihPublik.includes(p.nama_pasar)"
+              @change="togglePasarPublik(p.nama_pasar)"
             />
-            <span>{{ pasar }}</span>
+            <span style="display: flex; flex-direction: column;">
+              <span>{{ p.nama_pasar }}</span>
+              <small v-if="kecamatanAktifPublik === 'Semua' && p.kecamatan" style="font-size: 0.7rem; color: #64748b; font-weight: 500;">
+                Kec. {{ p.kecamatan }}
+              </small>
+            </span>
           </label>
         </div>
 
         <div class="m-mp-footer">
           <button type="button" class="m-mp-apply-btn" @click="modalPilihPasarBuka = false">
-            ✓ Terapkan ({{ pasarTerpilihPublik.length === 0 ? 'Semua Pasar' : `${pasarTerpilihPublik.length} Pasar` }})
+            ✓ Terapkan ({{ labelTombolPasarPublik }})
           </button>
         </div>
       </div>
@@ -5601,6 +5848,7 @@
     <ModalDetailHargaMobile
       :grup-komoditas="grupDetailDipilih"
       :pasar-terpilih-awal="pasarTerpilihPublik"
+      :sudah-catat-lihat="true"
       @tutup="grupDetailDipilih = null"
     />
 
@@ -5640,6 +5888,10 @@ import {
   type JenisUrutanHarga,
   type ModeTampilanHarga
 } from '../services/AnalisisHargaService';
+import {
+  pelacakPopularitasMobileService,
+  type JenisInteraksiPopularitas
+} from '../services/PelacakPopularitasService';
 import {
   riwayatHargaMobileService,
   type CatatanRiwayatHarga
@@ -5747,7 +5999,8 @@ const inisialisasiPetaGpm = () => {
         marker.bindPopup(
           `<b>${acara.nama_acara}</b><br>${acara.lokasi} (Kec. ${acara.kecamatan})<br>` +
           `<b>${st.label}</b> · Sisa ${st.sisaKuota}/${st.kuotaMaks}<br>` +
-          `⏰ ${acara.jam_mulai}–${acara.jam_selesai} WITA`
+          `⏰ ${acara.jam_mulai}–${acara.jam_selesai} WITA` +
+          (acara.mode_pendaftaran !== 'langsung' ? `<br>⏱️ Batas Daring: <b>${st.batasHadir} WITA</b>` : '')
         );
         marker.on('click', () => {
           pilihAcaraGpm(acara);
@@ -5803,7 +6056,7 @@ const inputUrlServer = ref(getServerBaseUrl());
 const sedangUjiKoneksi = ref(false);
 const statusKoneksi = ref({
   online: false,
-  pesan: 'Memeriksa koneksi ke website...',
+  pesan: 'Memeriksa koneksi ke peladen...',
   url: getServerBaseUrl(),
   latency: 0
 });
@@ -5877,7 +6130,7 @@ const handleRefresh = async (event: any) => {
   }
 };
 
-// State GPM Mobile (Publik & Petugas — 100% Data Riil Supabase + Realtime Auto-Close WITA)
+// State GPM Mobile (Publik & Petugas — 100% Data Riil Supabase + Realtime Tutup Otomatis WITA)
 const semuaAcaraGPM = ref<ItemAcaraGPM[]>([]);
 const daftarAcaraGPM = ref<ItemAcaraGPM[]>([]);
 const acaraGPMDipilih = ref<ItemAcaraGPM | null>(null);
@@ -6030,6 +6283,30 @@ const isTiketSalahAcaraMobile = computed(() => {
   return Boolean(idAcaraScan && String(idAcaraScan) !== String(acaraGPMDipilih.value.id));
 });
 
+const isTiketHangusMobile = computed(() =>
+  String(hasilScanPetugas.value?.status_kehadiran || '').toLowerCase() === 'hangus'
+);
+
+const ringkasanAntreanAcaraMobile = computed(() => {
+  const st = statusAcaraDipilihMobile.value;
+  const daftar = pendaftarGPMList.value;
+  const hadir = Math.max(
+    daftar.filter((p) => String(p.status_kehadiran || '').toLowerCase() === 'hadir').length,
+    st?.totalHadir || 0
+  );
+  const hangus = Math.max(
+    daftar.filter((p) => String(p.status_kehadiran || '').toLowerCase() === 'hangus').length,
+    st?.totalHangus || 0
+  );
+  const daftarAktif = daftar.length > 0
+    ? daftar.filter((p) => String(p.status_kehadiran || '').toLowerCase() !== 'hangus').length
+    : (st?.terisi || 0);
+  const menunggu = Math.max(0, daftarAktif - hadir);
+  const kuotaMaks = st?.kuotaMaks || 0;
+  const sisa = Math.max(0, kuotaMaks - daftarAktif);
+  return { daftarAktif, hadir, menunggu, hangus, sisa };
+});
+
 const unduhTiketGPMMobilePNG = async () => {
   if (!tiketGPMHasil.value) return;
   sedangUnduhTiketMobile.value = true;
@@ -6096,6 +6373,7 @@ const formGPMBaru = ref({
   tanggal: new Date().toISOString().split('T')[0],
   jam_mulai: '08:00',
   jam_selesai: '14:00',
+  batas_hadir: '12:00',
   latitude: 1.4878,
   longitude: 124.8427,
   kuota_maksimal: 250,
@@ -6104,7 +6382,17 @@ const formGPMBaru = ref({
   mode_pendaftaran: 'online' as 'online' | 'keduanya' | 'langsung',
   mode_penerima: 'individu' as 'individu' | 'keluarga'
 });
+const batasHadirManualMobile = ref(false);
+const sedangAlihkanHangusMobile = ref(false);
 const sedangSimpanGPMBaru = ref(false);
+
+const perbaruiBatasHadirOtomatisMobile = () => {
+  if (batasHadirManualMobile.value) return;
+  formGPMBaru.value.batas_hadir = jadwalGPMMobileService.hitungBatasHadir({
+    jam_mulai: formGPMBaru.value.jam_mulai,
+    jam_selesai: formGPMBaru.value.jam_selesai
+  });
+};
 const dropdownGPMKomoditasBuka = ref(false);
 const cariAntreanMobile = ref('');
 
@@ -6135,17 +6423,17 @@ const toggleKomoditasGPM = (nama: string) => {
   formGPMBaru.value.komoditas_tersedia = list.join(', ');
 };
 
-// State Filter Kategori, Kelompok Induk, Sub-Varian, Kecamatan, Tanggal & Pasar (Publik + Multi-Select & Sortir)
+// State Filter 3-Level Kategori, 2-Level Wilayah (Kecamatan -> Pasar), Urutan & Mode Tampilan
 const kategoriAktif = ref('Semua');
 const kelompokAktifPublik = ref('Semua');
 const varianAktifPublik = ref('Semua');
 const kecamatanAktifPublik = ref('Semua');
-const tanggalFilterPublik = ref('Semua');
 const pasarAktif = ref('Semua');
 const kataKunciPencarian = ref('');
 const pasarTerpilihPublik = ref<string[]>([]);
+const cariPasarModalMobile = ref('');
 const modalPilihPasarBuka = ref(false);
-const urutanPublik = ref<JenisUrutanHarga>('prioritas');
+const urutanPublik = ref<JenisUrutanHarga>('termurah'); // DEFAULT: Termurah -> Termahal
 const modeTampilanPublik = ref<ModeTampilanHarga>('ringkasan');
 const grupDetailDipilih = ref<GrupKomoditasAnalisis | null>(null);
 
@@ -6202,30 +6490,53 @@ const petaDeltaPublik = computed(() =>
   analisisHargaMobileService.buatPetaDeltaTerbaru(riwayatPublikTerbaru.value)
 );
 
-const daftarKecamatanPasarPublik = computed<string[]>(() => {
-  const setPasarAktif = new Set(daftarPasarPublikDB.value.map((p) => p.toLowerCase()));
-  const setKec = new Set<string>();
-  daftarPasarLengkap.value.forEach((p) => {
-    if (p?.kecamatan && (setPasarAktif.size === 0 || setPasarAktif.has((p.nama_pasar || '').toLowerCase()))) {
-      setKec.add(p.kecamatan);
-    }
-  });
-  return Array.from(setKec).sort((a, b) => a.localeCompare(b, 'id-ID'));
+const petaPasarKecamatanPublik = computed(() =>
+  analisisHargaMobileService.buatPetaPasarKeKecamatan(daftarPasarLengkap.value)
+);
+
+const daftarKecamatanAktifPublik = computed(() =>
+  analisisHargaMobileService.ekstrakDaftarKecamatanAktif(dataHargaPublikRiil.value, daftarPasarLengkap.value)
+);
+
+const daftarPasarDiKecamatanPublik = computed(() =>
+  analisisHargaMobileService.ekstrakPasarDiKecamatan(
+    dataHargaPublikRiil.value,
+    daftarPasarLengkap.value,
+    kecamatanAktifPublik.value
+  )
+);
+
+const daftarPasarModalMobileTampil = computed(() => {
+  const q = cariPasarModalMobile.value.trim().toLowerCase();
+  if (!q) return daftarPasarDiKecamatanPublik.value;
+  return daftarPasarDiKecamatanPublik.value.filter(
+    (p) => p.nama_pasar.toLowerCase().includes(q) || p.kecamatan.toLowerCase().includes(q)
+  );
 });
 
-const daftarTanggalUnikPublik = computed<string[]>(() =>
-  Array.from(new Set(dataHargaPublikRiil.value.map((i) => i.tanggal_penetapan).filter((t): t is string => Boolean(t))))
-);
+const catatInteraksiPopulerMobile = (namaKomoditas: string, jenis: JenisInteraksiPopularitas = 'klik_detail') => {
+  const tercatat = pelacakPopularitasMobileService.catatInteraksi(namaKomoditas, jenis);
+  if (tercatat) {
+    dataHargaPublikRiil.value = pelacakPopularitasMobileService.terapkanIncrementOptimistik(
+      dataHargaPublikRiil.value,
+      namaKomoditas
+    );
+  }
+  return tercatat;
+};
+
+const bukaDetailKomoditasPublik = (grup: GrupKomoditasAnalisis | null) => {
+  if (!grup) return;
+  const tercatat = catatInteraksiPopulerMobile(grup.nama_komoditas, 'klik_detail');
+  grupDetailDipilih.value = tercatat
+    ? { ...grup, jumlahDicari: (Number(grup.jumlahDicari) || 0) + 1 }
+    : grup;
+};
 
 const pilihKecamatanPublik = (kec: string) => {
   kecamatanAktifPublik.value = kec;
-  if (kec === 'Semua') {
-    pasarTerpilihPublik.value = [];
-  } else {
-    pasarTerpilihPublik.value = daftarPasarLengkap.value
-      .filter((p) => String(p.kecamatan || '').toLowerCase() === kec.toLowerCase())
-      .map((p) => p.nama_pasar);
-  }
+  pasarTerpilihPublik.value = [];
+  cariPasarModalMobile.value = '';
 };
 
 const statistikPublikRiil = computed(() =>
@@ -6233,53 +6544,44 @@ const statistikPublikRiil = computed(() =>
     dataHargaPublikRiil.value,
     pasarTerpilihPublik.value,
     modeTampilanPublik.value,
-    tanggalFilterPublik.value
+    kecamatanAktifPublik.value,
+    petaPasarKecamatanPublik.value
   )
 );
 
 const daftarKelompokIndukPublik = computed(() =>
   analisisHargaMobileService.ekstrakKelompokInduk(dataHargaPublikRiil.value, {
     kategori: kategoriAktif.value,
+    kecamatanAktif: kecamatanAktifPublik.value,
     pasarTerpilih: pasarTerpilihPublik.value,
-    tanggalFilter: tanggalFilterPublik.value,
-    petaMaster: petaMasterKomoditas.value
+    petaMaster: petaMasterKomoditas.value,
+    petaPasarKecamatan: petaPasarKecamatanPublik.value
   })
 );
 
 const daftarSubVarianPublik = computed(() =>
   analisisHargaMobileService.ekstrakSubVarian(dataHargaPublikRiil.value, {
     kategori: kategoriAktif.value,
-    pencarian: kataKunciPencarian.value,
+    kecamatanAktif: kecamatanAktifPublik.value,
     pasarTerpilih: pasarTerpilihPublik.value,
     kelompokAktif: kelompokAktifPublik.value,
-    tanggalFilter: tanggalFilterPublik.value,
-    petaMaster: petaMasterKomoditas.value
+    petaMaster: petaMasterKomoditas.value,
+    petaPasarKecamatan: petaPasarKecamatanPublik.value
   })
 );
-
-const tampilkanBarSubVarianPublik = computed(() => {
-  const aktifCariAtauKelompok =
-    kelompokAktifPublik.value !== 'Semua' ||
-    kataKunciPencarian.value.trim() !== '' ||
-    varianAktifPublik.value !== 'Semua';
-  return (
-    aktifCariAtauKelompok &&
-    (daftarSubVarianPublik.value.length >= 2 ||
-      (varianAktifPublik.value !== 'Semua' && daftarSubVarianPublik.value.length >= 1))
-  );
-});
 
 const daftarRingkasanPublik = computed(() =>
   analisisHargaMobileService.kelompokkanPerKomoditas(dataHargaPublikRiil.value, {
     kategori: kategoriAktif.value,
     pencarian: kataKunciPencarian.value,
+    kecamatanAktif: kecamatanAktifPublik.value,
     pasarTerpilih: pasarTerpilihPublik.value,
     kelompokAktif: kelompokAktifPublik.value,
     varianAktif: varianAktifPublik.value,
-    tanggalFilter: tanggalFilterPublik.value,
     urutkan: urutanPublik.value,
     petaDelta: petaDeltaPublik.value,
-    petaMaster: petaMasterKomoditas.value
+    petaMaster: petaMasterKomoditas.value,
+    petaPasarKecamatan: petaPasarKecamatanPublik.value
   })
 );
 
@@ -6287,13 +6589,14 @@ const matriksPerbandinganPublik = computed(() =>
   analisisHargaMobileService.susunMatriksPerbandinganPasar(dataHargaPublikRiil.value, {
     kategori: kategoriAktif.value,
     pencarian: kataKunciPencarian.value,
+    kecamatanAktif: kecamatanAktifPublik.value,
     pasarTerpilih: pasarTerpilihPublik.value,
     kelompokAktif: kelompokAktifPublik.value,
     varianAktif: varianAktifPublik.value,
-    tanggalFilter: tanggalFilterPublik.value,
     urutkan: urutanPublik.value,
     petaDelta: petaDeltaPublik.value,
-    petaMaster: petaMasterKomoditas.value
+    petaMaster: petaMasterKomoditas.value,
+    petaPasarKecamatan: petaPasarKecamatanPublik.value
   })
 );
 
@@ -6301,15 +6604,28 @@ const daftarSemuaPasarPublik = computed(() =>
   analisisHargaMobileService.susunDaftarSemuaPasar(dataHargaPublikRiil.value, {
     kategori: kategoriAktif.value,
     pencarian: kataKunciPencarian.value,
+    kecamatanAktif: kecamatanAktifPublik.value,
     pasarTerpilih: pasarTerpilihPublik.value,
     kelompokAktif: kelompokAktifPublik.value,
     varianAktif: varianAktifPublik.value,
-    tanggalFilter: tanggalFilterPublik.value,
     urutkan: urutanPublik.value,
     petaDelta: petaDeltaPublik.value,
-    petaMaster: petaMasterKomoditas.value
+    petaMaster: petaMasterKomoditas.value,
+    petaPasarKecamatan: petaPasarKecamatanPublik.value
   })
 );
+
+let timerLacakCariMobile: ReturnType<typeof setTimeout> | null = null;
+watch(kataKunciPencarian, (val) => {
+  if (timerLacakCariMobile) clearTimeout(timerLacakCariMobile);
+  const q = String(val || '').trim();
+  if (q.length < 3) return;
+  timerLacakCariMobile = setTimeout(() => {
+    if (daftarRingkasanPublik.value.length >= 1 && daftarRingkasanPublik.value.length <= 3) {
+      catatInteraksiPopulerMobile(daftarRingkasanPublik.value[0].nama_komoditas, 'pencarian');
+    }
+  }, 900);
+});
 
 const totalTampilPublik = computed(() => {
   if (modeTampilanPublik.value === 'semua-pasar') return daftarSemuaPasarPublik.value.length;
@@ -6318,13 +6634,16 @@ const totalTampilPublik = computed(() => {
 });
 
 const labelTombolPasarPublik = computed(() => {
-  if (pasarTerpilihPublik.value.length === 0) return `Semua Pasar (${daftarPasarPublikDB.value.length})`;
+  if (pasarTerpilihPublik.value.length === 0) {
+    return kecamatanAktifPublik.value === 'Semua'
+      ? `Semua Pasar (${daftarPasarDiKecamatanPublik.value.length})`
+      : `Semua di ${kecamatanAktifPublik.value} (${daftarPasarDiKecamatanPublik.value.length})`;
+  }
   if (pasarTerpilihPublik.value.length === 1) return pasarTerpilihPublik.value[0];
   return `${pasarTerpilihPublik.value.length} Pasar Dipilih`;
 });
 
 const togglePasarPublik = (namaPasar: string) => {
-  kecamatanAktifPublik.value = 'Semua';
   if (pasarTerpilihPublik.value.includes(namaPasar)) {
     pasarTerpilihPublik.value = pasarTerpilihPublik.value.filter((p) => p !== namaPasar);
   } else {
@@ -6337,15 +6656,25 @@ const pilihKelompokIndukPublik = (kelompok: string) => {
   varianAktifPublik.value = 'Semua';
 };
 
+const pilihVarianPublik = (kunciVarian: string) => {
+  varianAktifPublik.value = kunciVarian;
+  if (kunciVarian !== 'Semua') {
+    const cocok = daftarSubVarianPublik.value.find((v) => v.kunci === kunciVarian);
+    if (cocok?.nama_komoditas) {
+      catatInteraksiPopulerMobile(cocok.nama_komoditas, 'pilih_varian');
+    }
+  }
+};
+
 const resetFilterPublik = () => {
   kategoriAktif.value = 'Semua';
   kelompokAktifPublik.value = 'Semua';
   varianAktifPublik.value = 'Semua';
   kecamatanAktifPublik.value = 'Semua';
-  tanggalFilterPublik.value = 'Semua';
   kataKunciPencarian.value = '';
   pasarTerpilihPublik.value = [];
-  urutanPublik.value = 'prioritas';
+  cariPasarModalMobile.value = '';
+  urutanPublik.value = 'termurah';
 };
 
 // ─── ROLE-BASED ACCESS CONTROL (RBAC) & MULTI-USER STATE MOBILE ───
@@ -6568,7 +6897,47 @@ const ringkasanBerandaKadisMobile = computed(() =>
   })
 );
 
-// Rekap GPM Reaktif untuk Kadis (membedakan Selesai vs Aktif + satuan KK/Warga dinamis)
+const modalStatusPasarMobile = ref<{
+  buka: boolean;
+  mode: 'kabid' | 'staf';
+  filterStatus: 'semua' | 'belum' | 'menunggu' | 'revisi' | 'sudah';
+  pencarian: string;
+}>({
+  buka: false,
+  mode: 'kabid',
+  filterStatus: 'semua',
+  pencarian: ''
+});
+
+const bukaModalStatusPasarMobile = (mode: 'kabid' | 'staf') => {
+  modalStatusPasarMobile.value = {
+    buka: true,
+    mode,
+    filterStatus: 'semua',
+    pencarian: ''
+  };
+};
+
+const daftarPasarModalSumberMobile = computed(() =>
+  modalStatusPasarMobile.value.mode === 'staf'
+    ? ringkasanBerandaStafMobile.value.statusPerPasar
+    : ringkasanBerandaKabidMobile.value.kepatuhanPerPasar
+);
+
+const daftarPasarModalTersaringMobile = computed(() => {
+  const f = modalStatusPasarMobile.value.filterStatus;
+  const q = modalStatusPasarMobile.value.pencarian.trim().toLowerCase();
+  return daftarPasarModalSumberMobile.value.filter((m) => {
+    if (f === 'sudah' && m.kodeStatus !== 'terbaru') return false;
+    if (f === 'menunggu' && m.kodeStatus !== 'menunggu' && m.kodeStatus !== 'draft') return false;
+    if (f === 'revisi' && m.kodeStatus !== 'revisi') return false;
+    if (f === 'belum' && m.kodeStatus !== 'perlu_update' && m.kodeStatus !== 'kosong') return false;
+    if (q && !`${m.nama_pasar} ${m.kecamatan || ''}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+});
+
+// Rekap GPM Reaktif untuk Kadis & Admin (membedakan Selesai vs Aktif + Opsi A Batas Hadir & Hangus)
 const daftarRekapGPMKadisReaktif = computed(() =>
   semuaAcaraGPM.value
     .map((a) => {
@@ -6583,9 +6952,12 @@ const daftarRekapGPMKadisReaktif = computed(() =>
         tanggal: a.tanggal,
         jam_mulai: a.jam_mulai,
         jam_selesai: a.jam_selesai,
+        batas_hadir: a.batas_hadir || st.batasHadir,
+        mode_pendaftaran: a.mode_pendaftaran || 'online',
         target_kuota: st.kuotaMaks,
         terdaftar: st.terisi,
         terlayani: st.totalHadir,
+        total_hangus: st.totalHangus,
         status: st.sudahBerakhir ? 'Selesai' : 'Aktif',
         mode_penerima: a.mode_penerima || 'individu',
         satuan_penerima: satuan,
@@ -7002,7 +7374,7 @@ const unduhRekapRiwayatMobile = async (acara: ItemAcaraGPM) => {
       nama: ambilNamaPenandatanganMobile('Kabid')
     });
   } catch (err: any) {
-    alert('Gagal mengunduh file Excel: ' + err.message);
+    alert('Gagal mengunduh berkas Excel: ' + err.message);
   }
 };
 
@@ -7083,6 +7455,10 @@ const ambilNomorAntreanMobile = async () => {
 
   if (targetAcara.statusOperasional.sudahBerakhir) {
     pesanErrorGPM.value = `Pendaftaran ditutup: Kegiatan GPM telah berakhir pada pukul ${targetAcara.jam_selesai} WITA.`;
+    return;
+  }
+  if (targetAcara.statusOperasional.lewatBatasHadir) {
+    pesanErrorGPM.value = `Pendaftaran daring sudah ditutup karena melewati batas hadir (${targetAcara.statusOperasional.batasHadir} WITA). Sisa kuota kini dialihkan untuk warga yang datang langsung ke lokasi.`;
     return;
   }
   if (targetAcara.statusOperasional.kuotaPenuh) {
@@ -7288,6 +7664,10 @@ const verifikasiKehadiranMobile = async (statusTarget: 'Hadir' | 'Menunggu' = 'H
     alert('Tiket ini milik kegiatan GPM lain! Silakan buka kegiatan GPM yang sesuai terlebih dahulu.');
     return;
   }
+  if (isTiketHangusMobile.value) {
+    alert('Tiket ini sudah Hangus karena melewati batas hadir daring. Kuotanya telah dialihkan untuk warga lokal di lokasi.');
+    return;
+  }
   try {
     await gpmMobileService.verifikasiKehadiran(hasilScanPetugas.value.kode_barcode, statusTarget, userAktif.value?.id || null);
     hasilScanPetugas.value.status_kehadiran = statusTarget;
@@ -7298,12 +7678,34 @@ const verifikasiKehadiranMobile = async (statusTarget: 'Hadir' | 'Menunggu' = 'H
 };
 
 const ubahStatusPendaftarDiListMobile = async (item: ItemPendaftarGPM) => {
+  if (String(item.status_kehadiran || '').toLowerCase() === 'hangus') {
+    alert('Tiket ini sudah Hangus karena melewati batas hadir daring. Kuotanya telah dialihkan untuk warga lokal di lokasi.');
+    return;
+  }
   const statusTarget: 'Hadir' | 'Menunggu' = item.status_kehadiran === 'Hadir' ? 'Menunggu' : 'Hadir';
   try {
     await gpmMobileService.verifikasiKehadiran(item.kode_barcode, statusTarget, userAktif.value?.id || null);
     await muatDataGPM();
   } catch (err: any) {
     alert('Gagal mengubah status kehadiran: ' + (err.message || 'Terjadi kesalahan'));
+  }
+};
+
+const alihkanKuotaHangusMobile = async (acaraId: string) => {
+  if (!acaraId || sedangAlihkanHangusMobile.value) return;
+  sedangAlihkanHangusMobile.value = true;
+  try {
+    const jumlahDialihkan = await gpmMobileService.alihkanKuotaHangus(acaraId);
+    const jml = Number(jumlahDialihkan || 0);
+    pesanSuksesMobile.value = jml > 0
+      ? `🔄 Berhasil mengalihkan ${jml} tiket daring yang melewati batas hadir menjadi Hangus. Kuota kini terbuka untuk jalur Langsung!`
+      : 'ℹ️ Sinkronisasi selesai: seluruh tiket daring yang melewati batas hadir sudah berstatus Hangus/teralihkan.';
+    setTimeout(() => { pesanSuksesMobile.value = ''; }, 5000);
+    await muatDataGPM();
+  } catch (err: any) {
+    alert('Gagal mengalihkan kuota hangus: ' + (err?.message || 'Terjadi kesalahan'));
+  } finally {
+    sedangAlihkanHangusMobile.value = false;
   }
 };
 
@@ -7342,6 +7744,7 @@ const simpanAcaraGPMBaruMobile = async () => {
       tanggal: new Date().toISOString().split('T')[0],
       jam_mulai: '08:00',
       jam_selesai: '14:00',
+      batas_hadir: '12:00',
       latitude: 1.4878,
       longitude: 124.8427,
       kuota_maksimal: 250,
@@ -7350,6 +7753,7 @@ const simpanAcaraGPMBaruMobile = async () => {
       mode_pendaftaran: 'online',
       mode_penerima: 'individu'
     };
+    batasHadirManualMobile.value = false;
     await muatDataGPM();
     modeKelolaGpmMobile.value = 'daftar';
     tabDaftarGpmMobile.value = 'aktif';
@@ -8383,7 +8787,7 @@ const simpanAtauAjukanPengajuanMobile = async (statusTarget: 'Draft' | 'Diajukan
   if (daftarKirim.length === 0) {
     alert(
       statusTarget === 'Draft'
-        ? 'Tambahkan minimal 1 komoditas ke Daftar Harga Pangan sebelum menyimpan Draft!'
+        ? 'Tambahkan minimal 1 komoditas ke Daftar Harga Pangan sebelum menyimpan Draf!'
         : 'Tambahkan minimal 1 komoditas ke Daftar Harga Pangan sebelum mengajukan ke Kepala Bidang!'
     );
     return;
@@ -8787,7 +9191,7 @@ const muatSemuaPengguna = async () => {
 
 const tambahPenggunaBaru = async () => {
   if (!formPenggunaBaru.value.nama.trim() || !formPenggunaBaru.value.username.trim() || !formPenggunaBaru.value.kata_sandi) {
-    alert('Nama lengkap, username, dan kata sandi wajib diisi!');
+    alert('Nama lengkap, nama pengguna, dan kata sandi wajib diisi!');
     return;
   }
   if (formPenggunaBaru.value.kata_sandi.length < 8) {
@@ -8853,7 +9257,7 @@ const eksekusiUbahUsername = async () => {
   if (!targetUbahUsername.value) return;
   const baru = inputUsernameBaru.value.trim().toLowerCase();
   if (!baru) {
-    alert('Username baru tidak boleh kosong!');
+    alert('Nama pengguna baru tidak boleh kosong!');
     return;
   }
   try {
@@ -8864,9 +9268,9 @@ const eksekusiUbahUsername = async () => {
     );
     modalUbahUsernameBuka.value = false;
     await muatSemuaPengguna();
-    alert(`✅ Username berhasil diperbarui menjadi "${baru}"!`);
+    alert(`✅ Nama pengguna berhasil diperbarui menjadi "${baru}"!`);
   } catch (e: any) {
-    alert('Gagal mengubah username: ' + e.message);
+    alert('Gagal mengubah nama pengguna: ' + e.message);
   }
 };
 
@@ -8880,7 +9284,7 @@ const eksekusiUbahEmail = async () => {
   if (!targetUbahEmail.value) return;
   const baru = inputEmailBaru.value.trim().toLowerCase();
   if (!baru) {
-    alert('Alamat email baru tidak boleh kosong!');
+    alert('Alamat surel baru tidak boleh kosong!');
     return;
   }
   try {
@@ -8891,9 +9295,9 @@ const eksekusiUbahEmail = async () => {
     );
     modalUbahEmailBuka.value = false;
     await muatSemuaPengguna();
-    alert(`✅ Email berhasil diperbarui menjadi "${baru}"!`);
+    alert(`✅ Surel berhasil diperbarui menjadi "${baru}"!`);
   } catch (e: any) {
-    alert('Gagal mengubah email: ' + e.message);
+    alert('Gagal mengubah surel: ' + e.message);
   }
 };
 
@@ -9159,6 +9563,8 @@ const lihatHargaDariDaftarPasarMobile = (namaPasar: string) => {
   kelompokAktifPublik.value = 'Semua';
   varianAktifPublik.value = 'Semua';
   kataKunciPencarian.value = '';
+  const kecPasar = petaPasarKecamatanPublik.value.get(String(namaPasar || '').toLowerCase().trim()) || 'Semua';
+  kecamatanAktifPublik.value = kecPasar;
   pasarTerpilihPublik.value = namaPasar ? [namaPasar] : [];
   tabAktif.value = 'harga';
 };
@@ -9403,7 +9809,7 @@ const muatNotifikasiDinamisMobile = () => {
     }
     notifs.push({
       id: 'notif-kadis-tren',
-      judul: '📈 Monitoring Harga Terbit',
+      judul: '📈 Pemantauan Harga Terbit',
       pesan: `${terbitKadisCount} harga komoditas terverifikasi aktif dipantau pada Grafik Pangan & Laporan Eksekutif.`,
       waktu: 'Terkini',
       target: 'grafik-pangan'
@@ -9425,8 +9831,8 @@ const muatNotifikasiDinamisMobile = () => {
     if (draftBatchCount > 0) {
       notifs.push({
         id: 'notif-staf-draft',
-        judul: '📝 Draft Pengajuan Tersimpan',
-        pesan: `Anda memiliki ${draftBatchCount} Draft pengajuan harga belum dikirim ke Kepala Bidang.`,
+        judul: '📝 Draf Pengajuan Tersimpan',
+        pesan: `Anda memiliki ${draftBatchCount} Draf pengajuan harga belum dikirim ke Kepala Bidang.`,
         waktu: 'Draft',
         target: 'input-harga-daftar'
       });
@@ -10762,6 +11168,12 @@ const eksekusiGantiFotoProfil = () => {
 .m-status-tag.menunggu {
   background: #fef3c7;
   color: #b45309;
+}
+
+.m-status-tag.hangus {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
 }
 
 .btn-m-verify-confirm {
@@ -14937,6 +15349,128 @@ const eksekusiGantiFotoProfil = () => {
   gap: 6px;
 }
 
+.m-gpm-ac-metrics.m-gpm-ac-metrics-auto {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.m-gpm-batas-banner {
+  margin-top: 10px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.m-gpm-batas-banner.is-protected {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e3a8a;
+}
+
+.m-gpm-batas-banner.is-reallocated {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+
+.m-gpm-btn-alihkan {
+  align-self: flex-start;
+  background: #d97706;
+  color: #ffffff;
+  border: none;
+  border-radius: 7px;
+  padding: 6px 11px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.m-gpm-btn-alihkan:disabled {
+  opacity: 0.6;
+}
+
+.m-market-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.m-market-summary-grid.m-ms-3col {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.m-ms-tile {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 7px 4px;
+  text-align: center;
+}
+
+.m-ms-tile span {
+  display: block;
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.m-ms-tile strong {
+  display: block;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin-top: 2px;
+}
+
+.m-ms-tile.is-ok { background: #f0fdf4; border-color: #bbf7d0; }
+.m-ms-tile.is-ok strong { color: #15803d; }
+.m-ms-tile.is-wait { background: #fffbeb; border-color: #fde68a; }
+.m-ms-tile.is-wait strong { color: #b45309; }
+.m-ms-tile.is-pending { background: #fff7ed; border-color: #fed7aa; }
+.m-ms-tile.is-pending strong { color: #c2410c; }
+.m-ms-tile.is-urgent { background: #fef2f2; border-color: #fecaca; }
+.m-ms-tile.is-urgent strong { color: #dc2626; }
+
+.m-btn-buka-menu-pasar {
+  width: 100%;
+  background: #8b1e1e;
+  color: #ffffff;
+  border: none;
+  border-radius: 9px;
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.m-market-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.m-market-filter-pill {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.m-market-filter-pill.active {
+  background: #8b1e1e;
+  color: #ffffff;
+  border-color: #8b1e1e;
+}
+
 .m-gpm-ac-m {
   background: #f8fafc;
   border: 1px solid #e2e8f0;
@@ -15078,6 +15612,94 @@ const eksekusiGantiFotoProfil = () => {
   font-size: 0.74rem;
   font-weight: 700;
   cursor: pointer;
+}
+
+.m-cascade-box {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.m-cascade-head {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #8b1e1e;
+  margin-bottom: 6px;
+}
+
+.m-cascade-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.m-cascade-row2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.m-cascade-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.m-cascade-field label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.m-pop-algo-banner {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-left: 3px solid #ea580c;
+  color: #9a3412;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  padding: 7px 10px;
+  border-radius: 8px;
+  margin-top: 6px;
+}
+
+.m-pop-rank {
+  display: inline-block;
+  background: #ea580c;
+  color: #ffffff;
+  font-size: 0.64rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.m-sc-parent-lbl {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
+.m-pop-chip {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #c2410c;
+  background: #fff7ed;
+  border: 1px solid #ffedd5;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.m-leg-count {
+  background: #8b1e1e;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
 }
 
 </style>

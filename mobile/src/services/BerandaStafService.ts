@@ -178,7 +178,7 @@ export class BerandaStafMobileService {
           prioritasUrut = 1;
         } else if (pengajuanDraft.length > 0) {
           kodeStatus = 'draft';
-          labelStatus = 'Draft Tersimpan (Belum Diajukan)';
+          labelStatus = 'Draf Tersimpan (Belum Diajukan)';
           prioritasUrut = 1;
         } else if (adaUpdateHariIni) {
           kodeStatus = 'terbaru';

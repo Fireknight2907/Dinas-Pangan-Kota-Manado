@@ -102,7 +102,7 @@ export class PengajuanHargaMobileService {
   formatLabelStatus(status?: string | null): string {
     const s = String(status || 'Diajukan').trim().toLowerCase();
     if (s === 'diverifikasi') return 'Disetujui';
-    if (s === 'draft') return 'Draft';
+    if (s === 'draft') return 'Draf';
     if (s === 'ditolak') return 'Ditolak';
     return 'Diajukan';
   }
@@ -414,7 +414,7 @@ export class PengajuanHargaMobileService {
     if (itemValid.length === 0) {
       throw new Error(
         statusFinal === 'Draft'
-          ? 'Tambahkan minimal 1 komoditas (harga > 0) ke Daftar Harga Pangan sebelum menyimpan Draft!'
+          ? 'Tambahkan minimal 1 komoditas (harga > 0) ke Daftar Harga Pangan sebelum menyimpan Draf!'
           : 'Tambahkan minimal 1 komoditas (harga > 0) ke Daftar Harga Pangan sebelum mengajukan ke Kepala Bidang!'
       );
     }
@@ -765,7 +765,7 @@ export class PengajuanHargaMobileService {
         petugas_id: this.validasiUuidAtauNull(params.petugasId),
         nama_petugas: `${params.namaPetugas || 'Kepala Bidang'} (Kabid)`,
         status: 'Diverifikasi',
-        catatan_verifikasi: 'Input & publikasi langsung oleh Kepala Bidang'
+        catatan_verifikasi: 'Pencatatan & publikasi langsung oleh Kepala Bidang'
       });
       if (header && header.id) {
         const detailPayload = itemValid.map((it) => ({

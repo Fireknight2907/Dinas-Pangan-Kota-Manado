@@ -405,29 +405,51 @@ export class SupabaseRestClient {
     }
   }
 
-  // [UU PDP SAFE] Ringkasan jumlah pendaftar & hadir per acara (NOL data pribadi warga)
-  async getRingkasanPendaftarGPM(): Promise<Array<{ acara_id: string; total_terdaftar: number; total_hadir: number; total_menunggu: number }>> {
+  // [UU PDP SAFE] Ringkasan jumlah pendaftar aktif, hadir, menunggu & hangus per acara (NOL data pribadi warga)
+  async getRingkasanPendaftarGPM(): Promise<Array<{ acara_id: string; total_terdaftar: number; total_hadir: number; total_menunggu: number; total_hangus?: number }>> {
     try {
       const rows = await this.request<any[]>('rpc/rpc_ringkasan_pendaftar_gpm', 'POST', {});
-      if (Array.isArray(rows)) return rows;
+      if (Array.isArray(rows) && (rows.length === 0 || Object.prototype.hasOwnProperty.call(rows[0], 'total_hangus'))) {
+        return rows;
+      }
     } catch { /* abaikan */ }
 
     try {
       const raw = await this.request<any[]>('pendaftar_gpm?select=acara_id,status_kehadiran');
       if (!Array.isArray(raw)) return [];
-      const peta = new Map<string, { acara_id: string; total_terdaftar: number; total_hadir: number; total_menunggu: number }>();
+      const peta = new Map<string, { acara_id: string; total_terdaftar: number; total_hadir: number; total_menunggu: number; total_hangus: number }>();
       raw.forEach((r: any) => {
         const aid = String(r.acara_id || '');
         if (!aid) return;
         if (!peta.has(aid)) {
-          peta.set(aid, { acara_id: aid, total_terdaftar: 0, total_hadir: 0, total_menunggu: 0 });
+          peta.set(aid, { acara_id: aid, total_terdaftar: 0, total_hadir: 0, total_menunggu: 0, total_hangus: 0 });
         }
         const entri = peta.get(aid)!;
-        entri.total_terdaftar += 1;
-        if (String(r.status_kehadiran || '').toLowerCase() === 'hadir') entri.total_hadir += 1;
-        else entri.total_menunggu += 1;
+        const st = String(r.status_kehadiran || 'menunggu').toLowerCase();
+        if (st === 'hangus') {
+          entri.total_hangus += 1;
+        } else {
+          entri.total_terdaftar += 1;
+          if (st === 'hadir') entri.total_hadir += 1;
+          else entri.total_menunggu += 1;
+        }
       });
       return Array.from(peta.values());
+    } catch (_) {
+      return [];
+    }
+  }
+
+  // [OPSI A] Tandai pendaftar Daring yang belum hadir melewati batas_hadir menjadi Hangus agar kuota dialihkan ke warga lokal
+  async tandaiHangusPendaftarDaring(acaraId: string): Promise<any[]> {
+    if (!acaraId) return [];
+    try {
+      const res = await this.request<any[]>(
+        `pendaftar_gpm?acara_id=eq.${encodeURIComponent(acaraId)}&jalur_pendaftaran=eq.Daring&status_kehadiran=eq.Menunggu`,
+        'PATCH',
+        { status_kehadiran: 'Hangus' }
+      );
+      return Array.isArray(res) ? res : [];
     } catch (_) {
       return [];
     }
@@ -546,6 +568,7 @@ export class SupabaseRestClient {
       tanggal: item.tanggal || new Date().toISOString().split('T')[0],
       jam_mulai: item.jam_mulai || '08:00',
       jam_selesai: item.jam_selesai || '14:00',
+      batas_hadir: item.batas_hadir || null,
       latitude: Number(item.latitude) || 1.4883,
       longitude: Number(item.longitude) || 124.8436,
       kuota_maksimal: Number(item.kuota_maksimal) || 100,
@@ -560,10 +583,23 @@ export class SupabaseRestClient {
       return Array.isArray(res) && res.length > 0 ? res[0] : res;
     } catch (err: any) {
       const msg = String(err?.message || '').toLowerCase();
-      if (msg.includes('mode_pendaftaran') || msg.includes('mode_penerima') || msg.includes('column')) {
-        const payloadDasar: any = { ...payload }; delete payloadDasar.mode_pendaftaran; delete payloadDasar.mode_penerima;
-        const resFallback = await this.request<any[]>('acara_gpm', 'POST', payloadDasar);
-        return Array.isArray(resFallback) && resFallback.length > 0 ? resFallback[0] : resFallback;
+      if (msg.includes('batas_hadir') || msg.includes('mode_pendaftaran') || msg.includes('mode_penerima') || msg.includes('column')) {
+        const payloadTanpaBatas: any = { ...payload };
+        delete payloadTanpaBatas.batas_hadir;
+        try {
+          const res2 = await this.request<any[]>('acara_gpm', 'POST', payloadTanpaBatas);
+          return Array.isArray(res2) && res2.length > 0 ? res2[0] : res2;
+        } catch (err2: any) {
+          const msg2 = String(err2?.message || '').toLowerCase();
+          if (msg2.includes('mode_pendaftaran') || msg2.includes('mode_penerima') || msg2.includes('column')) {
+            const payloadDasar: any = { ...payloadTanpaBatas };
+            delete payloadDasar.mode_pendaftaran;
+            delete payloadDasar.mode_penerima;
+            const resFallback = await this.request<any[]>('acara_gpm', 'POST', payloadDasar);
+            return Array.isArray(resFallback) && resFallback.length > 0 ? resFallback[0] : resFallback;
+          }
+          throw err2;
+        }
       }
       throw err;
     }

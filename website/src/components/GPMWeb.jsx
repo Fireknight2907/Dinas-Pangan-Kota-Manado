@@ -210,6 +210,11 @@ export default function GPMWeb({ onKembaliKeHarga: _onKembaliKeHarga, onBukaLogi
       muatDaftarAcaraGPM(true);
       return;
     }
+    if (stSekarang.lewatBatasHadir) {
+      setPesanError(`Pendaftaran daring sudah ditutup karena melewati batas hadir (${stSekarang.batasHadir} WITA). Sisa kuota kini dialihkan untuk warga yang datang langsung ke lokasi.`);
+      muatDaftarAcaraGPM(true);
+      return;
+    }
     if (stSekarang.kuotaPenuh) {
       setPesanError(`Kuota antrean telah habis (${stSekarang.terisi} / ${stSekarang.kuotaMaks}). Silakan pilih titik GPM lain yang masih tersedia.`);
       return;
@@ -283,7 +288,7 @@ export default function GPMWeb({ onKembaliKeHarga: _onKembaliKeHarga, onBukaLogi
 
   const pilihLokasiLainTersedia = () => {
     const alternatif = daftarAcaraAktif.find(
-      (a) => String(a.id) !== String(acaraDipilih?.id) && a.statusOperasional.bisaDaftar
+      (a) => String(a.id) !== String(acaraDipilih?.id) && a.statusOperasional.bisaDaftarDaring
     );
     if (alternatif) {
       setAcaraDipilihId(alternatif.id);
@@ -318,7 +323,7 @@ export default function GPMWeb({ onKembaliKeHarga: _onKembaliKeHarga, onBukaLogi
             </div>
             <div className="gpm-meta-item">
               <span>🛡️</span>
-              <span><strong>Tanpa Login</strong> (Cukup NIK 16 Digit & Nama Lengkap)</span>
+              <span><strong>Tanpa Masuk Akun</strong> (Cukup NIK 16 Digit &amp; Nama Lengkap)</span>
             </div>
           </div>
         </div>
@@ -447,7 +452,7 @@ export default function GPMWeb({ onKembaliKeHarga: _onKembaliKeHarga, onBukaLogi
                     <div className="gpm-title-icon-badge">🗺️</div>
                     <div>
                       <h3 className="gpm-card-title">Peta Titik Pelaksanaan GPM Aktif</h3>
-                      <p className="gpm-card-subtitle">Klik pin merah di peta atau pilih kartu jadwal di bawah</p>
+                      <p className="gpm-card-subtitle">Klik penanda merah di peta atau pilih kartu jadwal di bawah</p>
                     </div>
                   </div>
                 </div>
@@ -488,6 +493,12 @@ export default function GPMWeb({ onKembaliKeHarga: _onKembaliKeHarga, onBukaLogi
                             <p style={{ margin: '4px 0', fontSize: '0.8rem', color: '#555' }}>
                               📅 {jadwalGPMService.formatTanggalID(acara.tanggal)} | ⏰ {acara.jam_mulai} - {acara.jam_selesai} WITA
                             </p>
+                            {acara.mode_pendaftaran !== 'langsung' && (
+                              <p style={{ margin: '4px 0', fontSize: '0.78rem', color: acara.statusOperasional.lewatBatasHadir ? '#b45309' : '#991b1b', fontWeight: 700 }}>
+                                ⏱️ Batas Hadir Daring: {acara.statusOperasional.batasHadir} WITA
+                                {acara.statusOperasional.lewatBatasHadir ? ' (Dialihkan ke Lokasi)' : ''}
+                              </p>
+                            )}
                             <p
                               style={{
                                 margin: '6px 0 0 0',
@@ -561,6 +572,9 @@ export default function GPMWeb({ onKembaliKeHarga: _onKembaliKeHarga, onBukaLogi
                                 </div>
                                 <div className="event-time-row">
                                   📅 {jadwalGPMService.formatTanggalID(acara.tanggal)} · ⏰ {acara.jam_mulai} – {acara.jam_selesai} WITA
+                                  {acara.mode_pendaftaran !== 'langsung' && (
+                                    <span> · ⏱️ Batas Daring {st.batasHadir} WITA</span>
+                                  )}
                                 </div>
                               </div>
 
@@ -607,10 +621,16 @@ export default function GPMWeb({ onKembaliKeHarga: _onKembaliKeHarga, onBukaLogi
                         <p><span className="lbl">Nama Pendaftar:</span><span className="val">{tiketHasil.tiket.nama_bersih || tiketHasil.tiket.nama_pendaftar}</span></p>
                         <p><span className="lbl">Lokasi GPM:</span><span className="val">{tiketHasil.acara.nama_acara} — {tiketHasil.acara.lokasi}</span></p>
                         <p><span className="lbl">Waktu Pelaksanaan:</span><span className="val">{tiketHasil.acara.tanggal} ({tiketHasil.acara.jam})</span></p>
+                        <p>
+                          <span className="lbl">Batas Hadir Daring:</span>
+                          <span className="val" style={{ color: '#b91c1c' }}>
+                            Sebelum {tiketHasil.acara.batas_hadir || jadwalGPMService.hitungBatasHadir(tiketHasil.acara)} WITA
+                          </span>
+                        </p>
                       </div>
 
                       <div className="ticket-scan-instruction">
-                        📱 <strong>Petunjuk:</strong> Tunjukkan Kode QR ini bersama KTP fisik kepada petugas di lokasi GPM <strong>sebelum jam pelaksanaan berakhir</strong>.
+                        📱 <strong>Petunjuk:</strong> Tunjukkan Kode QR ini bersama KTP fisik kepada petugas di lokasi GPM <strong>sebelum pukul {tiketHasil.acara.batas_hadir || jadwalGPMService.hitungBatasHadir(tiketHasil.acara)} WITA</strong>. Lewat batas waktu tersebut, tiket otomatis <strong>Hangus</strong> dan kuota dialihkan ke antrean langsung di lokasi.
                       </div>
 
                       <div className="ticket-actions-row">
@@ -624,7 +644,7 @@ export default function GPMWeb({ onKembaliKeHarga: _onKembaliKeHarga, onBukaLogi
                     {acaraDipilih ? (() => {
                       const st = acaraDipilih.statusOperasional;
                       const adaLokasiLainTersedia = daftarAcaraAktif.some(
-                        (a) => String(a.id) !== String(acaraDipilih.id) && a.statusOperasional.bisaDaftar
+                        (a) => String(a.id) !== String(acaraDipilih.id) && a.statusOperasional.bisaDaftarDaring
                       );
 
                       return (
@@ -651,12 +671,23 @@ export default function GPMWeb({ onKembaliKeHarga: _onKembaliKeHarga, onBukaLogi
                               <strong>⏰ Waktu:</strong>
                               <span>{acaraDipilih.jam_mulai} – {acaraDipilih.jam_selesai} WITA (tutup otomatis)</span>
                             </div>
+                            {acaraDipilih.mode_pendaftaran !== 'langsung' && (
+                              <div className="gpm-info-row">
+                                <strong>⏱️ Batas Hadir:</strong>
+                                <span style={{ color: st.lewatBatasHadir ? '#b45309' : '#991b1b', fontWeight: 700 }}>
+                                  Sebelum {st.batasHadir} WITA
+                                  {st.lewatBatasHadir
+                                    ? ' (Terlewati — kuota dialihkan ke warga lokal di lokasi)'
+                                    : ' (Lewat jam ini tiket daring Hangus & dialihkan ke lokasi)'}
+                                </span>
+                              </div>
+                            )}
                             <div className="gpm-info-row">
                               <strong>🎟️ Kuota Antrean:</strong>
                               <span style={{ color: st.kuotaPenuh ? '#dc2626' : '#15803d', fontWeight: 800 }}>
                                 {st.kuotaPenuh
                                   ? `HABIS (${st.terisi} / ${st.kuotaMaks} terisi)`
-                                  : `Tersisa ${st.sisaKuota} dari ${st.kuotaMaks} kuota (${st.terisi} terdaftar)`}
+                                  : `Tersisa ${st.sisaKuota} dari ${st.kuotaMaks} kuota (${st.terisi} aktif)`}
                               </span>
                             </div>
                             <div className="gpm-info-row">
@@ -732,10 +763,22 @@ export default function GPMWeb({ onKembaliKeHarga: _onKembaliKeHarga, onBukaLogi
                             </div>
                           ) : acaraDipilih.mode_pendaftaran === 'langsung' ? (
                             <div className="gpm-locked-banner" style={{ background: '#eff6ff', borderColor: '#bfdbfe', color: '#1e3a8a' }}>
-                              <h4>📍 Datang Langsung ke Lokasi (Tanpa Daftar Online)</h4>
+                              <h4>📍 Datang Langsung ke Lokasi (Tanpa Daftar Daring)</h4>
                               <p>
-                                Kegiatan ini tidak memerlukan pendaftaran antrean online. Silakan datang langsung ke <strong>{acaraDipilih.lokasi}</strong> dengan membawa KTP/KK pada jadwal yang tertera.
+                                Kegiatan ini tidak memerlukan pendaftaran antrean daring. Silakan datang langsung ke <strong>{acaraDipilih.lokasi}</strong> dengan membawa KTP/KK pada jadwal yang tertera.
                               </p>
+                            </div>
+                          ) : st.lewatBatasHadir ? (
+                            <div className="gpm-locked-banner" style={{ background: '#fffbeb', borderColor: '#fde68a', color: '#92400e' }}>
+                              <h4>⏱️ Pendaftaran Daring Ditutup — Kuota Dialihkan ke Lokasi</h4>
+                              <p>
+                                Batas hadir tiket daring (<strong>{st.batasHadir} WITA</strong>) telah terlewati. Tiket daring yang tidak datang otomatis <strong>Hangus</strong> dan sisa <strong>{st.sisaKuota} kuota</strong> kini terbuka untuk warga yang datang langsung ke <strong>{acaraDipilih.lokasi}</strong> hingga pukul {acaraDipilih.jam_selesai} WITA (bawa KTP/KK).
+                              </p>
+                              {adaLokasiLainTersedia && (
+                                <button type="button" className="gpm-btn-retry" onClick={pilihLokasiLainTersedia}>
+                                  📍 Pilih Lokasi Lain yang Masih Buka Daring
+                                </button>
+                              )}
                             </div>
                           ) : (
                             /* FORM AMBIL ANTREAN AKTIF (TANPA LOGIN) */
@@ -745,8 +788,11 @@ export default function GPMWeb({ onKembaliKeHarga: _onKembaliKeHarga, onBukaLogi
                               </h4>
                               <p className="gpm-form-hint">
                                 {acaraDipilih.mode_penerima === 'keluarga'
-                                  ? 'Mekanisme kegiatan ini dihitung per Keluarga (1 Kartu Keluarga / 1 NIK perwakilan = 1 antrean).'
-                                  : 'Masyarakat tidak perlu login. Satu NIK (16 digit) hanya berlaku untuk 1 nomor antrean pada kegiatan yang sama.'}
+                                  ? 'Mekanisme kegiatan ini dihitung per Keluarga (1 Kartu Keluarga / 1 NIK perwakilan = 1 antrean). '
+                                  : 'Masyarakat tidak perlu masuk akun. Satu NIK (16 digit) hanya berlaku untuk 1 nomor antrean pada kegiatan yang sama. '}
+                                <strong style={{ color: '#991b1b' }}>
+                                  Wajib hadir &amp; pindai QR sebelum {st.batasHadir} WITA agar tiket tidak hangus.
+                                </strong>
                               </p>
 
                               {pesanError && (

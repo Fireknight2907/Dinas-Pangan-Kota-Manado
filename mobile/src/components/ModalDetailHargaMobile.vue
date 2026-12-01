@@ -16,6 +16,7 @@
             <span>{{ grupKomoditas.kategori }}</span>
             <span>{{ grupKomoditas.jumlahPasar }} Pasar</span>
             <span>Standar {{ grupKomoditas.labelStandar }}</span>
+            <span>🔥 {{ grupKomoditas.jumlahDicari ?? grupKomoditas.totalDilihat ?? 0 }}x Dicari</span>
           </div>
           <h3 class="m-detail-title">{{ grupKomoditas.nama_komoditas }}</h3>
           <p class="m-detail-sub">Pembaruan: {{ grupKomoditas.tanggalPenetapanTerbaru }}</p>
@@ -254,7 +255,7 @@
 
             <!-- Log Perubahan Harga Resmi -->
             <div class="m-log-section">
-              <h4 class="m-log-heading">📋 Log Perubahan Harga Terverifikasi</h4>
+              <h4 class="m-log-heading">📋 Catatan Perubahan Harga Terverifikasi</h4>
               <div v-for="(row, i) in dataRiwayat.riwayatTerbaru" :key="row.id || i" class="m-log-card">
                 <div class="m-log-top">
                   <strong>{{ row.nama_pasar }}</strong>
@@ -299,6 +300,7 @@ import { riwayatHargaMobileService, type HasilRiwayatKomoditas } from '../servic
 const props = defineProps<{
   grupKomoditas: GrupKomoditasAnalisis | null;
   pasarTerpilihAwal: string[];
+  sudahCatatLihat?: boolean;
 }>();
 
 const emit = defineEmits<{ (e: 'tutup'): void }>();
@@ -367,7 +369,9 @@ watch(
       tabAktif.value = 'perbandingan';
       pasarFilterRiwayat.value = 'Semua';
       rentangHari.value = 30;
-      riwayatHargaMobileService.catatLihatKomoditas(baru.nama_komoditas);
+      if (!props.sudahCatatLihat) {
+        riwayatHargaMobileService.catatLihatKomoditas(baru.nama_komoditas);
+      }
       muatRiwayat();
     }
   },

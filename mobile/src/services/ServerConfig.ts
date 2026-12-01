@@ -127,7 +127,7 @@ export const ujiKoneksiBackend = async (targetUrl?: string): Promise<{ sukses: b
     if (res.ok) {
       return {
         sukses: true,
-        pesan: `Cloud Database Supabase Aktif (${latency}ms) - HP & Web Sinkron!`,
+        pesan: `Basis Data Supabase Aktif (${latency}ms) - Ponsel & Situs Web Sinkron!`,
         status: res.status,
         latencyMs: latency
       };
@@ -172,7 +172,7 @@ export const ujiKoneksiBackend = async (targetUrl?: string): Promise<{ sukses: b
     const latency = Math.round(performance.now() - mulai);
     return {
       sukses: false,
-      pesan: 'Offline - Data tetap aman tersimpan di penyimpanan lokal HP.',
+      pesan: 'Luring - Data tetap aman tersimpan di penyimpanan lokal ponsel.',
       latencyMs: latency
     };
   }
