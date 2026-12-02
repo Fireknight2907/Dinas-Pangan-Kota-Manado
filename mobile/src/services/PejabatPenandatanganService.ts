@@ -166,7 +166,7 @@ export class PejabatPenandatanganMobileService {
     } catch (err: any) {
       if (this.apakahTabelBelumMigrasi(err)) {
         throw new Error(
-          'Tabel pejabat_penandatangan belum dibuat di Supabase. Jalankan berkas SQL backend/database/migrasi_pejabat_penandatangan.sql di Supabase SQL Editor terlebih dahulu.'
+          'Tabel pejabat_penandatangan belum tersedia di Supabase. Pastikan skema pejabat_penandatangan pada backend/database/setup_lengkap_supabase.sql sudah diterapkan.'
         );
       }
       throw err;

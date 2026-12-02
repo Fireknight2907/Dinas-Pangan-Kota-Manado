@@ -6209,8 +6209,8 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 <div className="penandatangan-migrasi-alert">
                   <strong>⚠️ Tabel <code>pejabat_penandatangan</code> belum dibuat di Supabase.</strong>
                   <p>
-                    Agar perubahan tersimpan permanen dan langsung sinkron ke laporan Website &amp; Mobile, jalankan sekali berkas SQL{' '}
-                    <code>backend/database/migrasi_pejabat_penandatangan.sql</code> di Supabase SQL Editor lalu muat ulang halaman.
+                    Agar perubahan tersimpan permanen dan langsung sinkron ke laporan Website &amp; Mobile, pastikan skema tabel <code>pejabat_penandatangan</code> pada{' '}
+                    <code>backend/database/setup_lengkap_supabase.sql</code> sudah diterapkan di Supabase SQL Editor lalu muat ulang halaman.
                   </p>
                 </div>
               )}

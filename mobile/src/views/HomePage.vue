@@ -3413,7 +3413,7 @@
 
           <div v-if="belumMigrasiPenandatanganMobile" class="m-ttd-migrasi-alert">
             <strong>⚠️ Tabel <code>pejabat_penandatangan</code> belum dibuat di Supabase.</strong>
-            <p>Jalankan berkas <code>backend/database/migrasi_pejabat_penandatangan.sql</code> di Supabase SQL Editor agar tersimpan permanen &amp; sinkron antar perangkat.</p>
+            <p>Pastikan skema tabel <code>pejabat_penandatangan</code> dari <code>backend/database/setup_lengkap_supabase.sql</code> sudah diterapkan di Supabase SQL Editor.</p>
           </div>
 
           <div v-if="pesanPenandatanganMobile.teks" :class="['m-ttd-feedback', pesanPenandatanganMobile.tipe === 'error' ? 'is-error' : 'is-success']">
