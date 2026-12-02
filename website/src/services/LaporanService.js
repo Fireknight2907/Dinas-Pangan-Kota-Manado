@@ -9,6 +9,7 @@
 
 import { riwayatHargaService } from './RiwayatHargaService.js';
 import { excelResmiService } from './ExcelResmiService.js';
+import { analisisHargaService } from './AnalisisHargaService.js';
 
 class LaporanService {
     constructor() {
@@ -318,6 +319,70 @@ class LaporanService {
         };
     }
 
+    // // Modul: Penyaringan & Pengurutan Laporan Harga Bertingkat (OOP — Memakai Filter Publik Harga Pangan)
+    saringDanUrutkanLaporanHarga(
+        daftarSumber = [],
+        filter = {},
+        { petaMaster = null, petaPasarKecamatan = null } = {}
+    ) {
+        const statusFilter = String(filter?.status || 'Semua').trim();
+        const sumberDenganStatus = (Array.isArray(daftarSumber) ? daftarSumber : []).filter((h) => {
+            if (!h) return false;
+            if (statusFilter !== 'Semua' && String(h.status || 'Terbit').toLowerCase() !== statusFilter.toLowerCase()) {
+                return false;
+            }
+            return true;
+        });
+
+        const tersaring = analisisHargaService.saringBarisDasar(sumberDenganStatus, {
+            kategori: filter?.kategori || 'Semua',
+            kelompokAktif: filter?.kelompok || 'Semua',
+            varianAktif: filter?.varian || 'Semua',
+            kecamatanAktif: filter?.kecamatan || 'Semua',
+            pasarTerpilih: Array.isArray(filter?.pasarTerpilih) ? filter.pasarTerpilih : [],
+            pencarian: filter?.pencarian || '',
+            petaMaster,
+            petaPasarKecamatan
+        });
+
+        const urutan = String(filter?.urutkan || 'abjad').toLowerCase();
+        return [...tersaring].sort((a, b) => {
+            if (urutan === 'termurah') {
+                const diff = (Number(a.harga) || 0) - (Number(b.harga) || 0);
+                if (diff !== 0) return diff;
+            } else if (urutan === 'termahal') {
+                const diff = (Number(b.harga) || 0) - (Number(a.harga) || 0);
+                if (diff !== 0) return diff;
+            }
+            const cmpNama = String(a.nama_komoditas || '').localeCompare(String(b.nama_komoditas || ''), 'id-ID');
+            if (cmpNama !== 0) return cmpNama;
+            return String(a.nama_pasar || '').localeCompare(String(b.nama_pasar || ''), 'id-ID');
+        });
+    }
+
+    // // Modul: Ringkasan Filter Bertingkat Laporan Harga (Sinkron Filter Publik Harga Pangan)
+    bangunRingkasanFilterHarga(filter = {}) {
+        const daftarPasar = Array.isArray(filter?.pasarTerpilih)
+            ? filter.pasarTerpilih.filter(Boolean)
+            : (filter?.pasar && filter.pasar !== 'Semua' ? [filter.pasar] : []);
+        const kec = filter?.kecamatan && filter.kecamatan !== 'Semua' ? `Kec. ${filter.kecamatan}` : '';
+        const pasarLabel = daftarPasar.length > 0
+            ? (daftarPasar.length <= 2 ? daftarPasar.join(', ') : `${daftarPasar.length} Pasar (${daftarPasar.slice(0, 2).join(', ')}, dll.)`)
+            : (kec ? `Semua Pasar di ${kec}` : 'Semua Pasar Pantauan');
+        const wilayahLabel = kec && daftarPasar.length > 0 ? `${kec} • ${pasarLabel}` : pasarLabel;
+
+        const bagianKomoditas = [];
+        if (filter?.kategori && filter.kategori !== 'Semua') bagianKomoditas.push(filter.kategori);
+        if (filter?.kelompok && filter.kelompok !== 'Semua') bagianKomoditas.push(filter.kelompok);
+        if (filter?.varian && filter.varian !== 'Semua') bagianKomoditas.push(filter.labelVarian || filter.varian);
+        const komoditasLabel = bagianKomoditas.length > 0 ? bagianKomoditas.join(' → ') : 'Semua Kategori & Komoditas';
+
+        const statusLabel = filter?.status && filter.status !== 'Semua' ? filter.status : 'Semua Status';
+        const pencarianLabel = filter?.pencarian ? String(filter.pencarian).trim() : '';
+
+        return { wilayahLabel, komoditasLabel, statusLabel, pencarianLabel };
+    }
+
     // =========================================================================
     // 2. EKSPOR MICROSOFT EXCEL ASLI (.xlsx) — HARGA PANGAN (2 SHEET RAPI)
     // =========================================================================
@@ -339,10 +404,11 @@ class LaporanService {
         const terendah = hargaValid.length > 0 ? Math.min(...hargaValid) : 0;
         const tertinggi = hargaValid.length > 0 ? Math.max(...hargaValid) : 0;
 
-        const filterPasar = meta.filter?.pasar && meta.filter.pasar !== 'Semua' ? meta.filter.pasar : 'Semua Pasar Pantauan';
-        const filterKategori = meta.filter?.kategori && meta.filter.kategori !== 'Semua' ? meta.filter.kategori : 'Semua Kategori';
-        const filterStatus = meta.filter?.status && meta.filter.status !== 'Semua' ? meta.filter.status : 'Semua Status';
-        const filterCari = meta.filter?.pencarian ? String(meta.filter.pencarian).trim() : '';
+        const ringkasanFilter = this.bangunRingkasanFilterHarga(meta.filter);
+        const filterPasar = ringkasanFilter.wilayahLabel;
+        const filterKategori = ringkasanFilter.komoditasLabel;
+        const filterStatus = ringkasanFilter.statusLabel;
+        const filterCari = ringkasanFilter.pencarianLabel;
 
         // ─── SHEET 1: LAPORAN HARGA PANGAN ───
         const baris1 = [
@@ -1019,9 +1085,10 @@ class LaporanService {
         const terendah = hargaValid.length > 0 ? Math.min(...hargaValid) : 0;
         const tertinggi = hargaValid.length > 0 ? Math.max(...hargaValid) : 0;
 
-        const filterPasar = meta.filter?.pasar && meta.filter.pasar !== 'Semua' ? meta.filter.pasar : 'Semua Pasar';
-        const filterKategori = meta.filter?.kategori && meta.filter.kategori !== 'Semua' ? meta.filter.kategori : 'Semua Kategori';
-        const filterStatus = meta.filter?.status && meta.filter.status !== 'Semua' ? meta.filter.status : 'Semua Status';
+        const ringkasanFilter = this.bangunRingkasanFilterHarga(meta.filter);
+        const filterPasar = ringkasanFilter.wilayahLabel;
+        const filterKategori = ringkasanFilter.komoditasLabel;
+        const filterStatus = ringkasanFilter.statusLabel;
         const logoUrl = `${window.location.origin}/logodinaspangan.png`;
 
         const rowsHtml = list.map((item, idx) => {

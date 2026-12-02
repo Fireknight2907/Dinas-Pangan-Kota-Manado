@@ -543,7 +543,30 @@ class SupabaseRestClient {
     return Array.isArray(res) && res.length > 0 ? res[0] : res;
   }
 
+  // // Modul: Helper Metadata Fallback GPM (Menjaga batas_hadir & mode tetap tersimpan bila kolom DB belum dimigrasi)
+  sematkanMetaFallbackGPM(deskripsi = '', meta = {}) {
+    const bersih = String(deskripsi || '')
+      .replace(/\s*\[META_GPM:\{[^\]]*\}\]/g, '')
+      .replace(/\s*\[BATAS_HADIR:\d{1,2}[:.]\d{2}\]/gi, '')
+      .trim();
+    const dataMeta = {};
+    if (meta?.batas_hadir) dataMeta.batas_hadir = String(meta.batas_hadir).trim();
+    if (meta?.mode_pendaftaran) dataMeta.mode_pendaftaran = String(meta.mode_pendaftaran).toLowerCase().trim();
+    if (meta?.mode_penerima) dataMeta.mode_penerima = String(meta.mode_penerima).toLowerCase().trim();
+    if (Object.keys(dataMeta).length === 0) return bersih;
+    const tag = `[META_GPM:${JSON.stringify(dataMeta)}]`;
+    return bersih ? `${bersih}\n${tag}` : tag;
+  }
+
   async tambahAcaraGPM(item) {
+    const modePendaftaran = String(item.mode_pendaftaran || 'keduanya').toLowerCase();
+    const modePenerima = String(item.mode_penerima || 'individu').toLowerCase();
+    const batasHadir = modePendaftaran === 'langsung' ? null : (item.batas_hadir || null);
+    const deskripsiBersih = String(item.deskripsi || '')
+      .replace(/\s*\[META_GPM:\{[^\]]*\}\]/g, '')
+      .replace(/\s*\[BATAS_HADIR:\d{1,2}[:.]\d{2}\]/gi, '')
+      .trim();
+
     const payload = {
       nama_acara: item.nama_acara,
       lokasi: item.lokasi,
@@ -551,14 +574,14 @@ class SupabaseRestClient {
       tanggal: item.tanggal || new Date().toISOString().split('T')[0],
       jam_mulai: item.jam_mulai || '08:00',
       jam_selesai: item.jam_selesai || '14:00',
-      batas_hadir: item.batas_hadir || null,
+      batas_hadir: batasHadir,
       latitude: Number(item.latitude) || 1.4883,
       longitude: Number(item.longitude) || 124.8436,
       kuota_maksimal: Number(item.kuota_maksimal) || 100,
       komoditas_tersedia: item.komoditas_tersedia || '',
-      deskripsi: item.deskripsi || '',
-      mode_pendaftaran: item.mode_pendaftaran || 'online',
-      mode_penerima: item.mode_penerima || 'individu',
+      deskripsi: deskripsiBersih,
+      mode_pendaftaran: modePendaftaran,
+      mode_penerima: modePenerima,
       status: item.status || 'Aktif'
     };
     try {
@@ -567,7 +590,15 @@ class SupabaseRestClient {
     } catch (err) {
       const msg = String(err?.message || '').toLowerCase();
       if (msg.includes('batas_hadir') || msg.includes('mode_pendaftaran') || msg.includes('mode_penerima') || msg.includes('column')) {
-        const payloadTanpaBatas = { ...payload };
+        // Pertahankan batas_hadir (dan mode jika perlu) di metadata deskripsi agar tidak pernah hilang menjadi default 2 jam
+        const payloadTanpaBatas = {
+          ...payload,
+          deskripsi: this.sematkanMetaFallbackGPM(deskripsiBersih, {
+            batas_hadir: batasHadir,
+            mode_pendaftaran: modePendaftaran,
+            mode_penerima: modePenerima
+          })
+        };
         delete payloadTanpaBatas.batas_hadir;
         try {
           const res2 = await this.request('acara_gpm', 'POST', payloadTanpaBatas);
@@ -588,9 +619,43 @@ class SupabaseRestClient {
     }
   }
 
-  async updateAcaraGPM(id, data) {
-    const res = await this.request(`acara_gpm?id=eq.${encodeURIComponent(id)}`, 'PATCH', data);
-    return Array.isArray(res) && res.length > 0 ? res[0] : res;
+  async updateAcaraGPM(id, data, deskripsiSaatIni = null) {
+    try {
+      const res = await this.request(`acara_gpm?id=eq.${encodeURIComponent(id)}`, 'PATCH', data);
+      return Array.isArray(res) && res.length > 0 ? res[0] : res;
+    } catch (err) {
+      const msg = String(err?.message || '').toLowerCase();
+      if (
+        (Object.prototype.hasOwnProperty.call(data || {}, 'batas_hadir') ||
+          Object.prototype.hasOwnProperty.call(data || {}, 'mode_pendaftaran') ||
+          Object.prototype.hasOwnProperty.call(data || {}, 'mode_penerima')) &&
+        (msg.includes('batas_hadir') || msg.includes('mode_pendaftaran') || msg.includes('mode_penerima') || msg.includes('column'))
+      ) {
+        const payloadFallback = { ...data };
+        const baseDesk = deskripsiSaatIni !== null ? deskripsiSaatIni : (data?.deskripsi || '');
+        payloadFallback.deskripsi = this.sematkanMetaFallbackGPM(baseDesk, {
+          batas_hadir: data?.mode_pendaftaran === 'langsung' ? null : data?.batas_hadir,
+          mode_pendaftaran: data?.mode_pendaftaran,
+          mode_penerima: data?.mode_penerima
+        });
+        delete payloadFallback.batas_hadir;
+        try {
+          const res2 = await this.request(`acara_gpm?id=eq.${encodeURIComponent(id)}`, 'PATCH', payloadFallback);
+          return Array.isArray(res2) && res2.length > 0 ? res2[0] : res2;
+        } catch (err2) {
+          const msg2 = String(err2?.message || '').toLowerCase();
+          if (msg2.includes('mode_pendaftaran') || msg2.includes('mode_penerima') || msg2.includes('column')) {
+            const payloadDasar = { ...payloadFallback };
+            delete payloadDasar.mode_pendaftaran;
+            delete payloadDasar.mode_penerima;
+            const res3 = await this.request(`acara_gpm?id=eq.${encodeURIComponent(id)}`, 'PATCH', payloadDasar);
+            return Array.isArray(res3) && res3.length > 0 ? res3[0] : res3;
+          }
+          throw err2;
+        }
+      }
+      throw err;
+    }
   }
 
   async hapusAcaraGPM(id) {
@@ -832,6 +897,35 @@ class SupabaseRestClient {
     if (!data || data.length === 0) return null;
     // kata_sandi TIDAK ADA dalam respons (RPC tidak return kolom itu)
     return data[0];
+  }
+
+  // // Modul: Pejabat Penandatangan Laporan Resmi (Kadis & Kabid — Tabel Supabase pejabat_penandatangan)
+  async getPejabatPenandatangan() {
+    return this.request('pejabat_penandatangan?order=kode_jabatan.asc');
+  }
+
+  async simpanPejabatPenandatangan(kodeJabatan, data = {}) {
+    const kode = String(kodeJabatan || '').trim();
+    const payload = {
+      kode_jabatan: kode,
+      nama_jabatan: String(data.nama_jabatan || '').trim(),
+      nama_lengkap_gelar: String(data.nama_lengkap_gelar ?? '').trim(),
+      nip: String(data.nip ?? '').trim(),
+      diperbarui_oleh: String(data.diperbarui_oleh || 'Admin').trim(),
+      diperbarui_pada: new Date().toISOString()
+    };
+
+    const updated = await this.request(
+      `pejabat_penandatangan?kode_jabatan=eq.${encodeURIComponent(kode)}`,
+      'PATCH',
+      payload
+    );
+    if (Array.isArray(updated) && updated.length > 0) {
+      return updated[0];
+    }
+
+    const inserted = await this.request('pejabat_penandatangan', 'POST', payload);
+    return Array.isArray(inserted) && inserted.length > 0 ? inserted[0] : inserted;
   }
 }
 

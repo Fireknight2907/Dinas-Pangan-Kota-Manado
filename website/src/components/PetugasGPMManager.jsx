@@ -47,7 +47,14 @@ function PenentuTitikPeta({ posisi, onPilihTitik }) {
   ) : null;
 }
 
-export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal = 'daftar' }) {
+export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal = 'daftar', penandatanganKabid = null }) {
+  // // Modul: Penandatangan Resmi Kabid (Dari Tabel pejabat_penandatangan, Bukan Username Login)
+  const infoPenandatanganResmi = penandatanganKabid || {
+    nama: '',
+    nip: '',
+    jabatan: 'Kepala Bidang Cadangan dan Distribusi Pangan'
+  };
+  const [komoditasAcaraTerbukaMap, setKomoditasAcaraTerbukaMap] = useState({});
   // ─────────────────────────────────────────────
   // 1. STATE MANAGEMENT (MASTER-DETAIL EVENT WORKSPACE)
   // ─────────────────────────────────────────────
@@ -98,14 +105,14 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
     kecamatan: '',
     tanggal: new Date().toISOString().split('T')[0],
     jam_mulai: '08:00',
-    jam_selesai: '13:00',
-    batas_hadir: '11:00',
+    jam_selesai: '15:00',
+    batas_hadir: '14:00',
     latitude: 1.4883,
     longitude: 124.8436,
     kuota_maksimal: 100,
     komoditas_tersedia: '',
     deskripsi: '',
-    mode_pendaftaran: 'online',
+    mode_pendaftaran: 'keduanya',
     mode_penerima: 'individu'
   });
   const [batasHadirManual, setBatasHadirManual] = useState(false);
@@ -133,14 +140,13 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
     pesanError: ''
   });
 
-  // Master Pasar bertitik koordinat dari Supabase (100% data riil, tanpa preset hardcoded)
-  const [daftarPasarKoordinat, setDaftarPasarKoordinat] = useState([]);
-
-  // Modal Tambah / Ubah Kuota Acara GPM (Khusus Kepala Bidang & Superadmin)
+  // // Modul: Modal Atur Kuota, Batas Hadir Daring & Mode Pendaftaran Acara GPM (Khusus Kepala Bidang & Superadmin)
   const [modalUbahKuota, setModalUbahKuota] = useState({
     buka: false,
     acara: null,
     kuotaBaru: '',
+    batasHadirBaru: '',
+    modePendaftaranBaru: 'keduanya',
     sedangSimpan: false,
     pesanError: ''
   });
@@ -155,9 +161,11 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
   });
   const [sedangSelesaikanAcara, setSedangSelesaikanAcara] = useState(false);
 
-  // Master Komoditas Pangan dari Master Komoditas Resmi Supabase untuk Dropdown Checklist Form GPM
+  // // Modul: Master Komoditas Terstruktur untuk Pemilih Komoditas Form GPM (Kategori + Pencarian)
   const [daftarKomoditasMaster, setDaftarKomoditasMaster] = useState([]);
-  const [dropdownKomoditasBuka, setDropdownKomoditasBuka] = useState(false);
+  const [cariKomoditasGPM, setCariKomoditasGPM] = useState('');
+  const [kategoriKomoditasGPM, setKategoriKomoditasGPM] = useState('Semua');
+  const daftarModePendaftaran = jadwalGPMService.ambilDaftarModePendaftaran();
 
   // ─────────────────────────────────────────────
   // 2. LIFECYCLE & LOAD DATA
@@ -167,60 +175,80 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
       muatDataAwal();
       muatKecamatan();
       muatMasterKomoditas();
-      muatMasterPasarKoordinat();
     }, 0);
     return () => clearTimeout(id);
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const muatMasterPasarKoordinat = async () => {
-    try {
-      const listPasar = await masterDataService.ambilDaftarPasarLengkap();
-      const punyaTitik = (Array.isArray(listPasar) ? listPasar : [])
-        .filter((p) => p && p.punyaKoordinat && p.latitude !== null && p.longitude !== null)
-        .map((p) => ({
-          nama: p.nama_pasar,
-          lat: Number(p.latitude),
-          lng: Number(p.longitude),
-          kec: p.kecamatan || ''
-        }));
-      setDaftarPasarKoordinat(punyaTitik);
-    } catch (e) {
-      console.warn('[PetugasGPM] Gagal memuat master pasar koordinat:', e);
-    }
-  };
-
   const muatMasterKomoditas = async () => {
     try {
       const listMaster = await masterDataService.ambilDaftarKomoditas();
-      const namaResmi = Array.isArray(listMaster)
-        ? listMaster.map((k) => `${k.nama_komoditas} (${k.satuan_bawaan || '1 KG'})`).filter(Boolean)
-        : [];
-      setDaftarKomoditasMaster(Array.from(new Set(namaResmi)));
+      const petaUnik = new Map();
+      (Array.isArray(listMaster) ? listMaster : []).forEach((k) => {
+        const nama = String(k?.nama_komoditas || '').trim();
+        if (!nama) return;
+        const satuan = String(k?.satuan_bawaan || '1 KG').trim();
+        const label = `${nama} (${satuan})`;
+        const key = label.toLowerCase();
+        if (!petaUnik.has(key)) {
+          petaUnik.set(key, {
+            label,
+            nama,
+            satuan,
+            kategori: String(k?.kategori || 'Bahan Pokok').trim() || 'Bahan Pokok',
+            kelompok: String(k?.kelompok_komoditas || '').trim()
+          });
+        }
+      });
+      setDaftarKomoditasMaster(Array.from(petaUnik.values()));
     } catch (e) {
       console.warn('[PetugasGPM] Gagal memuat master komoditas:', e);
     }
   };
 
-  const handleToggleKomoditas = (itemNama) => {
-    let list = formGPM.komoditas_tersedia
-      ? formGPM.komoditas_tersedia.split(',').map(s => s.trim()).filter(Boolean)
-      : [];
-    const idx = list.indexOf(itemNama);
+  const daftarKomoditasTerpilih = formGPM.komoditas_tersedia
+    ? formGPM.komoditas_tersedia.split(',').map((s) => s.trim()).filter(Boolean)
+    : [];
+
+  const daftarKategoriKomoditasGPM = [
+    'Semua',
+    ...Array.from(new Set(daftarKomoditasMaster.map((k) => k.kategori).filter(Boolean)))
+  ];
+
+  const daftarKomoditasTersaring = daftarKomoditasMaster.filter((item) => {
+    if (kategoriKomoditasGPM !== 'Semua' && item.kategori !== kategoriKomoditasGPM) return false;
+    const q = cariKomoditasGPM.trim().toLowerCase();
+    if (!q) return true;
+    return `${item.nama} ${item.satuan} ${item.kategori} ${item.kelompok}`.toLowerCase().includes(q);
+  });
+
+  const handleToggleKomoditas = (itemLabel) => {
+    const list = [...daftarKomoditasTerpilih];
+    const idx = list.indexOf(itemLabel);
     if (idx > -1) {
       list.splice(idx, 1);
     } else {
-      list.push(itemNama);
+      list.push(itemLabel);
     }
-    setFormGPM(prev => ({ ...prev, komoditas_tersedia: list.join(', ') }));
+    setFormGPM((prev) => ({ ...prev, komoditas_tersedia: list.join(', ') }));
+  };
+
+  const handlePilihBahanPokokKomoditas = () => {
+    const pokok = daftarKomoditasMaster
+      .filter((k) => k.kategori.toLowerCase() === 'bahan pokok')
+      .map((k) => k.label);
+    const gabungan = Array.from(new Set([...daftarKomoditasTerpilih, ...pokok]));
+    setFormGPM((prev) => ({ ...prev, komoditas_tersedia: gabungan.join(', ') }));
   };
 
   const handlePilihSemuaKomoditas = () => {
-    setFormGPM(prev => ({ ...prev, komoditas_tersedia: daftarKomoditasMaster.join(', ') }));
+    const sumber = daftarKomoditasTersaring.length > 0 ? daftarKomoditasTersaring : daftarKomoditasMaster;
+    const gabungan = Array.from(new Set([...daftarKomoditasTerpilih, ...sumber.map((k) => k.label)]));
+    setFormGPM((prev) => ({ ...prev, komoditas_tersedia: gabungan.join(', ') }));
   };
 
   const handleKosongkanKomoditas = () => {
-    setFormGPM(prev => ({ ...prev, komoditas_tersedia: '' }));
+    setFormGPM((prev) => ({ ...prev, komoditas_tersedia: '' }));
   };
 
   const muatKecamatan = async () => {
@@ -258,13 +286,16 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
     }
   };
 
-  // Kabid / Superadmin: Buka & Simpan Ubah/Tambah Kuota Acara Aktif
+  // // Modul: Kabid & Superadmin — Ubah Kuota, Batas Hadir Daring & Mode Pendaftaran Acara Aktif
   const handleBukaModalUbahKuota = (acara) => {
     if (!isKabid || !acara) return;
+    const st = acara.statusOperasional || jadwalGPMService.hitungStatusOperasional(acara);
     setModalUbahKuota({
       buka: true,
       acara,
       kuotaBaru: String(acara.kuota_maksimal || 250),
+      batasHadirBaru: acara.batas_hadir || st.batasHadir || acara.jam_selesai || '14:00',
+      modePendaftaranBaru: String(acara.mode_pendaftaran || 'keduanya').toLowerCase(),
       sedangSimpan: false,
       pesanError: ''
     });
@@ -272,7 +303,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
 
   const handleSimpanUbahKuota = async (e) => {
     e.preventDefault();
-    const { acara, kuotaBaru } = modalUbahKuota;
+    const { acara, kuotaBaru, batasHadirBaru, modePendaftaranBaru } = modalUbahKuota;
     if (!acara) return;
     const angka = parseInt(String(kuotaBaru || '').replace(/[^0-9]/g, ''), 10);
     const terisi = Number(acara.antrean_terisi) || 0;
@@ -287,13 +318,26 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
 
     setModalUbahKuota(prev => ({ ...prev, sedangSimpan: true, pesanError: '' }));
     try {
-      await gpmService.ubahKuotaAcara(acara.id, angka);
-      setModalUbahKuota({ buka: false, acara: null, kuotaBaru: '', sedangSimpan: false, pesanError: '' });
-      setNotifSukses(`✅ Kuota kegiatan "${acara.nama_acara}" berhasil diperbarui menjadi ${angka} antrean!`);
+      await gpmService.perbaruiPengaturanAcara(acara.id, {
+        kuota_maksimal: angka,
+        batas_hadir: modePendaftaranBaru === 'langsung' ? null : batasHadirBaru,
+        mode_pendaftaran: modePendaftaranBaru
+      });
+      setModalUbahKuota({
+        buka: false,
+        acara: null,
+        kuotaBaru: '',
+        batasHadirBaru: '',
+        modePendaftaranBaru: 'keduanya',
+        sedangSimpan: false,
+        pesanError: ''
+      });
+      const infoBatas = modePendaftaranBaru === 'langsung' ? 'Mode Langsung' : `Batas Daring ${batasHadirBaru || acara.jam_selesai} WITA`;
+      setNotifSukses(`✅ Pengaturan "${acara.nama_acara}" diperbarui: Kuota ${angka} • ${infoBatas}!`);
       setTimeout(() => setNotifSukses(''), 4500);
       await muatDataAwal();
     } catch (err) {
-      setModalUbahKuota(prev => ({ ...prev, sedangSimpan: false, pesanError: err?.message || 'Gagal memperbarui kuota.' }));
+      setModalUbahKuota(prev => ({ ...prev, sedangSimpan: false, pesanError: err?.message || 'Gagal memperbarui pengaturan acara.' }));
     }
   };
 
@@ -363,7 +407,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
   const handleEksporLangsungRiwayat = async (acara) => {
     try {
       const res = await gpmService.ambilPendaftarAcara(acara.id);
-      gpmService.eksporKeExcel(acara, res.data || [], { nama: pengguna?.nama || '' });
+      gpmService.eksporKeExcel(acara, res.data || [], infoPenandatanganResmi);
     } catch (err) {
       alert('Gagal mengunduh berkas rekap Excel: ' + err.message);
     }
@@ -650,17 +694,19 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
         kecamatan: daftarKecamatan[0] || '',
         tanggal: new Date().toISOString().split('T')[0],
         jam_mulai: '08:00',
-        jam_selesai: '16:00',
+        jam_selesai: '15:00',
         batas_hadir: '14:00',
         latitude: 1.4883,
         longitude: 124.8436,
         kuota_maksimal: 250,
         komoditas_tersedia: '',
         deskripsi: '',
-        mode_pendaftaran: 'online',
+        mode_pendaftaran: 'keduanya',
         mode_penerima: 'individu'
       });
       setBatasHadirManual(false);
+      setCariKomoditasGPM('');
+      setKategoriKomoditasGPM('Semua');
 
       await muatDataAwal();
       setModeTampilan('daftar');
@@ -670,17 +716,6 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
     } finally {
       setSedangSimpanAcara(false);
     }
-  };
-
-  // Preset Titik Lokasi 100% dari Master Pasar Supabase yang sudah memiliki koordinat GPS
-  const terapkanPreset = (p) => {
-    setFormGPM(prev => ({
-      ...prev,
-      lokasi: prev.lokasi?.trim() ? prev.lokasi : p.nama,
-      kecamatan: p.kec && daftarKecamatan.includes(p.kec) ? p.kec : prev.kecamatan,
-      latitude: p.lat,
-      longitude: p.lng
-    }));
   };
 
   // Toggle kehadiran di tabel (FIX: tombol Batalkan benar-benar mengembalikan status ke 'Menunggu' + terkunci jika lewat jam / Hangus)
@@ -841,7 +876,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                             {st.label}
                           </span>
                           <span className="gpm-aec-mode-pill">
-                            {satuan === 'KK' ? '👨‍👩‍👧‍👦 1 KK' : '👤 1 NIK'}
+                            {st.infoModePendaftaran?.labelRingkas || '🔄 Hybrid'} · {satuan === 'KK' ? '1 KK' : '1 NIK'}
                           </span>
                         </div>
 
@@ -885,11 +920,38 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                           <div className="gpm-aec-progress-fill" style={{ width: `${st.persenTerisi}%` }} />
                         </div>
 
-                        {acara.komoditas_tersedia && (
-                          <div className="gpm-aec-komoditas">
-                            🌾 {acara.komoditas_tersedia}
-                          </div>
-                        )}
+                        {/* // Modul: Ringkasan Chip Komoditas Rapi & Expandable pada Kartu GPM Aktif */}
+                        {acara.komoditas_tersedia && (() => {
+                          const listKom = jadwalGPMService.uraiDaftarKomoditas(acara.komoditas_tersedia);
+                          if (listKom.length === 0) return null;
+                          const terbuka = Boolean(komoditasAcaraTerbukaMap[acara.id]);
+                          const tampil = terbuka ? listKom : listKom.slice(0, 5);
+                          const sisa = Math.max(0, listKom.length - 5);
+                          return (
+                            <div className="gpm-aec-komoditas-chips">
+                              {tampil.map((k, idxK) => (
+                                <span key={idxK} className="gpm-aec-kom-tag">
+                                  {k.nama}
+                                  {k.satuan ? <small className="gpm-aec-kom-unit"> ({k.satuan})</small> : null}
+                                </span>
+                              ))}
+                              {sisa > 0 && (
+                                <button
+                                  type="button"
+                                  className="gpm-aec-kom-more"
+                                  onClick={() =>
+                                    setKomoditasAcaraTerbukaMap((prev) => ({
+                                      ...prev,
+                                      [acara.id]: !prev[acara.id]
+                                    }))
+                                  }
+                                >
+                                  {terbuka ? '▲ Ringkas' : `+${sisa} lainnya ▾`}
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })()}
 
                         <button
                           type="button"
@@ -915,8 +977,9 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                               className="btn-action-view"
                               style={{ flex: 1, color: '#1d4ed8', background: '#eff6ff', borderColor: '#bfdbfe' }}
                               onClick={() => handleBukaModalUbahKuota(acara)}
+                              title="Atur Kuota, Batas Hadir Daring & Mode Pendaftaran"
                             >
-                              🔧 Kuota
+                              🔧 Atur
                             </button>
                           )}
                           {isKabid && (
@@ -1160,7 +1223,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                 <button
                   type="button"
                   className="btn-export-csv"
-                  onClick={() => gpmService.eksporKeExcel(acaraSedangDikelola, daftarPendaftar, { nama: pengguna?.nama || '' })}
+                  onClick={() => gpmService.eksporKeExcel(acaraSedangDikelola, daftarPendaftar, infoPenandatanganResmi)}
                 >
                   📊 Excel (.xlsx)
                 </button>
@@ -1172,7 +1235,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                     style={{ padding: '10px 14px', color: '#1d4ed8', background: '#eff6ff', borderColor: '#93c5fd' }}
                     onClick={() => handleBukaModalUbahKuota(acaraSedangDikelola)}
                   >
-                    🔧 Atur Kuota
+                    🔧 Atur Kuota &amp; Batas Daring
                   </button>
                 )}
 
@@ -1673,7 +1736,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                       jam_mulai: jamMulaiBaru,
                       batas_hadir: batasHadirManual
                         ? prev.batas_hadir
-                        : jadwalGPMService.hitungBatasHadir({ jam_mulai: jamMulaiBaru, jam_selesai: prev.jam_selesai })
+                        : jadwalGPMService.saranBatasHadirForm(jamMulaiBaru, prev.jam_selesai, 60)
                     }));
                   }}
                 />
@@ -1689,51 +1752,100 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                   value={formGPM.jam_selesai}
                   onChange={(e) => {
                     const jamSelesaiBaru = e.target.value;
-                    setFormGPM((prev) => ({
-                      ...prev,
-                      jam_selesai: jamSelesaiBaru,
-                      batas_hadir: batasHadirManual
-                        ? prev.batas_hadir
-                        : jadwalGPMService.hitungBatasHadir({ jam_mulai: prev.jam_mulai, jam_selesai: jamSelesaiBaru })
-                    }));
+                    setFormGPM((prev) => {
+                      const batasSaatIni = prev.batas_hadir;
+                      const masihValid = batasHadirManual && batasSaatIni && batasSaatIni > prev.jam_mulai && batasSaatIni <= jamSelesaiBaru;
+                      return {
+                        ...prev,
+                        jam_selesai: jamSelesaiBaru,
+                        batas_hadir: masihValid
+                          ? batasSaatIni
+                          : jadwalGPMService.saranBatasHadirForm(prev.jam_mulai, jamSelesaiBaru, 60)
+                      };
+                    });
                   }}
                 />
               </div>
             </div>
 
+            {/* // Modul: Pengaturan Batas Hadir Tiket Daring (100% Mengikuti Input Manual Petugas) */}
             {formGPM.mode_pendaftaran !== 'langsung' && (
-              <div className="form-field-full" style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', padding: '12px 14px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-                  <div style={{ flex: 1, minWidth: '220px' }}>
-                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: '#92400e', marginBottom: '4px' }}>
-                      ⏱️ Batas Hadir Tiket Daring (WITA)
+              <div className="form-field-full gpm-batas-config-card">
+                <div className="gpm-batas-config-top">
+                  <div className="gpm-batas-config-copy">
+                    <label htmlFor="input-batas-hadir-web" className="gpm-batas-config-label">
+                      ⏱️ Batas Hadir &amp; Tutup Pendaftaran Daring (WITA)
                     </label>
-                    <p style={{ margin: 0, fontSize: '0.78rem', color: '#78350f', lineHeight: 1.45 }}>
-                      Lewat jam ini, pendaftaran daring ditutup dan tiket daring yang belum datang otomatis <strong>Hangus</strong> agar kuotanya bisa langsung dipakai warga lokal di lokasi (bawaan otomatis: 2 jam sebelum jam selesai).
+                    <p className="gpm-batas-config-desc">
+                      Sistem <strong>100% mengikuti jam yang Anda tentukan di sini</strong> (bukan potong otomatis 2 jam). Sebelum jam ini, warga bebas mendaftar daring &amp; tiket QR dilindungi. Lewat jam ini, pendaftaran daring ditutup dan tiket yang belum datang dialihkan ke warga lokal di lokasi.
                     </p>
                   </div>
-                  <div style={{ minWidth: '150px' }}>
+                  <div className="gpm-batas-config-input-wrap">
                     <input
+                      id="input-batas-hadir-web"
                       type="time"
+                      required
                       className="event-input-box"
                       value={formGPM.batas_hadir || ''}
                       onChange={(e) => {
                         setBatasHadirManual(true);
-                        setFormGPM({ ...formGPM, batas_hadir: e.target.value });
+                        setFormGPM((prev) => ({ ...prev, batas_hadir: e.target.value }));
                       }}
                     />
                   </div>
                 </div>
+                <div className="gpm-batas-quick-presets">
+                  <span>Pilih cepat:</span>
+                  <button
+                    type="button"
+                    className="gpm-batas-preset-btn"
+                    onClick={() => {
+                      setBatasHadirManual(true);
+                      setFormGPM((prev) => ({
+                        ...prev,
+                        batas_hadir: jadwalGPMService.saranBatasHadirForm(prev.jam_mulai, prev.jam_selesai, 60)
+                      }));
+                    }}
+                  >
+                    1 Jam Sebelum Tutup ({jadwalGPMService.saranBatasHadirForm(formGPM.jam_mulai, formGPM.jam_selesai, 60)})
+                  </button>
+                  <button
+                    type="button"
+                    className="gpm-batas-preset-btn"
+                    onClick={() => {
+                      setBatasHadirManual(true);
+                      setFormGPM((prev) => ({
+                        ...prev,
+                        batas_hadir: jadwalGPMService.saranBatasHadirForm(prev.jam_mulai, prev.jam_selesai, 120)
+                      }));
+                    }}
+                  >
+                    2 Jam Sebelum Tutup ({jadwalGPMService.saranBatasHadirForm(formGPM.jam_mulai, formGPM.jam_selesai, 120)})
+                  </button>
+                  <button
+                    type="button"
+                    className="gpm-batas-preset-btn"
+                    onClick={() => {
+                      setBatasHadirManual(true);
+                      setFormGPM((prev) => ({
+                        ...prev,
+                        batas_hadir: jadwalGPMService.normalisasiJam(prev.jam_selesai, '15:00')
+                      }));
+                    }}
+                  >
+                    Sampai Acara Selesai ({jadwalGPMService.normalisasiJam(formGPM.jam_selesai, '15:00')})
+                  </button>
+                </div>
               </div>
             )}
 
-            {/* PETA PENENTU TITIK LOKASI INTERAKTIF (KLIK LANGSUNG DI PETA) */}
+            {/* PETA PENENTU TITIK LOKASI INTERAKTIF (KLIK LANGSUNG DI PETA — TANPA PRESET PASAR) */}
             <div className="form-field-full">
               <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 800, color: '#8b1e1e', marginBottom: '4px' }}>
                 🗺️ Titik Lokasi Peta Acara GPM (Klik Langsung di Peta):
               </label>
               <p style={{ margin: '0 0 10px 0', fontSize: '0.82rem', color: '#555' }}>
-                Klik pada peta Kota Manado di bawah ini untuk menaruh penanda lokasi GPM. Staf tidak perlu menghafal koordinat angka.
+                Klik titik lokasi pelaksanaan GPM (kantor kelurahan/kecamatan, lapangan, atau ruang publik) langsung pada peta Kota Manado di bawah ini.
               </p>
 
               <div style={{ height: '300px', width: '100%', borderRadius: '10px', overflow: 'hidden', border: '2px solid #8b1e1e', boxShadow: '0 2px 8px rgba(0,0,0,0.08)' }}>
@@ -1763,202 +1875,24 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                   ✓ Titik koordinat tersimpan otomatis saat peta diklik
                 </span>
               </div>
-
-              {/* Preset Pilihan Cepat dari Master Pasar Supabase */}
-              {daftarPasarKoordinat.length > 0 && (
-                <div className="preset-loc-buttons" style={{ marginTop: '10px' }}>
-                  <span style={{ fontSize: '0.8rem', color: '#666', alignSelf: 'center' }}>Titik Pasar Resmi (Master Data):</span>
-                  {daftarPasarKoordinat.map((p, idx) => (
-                    <button
-                      type="button"
-                      key={idx}
-                      className="btn-preset-chip"
-                      onClick={() => terapkanPreset(p)}
-                    >
-                      📍 {p.nama}
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
 
-            <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '6px' }}>
-                Kuota Maksimal Antrean Warga
-              </label>
-              <input
-                type="number"
-                min="10"
-                required
-                className="event-input-box"
-                value={formGPM.kuota_maksimal}
-                onChange={(e) => setFormGPM({ ...formGPM, kuota_maksimal: parseInt(e.target.value, 10) })}
-              />
-            </div>
-
-            <div style={{ position: 'relative' }}>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '6px' }}>
-                Komoditas Pangan yang Disediakan (Pilih dari Data Harga Pangan)
-              </label>
-
-              {/* Box Pemilih Dropdown */}
-              <div
-                onClick={() => setDropdownKomoditasBuka(!dropdownKomoditasBuka)}
-                className="event-input-box"
-                style={{
-                  minHeight: '44px',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '8px 12px',
-                  background: '#ffffff',
-                  border: dropdownKomoditasBuka ? '2px solid #8b1e1e' : '1.5px solid #d1d5db',
-                  borderRadius: '8px',
-                  userSelect: 'none'
-                }}
-              >
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', flex: 1, alignItems: 'center' }}>
-                  {(!formGPM.komoditas_tersedia || formGPM.komoditas_tersedia.trim() === '') ? (
-                    <span style={{ color: '#94a3b8', fontSize: '0.85rem' }}>
-                      📋 Klik untuk mencentang komoditas dari informasi harga...
-                    </span>
-                  ) : (
-                    formGPM.komoditas_tersedia.split(',').map(s => s.trim()).filter(Boolean).map((k, idx) => (
-                      <span
-                        key={idx}
-                        style={{
-                          background: '#fee2e2',
-                          color: '#991b1b',
-                          fontSize: '0.78rem',
-                          fontWeight: 700,
-                          padding: '3px 8px',
-                          borderRadius: '6px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '4px'
-                        }}
-                      >
-                        ✓ {k}
-                        <span
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleToggleKomoditas(k);
-                          }}
-                          style={{ cursor: 'pointer', marginLeft: '2px', color: '#dc2626' }}
-                          title="Hapus"
-                        >
-                          ✕
-                        </span>
-                      </span>
-                    ))
-                  )}
-                </div>
-                <span style={{ fontSize: '0.85rem', color: '#64748b', marginLeft: '8px', fontWeight: 700 }}>
-                  {dropdownKomoditasBuka ? '▲' : '▼'}
-                </span>
+            {/* // Modul: Baris Pengaturan Kuota, Mode Pendaftaran & Mekanisme Penerima (Grid Responsif) */}
+            <div className="form-field-full gpm-config-three-grid">
+              <div>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '6px' }}>
+                  Kuota Maksimal Antrean Warga
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  required
+                  className="event-input-box"
+                  value={formGPM.kuota_maksimal}
+                  onChange={(e) => setFormGPM({ ...formGPM, kuota_maksimal: parseInt(e.target.value, 10) || 0 })}
+                />
               </div>
 
-              {/* Dropdown Checklist Popover */}
-              {dropdownKomoditasBuka && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: '100%',
-                    left: 0,
-                    right: 0,
-                    zIndex: 1050,
-                    background: '#ffffff',
-                    border: '1.5px solid #8b1e1e',
-                    borderRadius: '8px',
-                    boxShadow: '0 10px 25px rgba(0,0,0,0.15)',
-                    marginTop: '4px',
-                    padding: '12px',
-                    maxHeight: '260px',
-                    overflowY: 'auto'
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', paddingBottom: '6px', borderBottom: '1px solid #f1f5f9' }}>
-                    <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#8b1e1e' }}>
-                      Pilih Komoditas Tersedia ({formGPM.komoditas_tersedia ? formGPM.komoditas_tersedia.split(',').filter(Boolean).length : 0} dipilih)
-                    </span>
-                    <div style={{ display: 'flex', gap: '8px' }}>
-                      <button
-                        type="button"
-                        onClick={handlePilihSemuaKomoditas}
-                        style={{ background: 'none', border: 'none', color: '#1d4ed8', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}
-                      >
-                        Pilih Semua
-                      </button>
-                      <span style={{ color: '#cbd5e1' }}>|</span>
-                      <button
-                        type="button"
-                        onClick={handleKosongkanKomoditas}
-                        style={{ background: 'none', border: 'none', color: '#dc2626', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}
-                      >
-                        Kosongkan
-                      </button>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '6px' }}>
-                    {daftarKomoditasMaster.map((item, idx) => {
-                      const listTerpilih = formGPM.komoditas_tersedia
-                        ? formGPM.komoditas_tersedia.split(',').map(s => s.trim()).filter(Boolean)
-                        : [];
-                      const isChecked = listTerpilih.includes(item);
-                      return (
-                        <label
-                          key={idx}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            padding: '6px 10px',
-                            borderRadius: '6px',
-                            background: isChecked ? '#fef2f2' : '#f8fafc',
-                            border: isChecked ? '1px solid #fca5a5' : '1px solid #e2e8f0',
-                            cursor: 'pointer',
-                            fontSize: '0.8rem',
-                            fontWeight: isChecked ? 700 : 500,
-                            color: isChecked ? '#991b1b' : '#334155'
-                          }}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={() => handleToggleKomoditas(item)}
-                            style={{ accentColor: '#8b1e1e', width: '15px', height: '15px', cursor: 'pointer' }}
-                          />
-                          <span>{item}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-
-                  <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'flex-end' }}>
-                    <button
-                      type="button"
-                      onClick={() => setDropdownKomoditasBuka(false)}
-                      style={{
-                        background: '#8b1e1e',
-                        color: '#ffffff',
-                        border: 'none',
-                        padding: '6px 16px',
-                        borderRadius: '6px',
-                        fontSize: '0.8rem',
-                        fontWeight: 700,
-                        cursor: 'pointer'
-                      }}
-                    >
-                      ✓ Selesai Memilih
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="form-two-cols-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', gridColumn: '1 / -1' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '6px' }}>
                   Mode Pendaftaran Warga
@@ -1966,13 +1900,27 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                 <select
                   className="event-input-box"
                   value={formGPM.mode_pendaftaran}
-                  onChange={(e) => setFormGPM({ ...formGPM, mode_pendaftaran: e.target.value })}
+                  onChange={(e) => {
+                    const modeBaru = e.target.value;
+                    setFormGPM((prev) => ({
+                      ...prev,
+                      mode_pendaftaran: modeBaru,
+                      batas_hadir:
+                        modeBaru === 'langsung'
+                          ? ''
+                          : (prev.batas_hadir || jadwalGPMService.saranBatasHadirForm(prev.jam_mulai, prev.jam_selesai, 60))
+                    }));
+                  }}
                 >
-                  <option value="online">🌐 Pendaftaran Daring + Lokasi</option>
-                  <option value="keduanya">🔄 Daring &amp; Datang Langsung</option>
-                  <option value="langsung">📍 Datang Langsung (Tanpa Daftar Daring)</option>
+                  {daftarModePendaftaran.map((m) => (
+                    <option key={m.kode} value={m.kode}>{m.label}</option>
+                  ))}
                 </select>
+                <small className="gpm-mode-helper-note">
+                  {jadwalGPMService.ambilInfoModePendaftaran(formGPM.mode_pendaftaran).deskripsi}
+                </small>
               </div>
+
               <div>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '6px' }}>
                   Mekanisme Hitungan Penerima
@@ -1985,6 +1933,135 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                   <option value="individu">👤 Per Individu (1 NIK = 1 Antrean)</option>
                   <option value="keluarga">👨‍👩‍👧‍👦 Per Keluarga (1 KK = 1 Antrean)</option>
                 </select>
+              </div>
+            </div>
+
+            {/* // Modul: Pemilih Komoditas Pangan GPM Terstruktur, Berkategori & Responsif (Full Width) */}
+            <div className="form-field-full">
+              <div className="gpm-kom-picker-card">
+                <div className="gpm-kom-picker-header">
+                  <div>
+                    <label className="gpm-kom-picker-title">
+                      🌾 Komoditas Pangan yang Disediakan
+                    </label>
+                    <p className="gpm-kom-picker-sub">
+                      Pilih komoditas dari Master Data Harga Pangan. Gunakan pencarian atau tab kategori agar lebih cepat.
+                    </p>
+                  </div>
+                  <div className="gpm-kom-picker-actions">
+                    <span className="gpm-kom-count-pill">
+                      {daftarKomoditasTerpilih.length} / {daftarKomoditasMaster.length} dipilih
+                    </span>
+                    <button
+                      type="button"
+                      className="gpm-kom-act-btn is-staple"
+                      onClick={handlePilihBahanPokokKomoditas}
+                    >
+                      ⭐ Bahan Pokok
+                    </button>
+                    <button
+                      type="button"
+                      className="gpm-kom-act-btn is-all"
+                      onClick={handlePilihSemuaKomoditas}
+                    >
+                      ✓ Pilih Semua
+                    </button>
+                    {daftarKomoditasTerpilih.length > 0 && (
+                      <button
+                        type="button"
+                        className="gpm-kom-act-btn is-clear"
+                        onClick={handleKosongkanKomoditas}
+                      >
+                        ✕ Kosongkan
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Ringkasan Chip Terpilih (Ringkas & Ber-scroll, Tidak Merusak Tata Letak) */}
+                {daftarKomoditasTerpilih.length > 0 && (
+                  <div className="gpm-kom-selected-strip">
+                    {daftarKomoditasTerpilih.map((k, idx) => (
+                      <span key={idx} className="gpm-kom-selected-chip">
+                        <span>✓ {k}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleKomoditas(k)}
+                          aria-label={`Hapus ${k}`}
+                          title="Hapus komoditas"
+                        >
+                          ✕
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {/* Pencarian + Tab Filter Kategori */}
+                <div className="gpm-kom-toolbar">
+                  <div className="gpm-kom-search-wrap">
+                    <input
+                      type="text"
+                      className="gpm-kom-search-input"
+                      placeholder="🔍 Cari komoditas (misal: Beras SPHP, Minyakita, Telur, Cabai)..."
+                      value={cariKomoditasGPM}
+                      onChange={(e) => setCariKomoditasGPM(e.target.value)}
+                    />
+                    {cariKomoditasGPM && (
+                      <button
+                        type="button"
+                        className="gpm-kom-search-clear"
+                        onClick={() => setCariKomoditasGPM('')}
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="gpm-kom-cat-pills">
+                    {daftarKategoriKomoditasGPM.map((kat) => (
+                      <button
+                        key={kat}
+                        type="button"
+                        className={`gpm-kom-cat-pill ${kategoriKomoditasGPM === kat ? 'active' : ''}`}
+                        onClick={() => setKategoriKomoditasGPM(kat)}
+                      >
+                        {kat}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Grid Checklist Komoditas Responsif */}
+                {daftarKomoditasTersaring.length === 0 ? (
+                  <div className="gpm-kom-empty">
+                    Tidak ada komoditas yang cocok dengan pencarian &ldquo;{cariKomoditasGPM}&rdquo;.
+                  </div>
+                ) : (
+                  <div className="gpm-kom-checklist-grid">
+                    {daftarKomoditasTersaring.map((item) => {
+                      const isChecked = daftarKomoditasTerpilih.includes(item.label);
+                      return (
+                        <label
+                          key={item.label}
+                          className={`gpm-kom-check-item ${isChecked ? 'is-checked' : ''}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => handleToggleKomoditas(item.label)}
+                          />
+                          <div className="gpm-kom-check-text">
+                            <span className="gpm-kom-check-name">{item.nama}</span>
+                            <span className="gpm-kom-check-meta">
+                              {item.satuan} · {item.kategori}
+                            </span>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -2054,7 +2131,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                 <button
                   type="button"
                   className="btn-export-csv"
-                  onClick={() => gpmService.eksporKeExcel(modalRiwayatDetail.acara, modalRiwayatDetail.pendaftar, { nama: pengguna?.nama || '' })}
+                  onClick={() => gpmService.eksporKeExcel(modalRiwayatDetail.acara, modalRiwayatDetail.pendaftar, infoPenandatanganResmi)}
                 >
                   📊 Unduh Excel (.xlsx)
                 </button>
@@ -2309,75 +2386,115 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
         </div>
       )}
 
-      {/* MODAL UBAH / TAMBAH KUOTA ACARA GPM (KHUSUS KEPALA BIDANG & SUPERADMIN) */}
+      {/* // Modul: Modal Atur Kuota, Batas Hadir Daring & Mode Pendaftaran (Khusus Kepala Bidang & Superadmin) */}
       {modalUbahKuota.buka && modalUbahKuota.acara && (
-        <div className="modal-overlay-backdrop" onClick={() => setModalUbahKuota({ buka: false, acara: null, kuotaBaru: '', sedangSimpan: false, pesanError: '' })}>
-          <div className="modal-history-content" style={{ maxWidth: '460px' }} onClick={(e) => e.stopPropagation()}>
+        <div
+          className="modal-overlay-backdrop"
+          onClick={() => setModalUbahKuota({ buka: false, acara: null, kuotaBaru: '', batasHadirBaru: '', modePendaftaranBaru: 'keduanya', sedangSimpan: false, pesanError: '' })}
+        >
+          <div className="modal-history-content" style={{ maxWidth: '500px' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-history-header">
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.12rem', color: '#1e293b' }}>🔧 Atur / Tambah Kuota GPM</h3>
+                <h3 style={{ margin: 0, fontSize: '1.12rem', color: '#1e293b' }}>🔧 Atur Kuota &amp; Jadwal Daring GPM</h3>
                 <p style={{ margin: '4px 0 0 0', fontSize: '0.82rem', color: '#64748b' }}>
-                  {modalUbahKuota.acara.nama_acara}
+                  {modalUbahKuota.acara.nama_acara} ({modalUbahKuota.acara.jam_mulai}–{modalUbahKuota.acara.jam_selesai} WITA)
                 </p>
               </div>
               <button
                 type="button"
                 className="btn-close-modal"
-                onClick={() => setModalUbahKuota({ buka: false, acara: null, kuotaBaru: '', sedangSimpan: false, pesanError: '' })}
+                onClick={() => setModalUbahKuota({ buka: false, acara: null, kuotaBaru: '', batasHadirBaru: '', modePendaftaranBaru: 'keduanya', sedangSimpan: false, pesanError: '' })}
               >
                 ✕
               </button>
             </div>
 
             <form onSubmit={handleSimpanUbahKuota}>
-              <div className="modal-history-body" style={{ padding: '20px' }}>
-                <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '8px', border: '1px solid #e2e8f0', marginBottom: '14px', fontSize: '0.85rem' }}>
-                  <div>Warga sudah terdaftar: <strong>{modalUbahKuota.acara.antrean_terisi || 0} orang</strong></div>
-                  <div>Kuota saat ini: <strong>{modalUbahKuota.acara.kuota_maksimal} antrean</strong></div>
+              <div className="modal-history-body" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '0.84rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                  <div>Warga terdaftar: <strong>{modalUbahKuota.acara.antrean_terisi || 0}</strong></div>
+                  <div>Kuota saat ini: <strong>{modalUbahKuota.acara.kuota_maksimal}</strong></div>
+                  <div>Jam Acara: <strong>{modalUbahKuota.acara.jam_mulai}–{modalUbahKuota.acara.jam_selesai}</strong></div>
+                  <div>Batas Daring: <strong>{modalUbahKuota.acara.batas_hadir || modalUbahKuota.acara.jam_selesai} WITA</strong></div>
                 </div>
 
                 {modalUbahKuota.pesanError && (
-                  <div style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', padding: '10px 12px', borderRadius: '8px', marginBottom: '12px', fontSize: '0.84rem' }}>
+                  <div style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', padding: '10px 12px', borderRadius: '8px', fontSize: '0.84rem' }}>
                     ⚠️ {modalUbahKuota.pesanError}
                   </div>
                 )}
 
-                <label style={{ display: 'block', fontWeight: 700, fontSize: '0.85rem', marginBottom: '6px', color: '#334155' }}>
-                  Kuota Maksimal Baru (Min. {Math.max(1, modalUbahKuota.acara.antrean_terisi || 0)})
-                </label>
-                <input
-                  type="number"
-                  min={Math.max(1, modalUbahKuota.acara.antrean_terisi || 0)}
-                  required
-                  style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1.5px solid #cbd5e1', fontSize: '1rem', fontWeight: 700 }}
-                  value={modalUbahKuota.kuotaBaru}
-                  onChange={(e) => setModalUbahKuota(prev => ({ ...prev, kuotaBaru: e.target.value }))}
-                />
+                <div>
+                  <label style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '6px', color: '#334155' }}>
+                    Kuota Maksimal Baru (Min. {Math.max(1, modalUbahKuota.acara.antrean_terisi || 0)})
+                  </label>
+                  <input
+                    type="number"
+                    min={Math.max(1, modalUbahKuota.acara.antrean_terisi || 0)}
+                    required
+                    style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1.5px solid #cbd5e1', fontSize: '1rem', fontWeight: 700, boxSizing: 'border-box' }}
+                    value={modalUbahKuota.kuotaBaru}
+                    onChange={(e) => setModalUbahKuota(prev => ({ ...prev, kuotaBaru: e.target.value }))}
+                  />
 
-                <div style={{ display: 'flex', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>
-                  {[25, 50, 100].map((tambah) => (
-                    <button
-                      key={tambah}
-                      type="button"
-                      onClick={() =>
-                        setModalUbahKuota((prev) => ({
-                          ...prev,
-                          kuotaBaru: String((parseInt(prev.kuotaBaru, 10) || prev.acara.kuota_maksimal || 0) + tambah)
-                        }))
-                      }
-                      style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '5px 10px', borderRadius: '6px', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}
-                    >
-                      +{tambah} Kuota
-                    </button>
-                  ))}
+                  <div style={{ display: 'flex', gap: '8px', marginTop: '8px', flexWrap: 'wrap' }}>
+                    {[25, 50, 100].map((tambah) => (
+                      <button
+                        key={tambah}
+                        type="button"
+                        onClick={() =>
+                          setModalUbahKuota((prev) => ({
+                            ...prev,
+                            kuotaBaru: String((parseInt(prev.kuotaBaru, 10) || prev.acara.kuota_maksimal || 0) + tambah)
+                          }))
+                        }
+                        style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '5px 10px', borderRadius: '6px', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        +{tambah} Kuota
+                      </button>
+                    ))}
+                  </div>
                 </div>
+
+                <div>
+                  <label style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '6px', color: '#334155' }}>
+                    Mode Pendaftaran Warga
+                  </label>
+                  <select
+                    className="event-input-box"
+                    value={modalUbahKuota.modePendaftaranBaru}
+                    onChange={(e) => setModalUbahKuota((prev) => ({ ...prev, modePendaftaranBaru: e.target.value }))}
+                  >
+                    {daftarModePendaftaran.map((m) => (
+                      <option key={m.kode} value={m.kode}>{m.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {modalUbahKuota.modePendaftaranBaru !== 'langsung' && (
+                  <div style={{ background: '#fffbeb', border: '1px solid #fde68a', padding: '12px', borderRadius: '8px' }}>
+                    <label style={{ display: 'block', fontWeight: 800, fontSize: '0.84rem', marginBottom: '6px', color: '#92400e' }}>
+                      ⏱️ Batas Hadir &amp; Tutup Pendaftaran Daring (WITA)
+                    </label>
+                    <input
+                      type="time"
+                      required
+                      className="event-input-box"
+                      value={modalUbahKuota.batasHadirBaru || ''}
+                      onChange={(e) => setModalUbahKuota((prev) => ({ ...prev, batasHadirBaru: e.target.value }))}
+                    />
+                    <small style={{ display: 'block', marginTop: '6px', fontSize: '0.75rem', color: '#78350f' }}>
+                      Isi antara <strong>{modalUbahKuota.acara.jam_mulai}</strong> sampai maksimal <strong>{modalUbahKuota.acara.jam_selesai} WITA</strong>.
+                    </small>
+                  </div>
+                )}
               </div>
 
               <div className="modal-history-footer">
                 <button
                   type="button"
                   className="btn-close-secondary"
-                  onClick={() => setModalUbahKuota({ buka: false, acara: null, kuotaBaru: '', sedangSimpan: false, pesanError: '' })}
+                  onClick={() => setModalUbahKuota({ buka: false, acara: null, kuotaBaru: '', batasHadirBaru: '', modePendaftaranBaru: 'keduanya', sedangSimpan: false, pesanError: '' })}
                 >
                   Batal
                 </button>
@@ -2387,7 +2504,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                   disabled={modalUbahKuota.sedangSimpan}
                   style={{ background: '#1d4ed8' }}
                 >
-                  {modalUbahKuota.sedangSimpan ? 'Menyimpan...' : '💾 Simpan Kuota Baru'}
+                  {modalUbahKuota.sedangSimpan ? 'Menyimpan...' : '💾 Simpan Pengaturan'}
                 </button>
               </div>
             </form>

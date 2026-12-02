@@ -53,6 +53,10 @@ export default function GPMWeb({ onKembaliKeHarga: _onKembaliKeHarga, onBukaLogi
   // Jam Realtime (Update tiap 15 detik untuk auto-lock jika jadwal WITA berakhir)
   const [waktuSekarangMs, setWaktuSekarangMs] = useState(() => Date.now());
 
+  // // Modul: State Expand/Collapse Chip Komoditas GPM Publik (Tampilan Rapi & Cantik)
+  const [komoditasDetailTerbukaId, setKomoditasDetailTerbukaId] = useState(null);
+  const [riwayatKomoditasTerbukaMap, setRiwayatKomoditasTerbukaMap] = useState({});
+
   // Form Input Pendaftaran Antrean Masyarakat (Tanpa Login)
   const [nik, setNik] = useState('');
   const [noKK, setNoKK] = useState('');
@@ -673,12 +677,18 @@ export default function GPMWeb({ onKembaliKeHarga: _onKembaliKeHarga, onBukaLogi
                             </div>
                             {acaraDipilih.mode_pendaftaran !== 'langsung' && (
                               <div className="gpm-info-row">
-                                <strong>⏱️ Batas Hadir:</strong>
+                                <strong>⏱️ Batas Daring:</strong>
                                 <span style={{ color: st.lewatBatasHadir ? '#b45309' : '#991b1b', fontWeight: 700 }}>
-                                  Sebelum {st.batasHadir} WITA
-                                  {st.lewatBatasHadir
-                                    ? ' (Terlewati — kuota dialihkan ke warga lokal di lokasi)'
-                                    : ' (Lewat jam ini tiket daring Hangus & dialihkan ke lokasi)'}
+                                  {st.punyaBatasDaringLebihAwal ? (
+                                    <>
+                                      Sebelum {st.batasHadir} WITA
+                                      {st.lewatBatasHadir
+                                        ? ' (Terlewati — kuota dialihkan ke warga lokal di lokasi)'
+                                        : ' (Lewat jam ini tiket daring Hangus & dialihkan ke lokasi)'}
+                                    </>
+                                  ) : (
+                                    `Buka hingga acara selesai (${acaraDipilih.jam_selesai} WITA)`
+                                  )}
                                 </span>
                               </div>
                             )}
@@ -693,11 +703,7 @@ export default function GPMWeb({ onKembaliKeHarga: _onKembaliKeHarga, onBukaLogi
                             <div className="gpm-info-row">
                               <strong>📝 Pendaftaran:</strong>
                               <span>
-                                {acaraDipilih.mode_pendaftaran === 'langsung'
-                                  ? '📍 Datang langsung ke lokasi (tanpa pendaftaran daring)'
-                                  : acaraDipilih.mode_pendaftaran === 'keduanya'
-                                    ? '🔄 Pendaftaran daring & datang langsung tersedia di lokasi'
-                                    : '🌐 Daftar antrean daring tersedia (atau layanan langsung petugas sesuai kuota)'}
+                                {st.infoModePendaftaran?.label || '🔄 Hybrid (Daftar Daring & Datang Langsung)'}
                                 {acaraDipilih.mode_penerima === 'keluarga' ? ' · 👨‍👩‍👧‍👦 1 KK = 1 Antrean' : ' · 👤 1 NIK = 1 Antrean'}
                               </span>
                             </div>
@@ -717,12 +723,45 @@ export default function GPMWeb({ onKembaliKeHarga: _onKembaliKeHarga, onBukaLogi
                             </div>
                           </div>
 
-                          {acaraDipilih.komoditas_tersedia && (
-                            <div className="gpm-commodities-pill-box">
-                              <strong>🌾 Komoditas Pangan Murah Tersedia:</strong>
-                              <p style={{ margin: '6px 0 0 0' }}>{acaraDipilih.komoditas_tersedia}</p>
-                            </div>
-                          )}
+                          {/* // Modul: Kartu Komoditas Pangan Murah Publik (Chip Modern + Expandable) */}
+                          {acaraDipilih.komoditas_tersedia && (() => {
+                            const daftarKom = jadwalGPMService.uraiDaftarKomoditas(acaraDipilih.komoditas_tersedia);
+                            if (daftarKom.length === 0) return null;
+                            const BATAS_PREVIEW = 8;
+                            const idAcaraStr = String(acaraDipilih.id || '');
+                            const detailTerbuka = komoditasDetailTerbukaId === idAcaraStr;
+                            const daftarTampil = detailTerbuka ? daftarKom : daftarKom.slice(0, BATAS_PREVIEW);
+                            const jumlahSisa = Math.max(0, daftarKom.length - BATAS_PREVIEW);
+
+                            return (
+                              <div className="gpm-commodities-pill-box">
+                                <div className="gpm-comm-header">
+                                  <span className="gpm-comm-title">🌾 Komoditas Pangan Murah Tersedia</span>
+                                  <span className="gpm-comm-badge">{daftarKom.length} Komoditas</span>
+                                </div>
+                                <div className="gpm-comm-chips-wrap">
+                                  {daftarTampil.map((item, idx) => (
+                                    <span key={idx} className="gpm-comm-chip">
+                                      <span className="gpm-comm-dot" aria-hidden="true" />
+                                      <span className="gpm-comm-name">{item.nama}</span>
+                                      {item.satuan && <span className="gpm-comm-unit">{item.satuan}</span>}
+                                    </span>
+                                  ))}
+                                </div>
+                                {jumlahSisa > 0 && (
+                                  <button
+                                    type="button"
+                                    className="gpm-comm-toggle-btn"
+                                    onClick={() => setKomoditasDetailTerbukaId((prev) => (prev === idAcaraStr ? null : idAcaraStr))}
+                                  >
+                                    {detailTerbuka
+                                      ? '▲ Tampilkan lebih ringkas'
+                                      : `▾ Lihat ${jumlahSisa} komoditas lainnya (${daftarKom.length} total)`}
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })()}
 
                           {acaraDipilih.deskripsi && (
                             <div className="gpm-commodities-pill-box" style={{ marginTop: '8px', background: '#f8fafc', borderColor: '#e2e8f0' }}>
@@ -791,7 +830,9 @@ export default function GPMWeb({ onKembaliKeHarga: _onKembaliKeHarga, onBukaLogi
                                   ? 'Mekanisme kegiatan ini dihitung per Keluarga (1 Kartu Keluarga / 1 NIK perwakilan = 1 antrean). '
                                   : 'Masyarakat tidak perlu masuk akun. Satu NIK (16 digit) hanya berlaku untuk 1 nomor antrean pada kegiatan yang sama. '}
                                 <strong style={{ color: '#991b1b' }}>
-                                  Wajib hadir &amp; pindai QR sebelum {st.batasHadir} WITA agar tiket tidak hangus.
+                                  {st.punyaBatasDaringLebihAwal
+                                    ? `Wajib hadir & pindai QR sebelum ${st.batasHadir} WITA agar tiket tidak hangus.`
+                                    : `Hadir & pindai QR sebelum acara berakhir pukul ${acaraDipilih.jam_selesai} WITA.`}
                                 </strong>
                               </p>
 
@@ -963,11 +1004,43 @@ export default function GPMWeb({ onKembaliKeHarga: _onKembaliKeHarga, onBukaLogi
                         </div>
                       </div>
 
-                      {acara.komoditas_tersedia && (
-                        <div className="gpm-ph-commodities">
-                          <strong>🌾 Komoditas:</strong> {acara.komoditas_tersedia}
-                        </div>
-                      )}
+                      {acara.komoditas_tersedia && (() => {
+                        const daftarKom = jadwalGPMService.uraiDaftarKomoditas(acara.komoditas_tersedia);
+                        if (daftarKom.length === 0) return null;
+                        const terbuka = Boolean(riwayatKomoditasTerbukaMap[acara.id]);
+                        const BATAS = 5;
+                        const tampil = terbuka ? daftarKom : daftarKom.slice(0, BATAS);
+                        const sisa = Math.max(0, daftarKom.length - BATAS);
+                        return (
+                          <div className="gpm-ph-commodities">
+                            <div className="gpm-ph-comm-head">
+                              <strong>🌾 Komoditas ({daftarKom.length})</strong>
+                              {sisa > 0 && (
+                                <button
+                                  type="button"
+                                  className="gpm-ph-comm-more-btn"
+                                  onClick={() =>
+                                    setRiwayatKomoditasTerbukaMap((prev) => ({
+                                      ...prev,
+                                      [acara.id]: !prev[acara.id]
+                                    }))
+                                  }
+                                >
+                                  {terbuka ? 'Ringkas ▴' : `+${sisa} lainnya ▾`}
+                                </button>
+                              )}
+                            </div>
+                            <div className="gpm-comm-chips-wrap is-compact">
+                              {tampil.map((item, idx) => (
+                                <span key={idx} className="gpm-comm-chip is-compact">
+                                  <span className="gpm-comm-name">{item.nama}</span>
+                                  {item.satuan && <span className="gpm-comm-unit">{item.satuan}</span>}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })()}
 
                       <div className="gpm-ph-footer">
                         🔒 Pendaftaran ditutup • Statistik agregat resmi (privasi warga dilindungi)

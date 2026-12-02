@@ -61,6 +61,14 @@ class ModelAcaraGPM {
             throw new Error('Basis data tidak tersedia');
         }
 
+        // // Modul: Model Acara GPM — Simpan Penuh batas_hadir, mode_pendaftaran & mode_penerima (OOP)
+        const modePendaftaran = ['online', 'keduanya', 'langsung'].includes(String(dataAcara.mode_pendaftaran || '').toLowerCase())
+            ? String(dataAcara.mode_pendaftaran).toLowerCase()
+            : 'keduanya';
+        const modePenerima = ['individu', 'keluarga'].includes(String(dataAcara.mode_penerima || '').toLowerCase())
+            ? String(dataAcara.mode_penerima).toLowerCase()
+            : 'individu';
+
         const itemBaru = {
             id: uuidv4(),
             nama_acara: dataAcara.nama_acara,
@@ -69,11 +77,14 @@ class ModelAcaraGPM {
             tanggal: dataAcara.tanggal || new Date().toISOString().split('T')[0],
             jam_mulai: dataAcara.jam_mulai || '08:00',
             jam_selesai: dataAcara.jam_selesai || '14:00',
+            batas_hadir: modePendaftaran === 'langsung' ? null : (dataAcara.batas_hadir || dataAcara.jam_selesai || '14:00'),
             latitude: parseFloat(dataAcara.latitude) || 1.4883,
             longitude: parseFloat(dataAcara.longitude) || 124.8436,
             kuota_maksimal: parseInt(dataAcara.kuota_maksimal, 10) || 200,
             komoditas_tersedia: dataAcara.komoditas_tersedia || '',
             deskripsi: dataAcara.deskripsi || '',
+            mode_pendaftaran: modePendaftaran,
+            mode_penerima: modePenerima,
             status: dataAcara.status || 'Aktif',
             petugas_id: dataAcara.petugas_id || null,
             dibuat_pada: new Date().toISOString()

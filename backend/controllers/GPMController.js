@@ -55,7 +55,12 @@ class GPMController {
     // [Modul Controller] 3. Petugas Membuat / Menjadwalkan Acara GPM Baru
     async tambahAcara(req, res) {
         try {
-            const { nama_acara, lokasi, kecamatan, tanggal, jam_mulai, jam_selesai, latitude, longitude, kuota_maksimal, komoditas_tersedia, deskripsi } = req.body;
+            // // Modul: Controller Tambah Acara GPM — Teruskan batas_hadir, mode_pendaftaran & mode_penerima
+            const {
+                nama_acara, lokasi, kecamatan, tanggal, jam_mulai, jam_selesai,
+                batas_hadir, mode_pendaftaran, mode_penerima,
+                latitude, longitude, kuota_maksimal, komoditas_tersedia, deskripsi
+            } = req.body;
 
             if (!nama_acara || !lokasi || !tanggal) {
                 return res.status(400).json({
@@ -71,6 +76,9 @@ class GPMController {
                 tanggal,
                 jam_mulai,
                 jam_selesai,
+                batas_hadir,
+                mode_pendaftaran,
+                mode_penerima,
                 latitude,
                 longitude,
                 kuota_maksimal,

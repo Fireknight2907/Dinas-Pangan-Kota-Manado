@@ -1476,3 +1476,422 @@
     padding: 10px 8px;
   }
 }
+
+/* ===================================================================================
+   // Modul: Styling Pemilih Komoditas GPM, Pengaturan Batas Hadir & Chip Ringkas (Responsif)
+   =================================================================================== */
+.gpm-batas-config-card {
+  background: linear-gradient(180deg, #fffbeb 0%, #fefce8 100%);
+  border: 1.5px solid #fde68a;
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gpm-batas-config-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.gpm-batas-config-copy {
+  flex: 1;
+  min-width: 220px;
+}
+
+.gpm-batas-config-label {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #92400e;
+  margin-bottom: 4px;
+}
+
+.gpm-batas-config-desc {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #78350f;
+  line-height: 1.48;
+}
+
+.gpm-batas-config-input-wrap {
+  min-width: 155px;
+}
+
+.gpm-batas-quick-presets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed #fcd34d;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #92400e;
+}
+
+.gpm-batas-preset-btn {
+  background: #ffffff;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.gpm-batas-preset-btn:hover {
+  background: #fef3c7;
+  color: #78350f;
+}
+
+.gpm-config-three-grid {
+  display: grid;
+  grid-template-columns: minmax(170px, 0.85fr) minmax(240px, 1.35fr) minmax(210px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.gpm-mode-helper-note {
+  display: block;
+  margin-top: 5px;
+  font-size: 0.74rem;
+  line-height: 1.4;
+  color: #64748b;
+}
+
+.gpm-kom-picker-card {
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+}
+
+.gpm-kom-picker-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.gpm-kom-picker-title {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.gpm-kom-picker-sub {
+  margin: 2px 0 0 0;
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.gpm-kom-picker-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gpm-kom-count-pill {
+  background: #fef2f2;
+  color: #8b1e1e;
+  border: 1px solid #fecaca;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.gpm-kom-act-btn {
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.15s ease;
+}
+
+.gpm-kom-act-btn.is-staple {
+  background: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+.gpm-kom-act-btn.is-all {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+.gpm-kom-act-btn.is-clear {
+  background: #fef2f2;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.gpm-kom-selected-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 92px;
+  overflow-y: auto;
+  padding: 10px;
+  background: #fdf2f2;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+}
+
+.gpm-kom-selected-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #ffffff;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.gpm-kom-selected-chip button {
+  background: none;
+  border: none;
+  color: #dc2626;
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 0.74rem;
+  padding: 0;
+  line-height: 1;
+}
+
+.gpm-kom-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gpm-kom-search-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.gpm-kom-search-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 34px 9px 12px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 9px;
+  font-size: 0.85rem;
+  background: #f8fafc;
+}
+
+.gpm-kom-search-input:focus {
+  outline: none;
+  background: #ffffff;
+  border-color: #8b1e1e;
+}
+
+.gpm-kom-search-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #e2e8f0;
+  border: none;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  cursor: pointer;
+  font-size: 0.72rem;
+  color: #475569;
+}
+
+.gpm-kom-cat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gpm-kom-cat-pill {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.gpm-kom-cat-pill.active {
+  background: #8b1e1e;
+  color: #ffffff;
+  border-color: #8b1e1e;
+}
+
+.gpm-kom-checklist-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 4px 2px;
+}
+
+.gpm-kom-check-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1.5px solid #e2e8f0;
+  background: #f8fafc;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.gpm-kom-check-item:hover {
+  border-color: #fca5a5;
+  background: #fff5f5;
+}
+
+.gpm-kom-check-item.is-checked {
+  border-color: #8b1e1e;
+  background: #fef2f2;
+  box-shadow: 0 2px 6px rgba(139, 30, 30, 0.08);
+}
+
+.gpm-kom-check-item input[type="checkbox"] {
+  accent-color: #8b1e1e;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.gpm-kom-check-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.gpm-kom-check-name {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.25;
+}
+
+.gpm-kom-check-item.is-checked .gpm-kom-check-name {
+  color: #8b1e1e;
+}
+
+.gpm-kom-check-meta {
+  font-size: 0.7rem;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.gpm-kom-empty {
+  text-align: center;
+  padding: 20px;
+  font-size: 0.82rem;
+  color: #64748b;
+  background: #f8fafc;
+  border-radius: 10px;
+  border: 1px dashed #cbd5e1;
+}
+
+.gpm-aec-komoditas-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.gpm-aec-kom-tag {
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.gpm-aec-kom-unit {
+  font-size: 0.66rem;
+  color: #b45309;
+  font-weight: 600;
+}
+
+.gpm-aec-kom-more {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.gpm-aec-kom-more:hover {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #8b1e1e;
+}
+
+@media (max-width: 960px) {
+  .gpm-config-three-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .gpm-config-three-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .gpm-batas-config-input-wrap {
+    width: 100%;
+  }
+
+  .gpm-kom-picker-card {
+    padding: 12px;
+  }
+
+  .gpm-kom-checklist-grid {
+    grid-template-columns: 1fr;
+    max-height: 240px;
+  }
+
+  .gpm-kom-cat-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .gpm-kom-cat-pill {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+}

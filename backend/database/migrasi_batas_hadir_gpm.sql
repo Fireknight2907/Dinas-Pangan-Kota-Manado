@@ -22,7 +22,7 @@
 ALTER TABLE acara_gpm
     ADD COLUMN IF NOT EXISTS batas_hadir VARCHAR(10);
 
--- 2. Fungsi pembantu menghitung batas hadir efektif (default 2 jam sebelum jam_selesai)
+-- 2. Fungsi pembantu menghitung batas hadir efektif (Hormati input manual; tanpa potong paksa 2 jam)
 CREATE OR REPLACE FUNCTION fn_hitung_batas_hadir(
     p_jam_mulai TEXT,
     p_jam_selesai TEXT,
@@ -33,25 +33,16 @@ DECLARE
     v_mulai   TIME := fn_parse_jam_gpm(p_jam_mulai, TIME '08:00:00');
     v_selesai TIME := fn_parse_jam_gpm(p_jam_selesai, TIME '14:00:00');
     v_batas   TIME;
-    v_durasi  INTERVAL;
 BEGIN
     IF p_batas_hadir IS NOT NULL AND TRIM(p_batas_hadir) <> '' THEN
         v_batas := fn_parse_jam_gpm(p_batas_hadir, NULL);
-        IF v_batas IS NOT NULL AND v_batas > v_mulai AND v_batas < v_selesai THEN
+        IF v_batas IS NOT NULL AND v_batas > v_mulai AND v_batas <= v_selesai THEN
             RETURN v_batas;
         END IF;
     END IF;
 
-    IF v_selesai <= v_mulai THEN
-        RETURN v_selesai;
-    END IF;
-
-    v_durasi := v_selesai - v_mulai;
-    IF v_durasi > INTERVAL '2 hours' THEN
-        RETURN (v_selesai - INTERVAL '2 hours')::TIME;
-    END IF;
-
-    RETURN (v_mulai + (v_durasi / 2))::TIME;
+    -- Jika batas hadir tidak diatur manual, ikuti jam_selesai (tidak memotong 2 jam lebih awal)
+    RETURN v_selesai;
 END;
 $$;
 

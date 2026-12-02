@@ -13,6 +13,19 @@ import type { ItemAcaraGPM } from './GPMService';
 export type KodeStatusOperasionalGPM = 'Berlangsung' | 'Akan Datang' | 'Penuh' | 'Selesai';
 export type ModeUrutanGPM = 'otomatis' | 'terdekat' | 'kuota-terbanyak';
 
+export interface InfoModePendaftaranGPM {
+  kode: 'online' | 'keduanya' | 'langsung';
+  label: string;
+  labelRingkas: string;
+  deskripsi: string;
+}
+
+export interface ItemKomoditasGPMTerurai {
+  teksLengkap: string;
+  nama: string;
+  satuan: string;
+}
+
 export interface StatusOperasionalGPM {
   kode: KodeStatusOperasionalGPM;
   label: string;
@@ -22,9 +35,12 @@ export interface StatusOperasionalGPM {
   bisaVerifikasiQR: boolean;
   sudahBerakhir: boolean;
   lewatJadwal: boolean;
+  punyaBatasDaringLebihAwal: boolean;
   lewatBatasHadir: boolean;
   batasHadir: string;
   waktuBatasHadirMs: number;
+  modePendaftaran: 'online' | 'keduanya' | 'langsung';
+  infoModePendaftaran: InfoModePendaftaranGPM;
   kuotaPenuh: boolean;
   sedangBerlangsung: boolean;
   kuotaMaks: number;
@@ -92,9 +108,121 @@ export class JadwalGPMMobileService {
     return sisaJam > 0 ? `${hari} hari ${sisaJam} jam` : `${hari} hari`;
   }
 
-  hitungBatasHadir(acara: Partial<ItemAcaraGPM>): string {
-    const jamMulai = this.normalisasiJam(acara?.jam_mulai, '08:00');
-    const jamSelesai = this.normalisasiJam(acara?.jam_selesai, '14:00');
+  // // Modul: Metadata & Mode Pendaftaran GPM - Mobile (OOP — Sinkron Website & Fallback DB)
+  ambilDaftarModePendaftaran(): InfoModePendaftaranGPM[] {
+    return [
+      {
+        kode: 'keduanya',
+        label: '🔄 Hybrid (Daftar Daring & Datang Langsung)',
+        labelRingkas: '🔄 Hybrid (Daring & Lokasi)',
+        deskripsi: 'Warga boleh daftar antrean daring (dapat tiket QR) maupun datang langsung ke lokasi untuk didaftarkan petugas di tempat.'
+      },
+      {
+        kode: 'online',
+        label: '🌐 Khusus Daring (Wajib Daftar Online / QR)',
+        labelRingkas: '🌐 Khusus Daring (QR)',
+        deskripsi: 'Pendaftaran antrean diprioritaskan secara daring lewat web/aplikasi hingga batas hadir. Sisa kuota atau tiket hangus dialihkan ke lokasi setelah batas waktu.'
+      },
+      {
+        kode: 'langsung',
+        label: '📍 Khusus Datang Langsung (Tanpa Daftar Daring)',
+        labelRingkas: '📍 Langsung di Lokasi',
+        deskripsi: 'Tidak membuka formulir daring; seluruh warga datang langsung ke lokasi membawa KTP/KK dan dilayani petugas di tempat.'
+      }
+    ];
+  }
+
+  ambilInfoModePendaftaran(mode?: string): InfoModePendaftaranGPM {
+    const normal = String(mode || 'keduanya').toLowerCase().trim();
+    const daftar = this.ambilDaftarModePendaftaran();
+    return daftar.find((m) => m.kode === normal) || daftar[0];
+  }
+
+  // // Modul: Pembersihan & Pembacaan Metadata Fallback Acara GPM (Anti-Hilang Batas Hadir)
+  ekstrakMetadataAcara(acara: Partial<ItemAcaraGPM> = {}): {
+    batas_hadir: string | null;
+    mode_pendaftaran: 'online' | 'keduanya' | 'langsung';
+    mode_penerima: 'individu' | 'keluarga';
+    deskripsiBersih: string;
+  } {
+    const deskripsiAsli = String(acara?.deskripsi || '');
+    let metaFallback: Record<string, any> = {};
+
+    const cocokJson = deskripsiAsli.match(/\[META_GPM:(\{[^\]]*\})\]/);
+    if (cocokJson) {
+      try {
+        metaFallback = JSON.parse(cocokJson[1]) || {};
+      } catch {
+        metaFallback = {};
+      }
+    }
+    const cocokLegacy = deskripsiAsli.match(/\[BATAS_HADIR:(\d{1,2}[:.]\d{2})\]/i);
+    if (cocokLegacy && !metaFallback.batas_hadir) {
+      metaFallback.batas_hadir = this.normalisasiJam(cocokLegacy[1], '');
+    }
+
+    const deskripsiBersih = deskripsiAsli
+      .replace(/\s*\[META_GPM:\{[^\]]*\}\]/g, '')
+      .replace(/\s*\[BATAS_HADIR:\d{1,2}[:.]\d{2}\]/gi, '')
+      .trim();
+
+    const modeRaw = String(acara?.mode_pendaftaran || metaFallback.mode_pendaftaran || 'online').toLowerCase().trim();
+    const modePendaftaran = (['online', 'keduanya', 'langsung'].includes(modeRaw) ? modeRaw : 'online') as 'online' | 'keduanya' | 'langsung';
+    const penerimaRaw = String(acara?.mode_penerima || metaFallback.mode_penerima || 'individu').toLowerCase().trim();
+    const modePenerima = (['individu', 'keluarga'].includes(penerimaRaw) ? penerimaRaw : 'individu') as 'individu' | 'keluarga';
+    const batasRaw = acara?.batas_hadir || metaFallback.batas_hadir || '';
+    const batasHadirEksplisit = batasRaw ? this.normalisasiJam(batasRaw, '') : '';
+
+    return {
+      batas_hadir: modePendaftaran === 'langsung' ? null : (batasHadirEksplisit || null),
+      mode_pendaftaran: modePendaftaran,
+      mode_penerima: modePenerima,
+      deskripsiBersih
+    };
+  }
+
+  sematkanMetadataFallback(
+    deskripsi: string = '',
+    meta: { batas_hadir?: string | null; mode_pendaftaran?: string; mode_penerima?: string } = {}
+  ): string {
+    const bersih = this.ekstrakMetadataAcara({ deskripsi }).deskripsiBersih;
+    const payloadMeta: Record<string, string> = {};
+    if (meta?.batas_hadir) payloadMeta.batas_hadir = this.normalisasiJam(meta.batas_hadir, '');
+    if (meta?.mode_pendaftaran) payloadMeta.mode_pendaftaran = String(meta.mode_pendaftaran).toLowerCase();
+    if (meta?.mode_penerima) payloadMeta.mode_penerima = String(meta.mode_penerima).toLowerCase();
+    if (Object.keys(payloadMeta).length === 0) return bersih;
+    const tag = `[META_GPM:${JSON.stringify(payloadMeta)}]`;
+    return bersih ? `${bersih}\n${tag}` : tag;
+  }
+
+  // // Modul: Pengurai Daftar Komoditas GPM (Untuk Chip Rapi Publik & Petugas)
+  uraiDaftarKomoditas(komoditasStr: string = ''): ItemKomoditasGPMTerurai[] {
+    if (!komoditasStr) return [];
+    const unik = new Set<string>();
+    return String(komoditasStr)
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => {
+        if (!s || s === '-') return false;
+        const key = s.toLowerCase();
+        if (unik.has(key)) return false;
+        unik.add(key);
+        return true;
+      })
+      .map((teksLengkap) => {
+        const cocok = teksLengkap.match(/^(.+?)\s*\(([^()]+)\)$/);
+        return {
+          teksLengkap,
+          nama: cocok ? cocok[1].trim() : teksLengkap,
+          satuan: cocok ? cocok[2].trim() : ''
+        };
+      });
+  }
+
+  // // Modul: Saran Batas Hadir Form (Tanpa Memaksa Override Input Manual)
+  saranBatasHadirForm(jamMulaiStr?: string, jamSelesaiStr?: string, jedaMenit: number = 60): string {
+    const jamMulai = this.normalisasiJam(jamMulaiStr, '08:00');
+    const jamSelesai = this.normalisasiJam(jamSelesaiStr, '14:00');
     const keMenit = (jam: string) => {
       const [h, m] = jam.split(':').map((n) => parseInt(n, 10) || 0);
       return h * 60 + m;
@@ -108,15 +236,31 @@ export class JadwalGPMMobileService {
 
     const mMulai = keMenit(jamMulai);
     const mSelesai = keMenit(jamSelesai);
-    const inputBatas = this.normalisasiJam(acara?.batas_hadir || '', '');
+    if (mSelesai <= mMulai) return jamSelesai;
+    const jeda = Math.max(0, Number(jedaMenit) || 0);
+    if (jeda === 0) return jamSelesai;
+    if (mSelesai - mMulai > jeda) return dariMenit(mSelesai - jeda);
+    return dariMenit(mMulai + Math.floor((mSelesai - mMulai) / 2));
+  }
+
+  // // Modul: Perhitungan Batas Hadir Daring (Prioritas Mutlak Input Manual Petugas — Tanpa Potong Paksa 2 Jam)
+  hitungBatasHadir(acara: Partial<ItemAcaraGPM>): string {
+    const jamMulai = this.normalisasiJam(acara?.jam_mulai, '08:00');
+    const jamSelesai = this.normalisasiJam(acara?.jam_selesai, '14:00');
+    const keMenit = (jam: string) => {
+      const [h, m] = jam.split(':').map((n) => parseInt(n, 10) || 0);
+      return h * 60 + m;
+    };
+
+    const mMulai = keMenit(jamMulai);
+    const mSelesai = keMenit(jamSelesai);
+    const meta = this.ekstrakMetadataAcara(acara);
+    const inputBatas = meta.batas_hadir || this.normalisasiJam(acara?.batas_hadir || '', '');
     if (inputBatas) {
       const mBatas = keMenit(inputBatas);
-      if (mBatas > mMulai && mBatas < mSelesai) return inputBatas;
+      if (mBatas > mMulai && mBatas <= mSelesai) return inputBatas;
     }
-    if (mSelesai <= mMulai) return jamSelesai;
-    const durasi = mSelesai - mMulai;
-    if (durasi > 120) return dariMenit(mSelesai - 120);
-    return dariMenit(mMulai + Math.floor(durasi / 2));
+    return jamSelesai;
   }
 
   hitungStatusOperasional(acara: Partial<ItemAcaraGPM>, waktuSekarangMs: number = Date.now()): StatusOperasionalGPM {
@@ -127,19 +271,26 @@ export class JadwalGPMMobileService {
     const sisaKuota = Math.max(0, kuotaMaks - terisi);
     const persenTerisi = kuotaMaks > 0 ? Math.min(100, Math.round((terisi / kuotaMaks) * 100)) : 0;
 
-    const modePendaftaran = String(acara?.mode_pendaftaran || 'online').toLowerCase();
+    const meta = this.ekstrakMetadataAcara(acara);
+    const modePendaftaran = meta.mode_pendaftaran;
+    const infoModePendaftaran = this.ambilInfoModePendaftaran(modePendaftaran);
+    const jamSelesaiNormal = this.normalisasiJam(acara?.jam_selesai, '14:00');
     const batasHadir = this.hitungBatasHadir(acara);
     const waktuMulaiMs = this.parseWaktuWITA(acara?.tanggal, acara?.jam_mulai, '08:00');
-    const waktuSelesaiMs = this.parseWaktuWITA(acara?.tanggal, acara?.jam_selesai, '23:59');
+    const waktuSelesaiMs = this.parseWaktuWITA(acara?.tanggal, jamSelesaiNormal, '23:59');
     const waktuBatasHadirMs = this.parseWaktuWITA(acara?.tanggal, batasHadir, '23:59');
     const statusDB = String(acara?.status || 'Aktif').trim().toLowerCase();
 
     const lewatJadwal = waktuSelesaiMs > 0 && waktuSekarangMs >= waktuSelesaiMs;
     const sudahBerakhir = statusDB === 'selesai' || lewatJadwal;
-    const lewatBatasHadir =
-      !sudahBerakhir &&
+    const punyaBatasDaringLebihAwal =
       modePendaftaran !== 'langsung' &&
       waktuBatasHadirMs > 0 &&
+      waktuSelesaiMs > 0 &&
+      waktuBatasHadirMs < waktuSelesaiMs;
+    const lewatBatasHadir =
+      !sudahBerakhir &&
+      punyaBatasDaringLebihAwal &&
       waktuSekarangMs >= waktuBatasHadirMs;
     const kuotaPenuh = !sudahBerakhir && (kuotaMaks === 0 || sisaKuota <= 0);
     const sedangBerlangsung =
@@ -157,7 +308,7 @@ export class JadwalGPMMobileService {
     if (sudahBerakhir) {
       kode = 'Selesai';
       label = lewatJadwal && statusDB === 'aktif' ? '🔒 Berakhir Otomatis' : '✓ Terlaksana / Selesai';
-      keteranganWaktu = `Ditutup ${this.normalisasiJam(acara?.jam_selesai, '14:00')} WITA`;
+      keteranganWaktu = `Ditutup ${jamSelesaiNormal} WITA`;
     } else if (kuotaPenuh) {
       kode = 'Penuh';
       label = '🚫 Kuota Habis';
@@ -165,7 +316,7 @@ export class JadwalGPMMobileService {
     } else if (lewatBatasHadir) {
       kode = 'Berlangsung';
       label = '🔄 Dialihkan ke Lokasi';
-      keteranganWaktu = `Batas daring ${batasHadir} lewat • Tutup ${this.normalisasiJam(acara?.jam_selesai, '14:00')} WITA`;
+      keteranganWaktu = `Batas daring ${batasHadir} lewat • Tutup ${jamSelesaiNormal} WITA`;
     } else if (sedangBerlangsung) {
       kode = 'Berlangsung';
       label = '🟢 Sedang Berlangsung';
@@ -197,9 +348,12 @@ export class JadwalGPMMobileService {
       bisaVerifikasiQR: !sudahBerakhir,
       sudahBerakhir,
       lewatJadwal,
+      punyaBatasDaringLebihAwal,
       lewatBatasHadir,
       batasHadir,
       waktuBatasHadirMs,
+      modePendaftaran,
+      infoModePendaftaran,
       kuotaPenuh,
       sedangBerlangsung,
       kuotaMaks,
@@ -388,12 +542,12 @@ export class JadwalGPMMobileService {
       if (rawBatas) {
         const jamBatas = this.normalisasiJam(rawBatas, '');
         const batasMs = jamBatas ? this.parseWaktuWITA(form.tanggal, jamBatas) : 0;
-        if (!batasMs || batasMs <= mulaiMs || batasMs >= selesaiMs) {
-          throw new Error(`Batas Hadir Daring harus di antara Jam Mulai (${jamMulai}) dan Jam Selesai (${jamSelesai}) WITA!`);
+        if (!batasMs || batasMs <= mulaiMs || batasMs > selesaiMs) {
+          throw new Error(`Batas Hadir Daring harus lebih dari Jam Mulai (${jamMulai}) dan maksimal sampai Jam Selesai (${jamSelesai}) WITA!`);
         }
         batasHadirValid = jamBatas;
       } else {
-        batasHadirValid = this.hitungBatasHadir({ jam_mulai: jamMulai, jam_selesai: jamSelesai });
+        batasHadirValid = jamSelesai;
       }
     }
 
@@ -405,6 +559,48 @@ export class JadwalGPMMobileService {
       kuota_maksimal: kuota,
       mode_pendaftaran: modePendaftaranValid,
       mode_penerima: modePenerimaValid
+    };
+  }
+
+  // // Modul: Validasi Ubah Kuota, Batas Hadir & Mode Pendaftaran Acara Aktif (Kabid & Superadmin)
+  validasiPengaturanAcara(
+    acara: Partial<ItemAcaraGPM>,
+    perubahan: { kuota_maksimal?: number | string; batas_hadir?: string | null; mode_pendaftaran?: string } = {}
+  ): { kuota_maksimal: number; batas_hadir: string | null; mode_pendaftaran: 'online' | 'keduanya' | 'langsung' } {
+    const kuota = parseInt(String(perubahan?.kuota_maksimal ?? acara?.kuota_maksimal ?? 0), 10);
+    if (!Number.isFinite(kuota) || kuota < 1) {
+      throw new Error('Kuota maksimal antrean minimal 1 orang.');
+    }
+
+    const jamMulai = this.normalisasiJam(acara?.jam_mulai, '08:00');
+    const jamSelesai = this.normalisasiJam(acara?.jam_selesai, '14:00');
+    const mulaiMs = this.parseWaktuWITA(acara?.tanggal, jamMulai);
+    const selesaiMs = this.parseWaktuWITA(acara?.tanggal, jamSelesai);
+
+    const modeInput = String(perubahan?.mode_pendaftaran ?? acara?.mode_pendaftaran ?? 'keduanya').toLowerCase();
+    const modePendaftaranValid = (['online', 'keduanya', 'langsung'].includes(modeInput)
+      ? modeInput
+      : 'keduanya') as 'online' | 'keduanya' | 'langsung';
+
+    let batasHadirValid: string | null = null;
+    if (modePendaftaranValid !== 'langsung') {
+      const rawBatas = String(perubahan?.batas_hadir ?? '').trim();
+      if (rawBatas) {
+        const jamBatas = this.normalisasiJam(rawBatas, '');
+        const batasMs = jamBatas ? this.parseWaktuWITA(acara?.tanggal, jamBatas) : 0;
+        if (!batasMs || (mulaiMs && batasMs <= mulaiMs) || (selesaiMs && batasMs > selesaiMs)) {
+          throw new Error(`Batas Hadir Daring harus lebih dari Jam Mulai (${jamMulai}) dan maksimal sampai Jam Selesai (${jamSelesai}) WITA!`);
+        }
+        batasHadirValid = jamBatas;
+      } else {
+        batasHadirValid = jamSelesai;
+      }
+    }
+
+    return {
+      kuota_maksimal: kuota,
+      batas_hadir: batasHadirValid,
+      mode_pendaftaran: modePendaftaranValid
     };
   }
 }

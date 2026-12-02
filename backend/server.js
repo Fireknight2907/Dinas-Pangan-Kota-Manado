@@ -8,6 +8,8 @@ const ruteInformasiPangan = require('./routes/InformasiPanganRoutes');
 const ruteHargaPangan = require('./routes/HargaPanganRoutes');
 // Rute Gerakan Pangan Murah (GPM) & Pendaftaran Antrean Barcode
 const ruteGPM = require('./routes/GPMRoutes');
+// // Modul: Rute Pejabat Penandatangan Laporan Resmi (Admin & Superadmin)
+const rutePenandatangan = require('./routes/PejabatPenandatanganRoutes');
 
 class ServerUtama {
     constructor() {
@@ -35,6 +37,8 @@ class ServerUtama {
         this.aplikasi.use('/api/harga-pangan', ruteHargaPangan);
         // Mendaftarkan rute Gerakan Pangan Murah (GPM) & Antrean
         this.aplikasi.use('/api/gpm', ruteGPM);
+        // Mendaftarkan rute Pejabat Penandatangan Laporan Resmi (Kadis & Kabid)
+        this.aplikasi.use('/api/penandatangan', rutePenandatangan);
 
         this.aplikasi.get('/', (req, res) => {
             res.json({ 

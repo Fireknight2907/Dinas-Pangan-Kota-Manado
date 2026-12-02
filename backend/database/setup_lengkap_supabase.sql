@@ -4,6 +4,7 @@
 -- ====================================================================
 
 -- 1. Hapus tabel lama yang kosong agar skema bersih dan terhindar dari bentrok kolom
+DROP TABLE IF EXISTS pejabat_penandatangan CASCADE;
 DROP TABLE IF EXISTS item_pengajuan_harga CASCADE;
 DROP TABLE IF EXISTS pengajuan_harga CASCADE;
 DROP TABLE IF EXISTS riwayat_harga_pangan CASCADE;
@@ -152,6 +153,29 @@ CREATE TABLE master_kecamatan (
     nama_kecamatan VARCHAR(100) UNIQUE NOT NULL,
     dibuat_pada TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+-- // Modul: Tabel Pejabat Penandatangan Laporan Resmi (Kadis & Kabid — Dikelola Admin & Superadmin)
+CREATE TABLE pejabat_penandatangan (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    kode_jabatan VARCHAR(20) UNIQUE NOT NULL,
+    nama_jabatan VARCHAR(180) NOT NULL,
+    nama_lengkap_gelar VARCHAR(200) NOT NULL DEFAULT '',
+    nip VARCHAR(40) NOT NULL DEFAULT '',
+    diperbarui_oleh VARCHAR(150) NOT NULL DEFAULT '',
+    dibuat_pada TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    diperbarui_pada TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_pejabat_kode_jabatan CHECK (kode_jabatan IN ('Kadis', 'Kabid'))
+);
+
+ALTER TABLE pejabat_penandatangan ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Akses pejabat_penandatangan" ON pejabat_penandatangan;
+CREATE POLICY "Akses pejabat_penandatangan" ON pejabat_penandatangan FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+GRANT SELECT, INSERT, UPDATE ON pejabat_penandatangan TO anon, authenticated;
+
+INSERT INTO pejabat_penandatangan (kode_jabatan, nama_jabatan, nama_lengkap_gelar, nip) VALUES
+('Kadis', 'Kepala Dinas Pangan Kota Manado', '', ''),
+('Kabid', 'Kepala Bidang Cadangan dan Distribusi Pangan', '', '')
+ON CONFLICT (kode_jabatan) DO NOTHING;
 
 -- 5d. Entitas 3NF Kategori, Komoditas Induk, & Pengajuan Harga Batch per Pasar (Staf -> Kabid)
 CREATE TABLE master_kategori (
@@ -475,20 +499,14 @@ DECLARE
     v_mulai   TIME := fn_parse_jam_gpm(p_jam_mulai, TIME '08:00:00');
     v_selesai TIME := fn_parse_jam_gpm(p_jam_selesai, TIME '14:00:00');
     v_batas   TIME;
-    v_durasi  INTERVAL;
 BEGIN
     IF p_batas_hadir IS NOT NULL AND TRIM(p_batas_hadir) <> '' THEN
         v_batas := fn_parse_jam_gpm(p_batas_hadir, NULL);
-        IF v_batas IS NOT NULL AND v_batas > v_mulai AND v_batas < v_selesai THEN
+        IF v_batas IS NOT NULL AND v_batas > v_mulai AND v_batas <= v_selesai THEN
             RETURN v_batas;
         END IF;
     END IF;
-    IF v_selesai <= v_mulai THEN RETURN v_selesai; END IF;
-    v_durasi := v_selesai - v_mulai;
-    IF v_durasi > INTERVAL '2 hours' THEN
-        RETURN (v_selesai - INTERVAL '2 hours')::TIME;
-    END IF;
-    RETURN (v_mulai + (v_durasi / 2))::TIME;
+    RETURN v_selesai;
 END;
 $$;
 

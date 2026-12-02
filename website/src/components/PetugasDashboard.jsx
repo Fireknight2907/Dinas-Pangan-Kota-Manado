@@ -22,6 +22,8 @@ import { berandaStafService } from '../services/BerandaStafService';
 import { berandaKabidService } from '../services/BerandaKabidService';
 import { berandaKadisService } from '../services/BerandaKadisService';
 import { berandaAdminService } from '../services/BerandaAdminService';
+// // Modul: Layanan Pejabat Penandatangan Resmi Laporan (Kadis & Kabid — Tabel Supabase)
+import { pejabatPenandatanganService } from '../services/PejabatPenandatanganService';
 import PetugasGPMManager from './PetugasGPMManager';
 import AdminMasterPasarPanel from './AdminMasterPasarPanel';
 import './PetugasDashboard.css';
@@ -187,6 +189,28 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
     status: 'Semua'
   });
 
+  // // Modul: State Menu Penandatangan Laporan Resmi (Admin & Superadmin — Sinkron Laporan Kabid & Kadis)
+  const [dataPenandatangan, setDataPenandatangan] = useState(() => pejabatPenandatanganService.buatPetaKosong());
+  const [belumMigrasiPenandatangan, setBelumMigrasiPenandatangan] = useState(false);
+  const [formPenandatangan, setFormPenandatangan] = useState(() => ({
+    Kadis: {
+      nama_lengkap_gelar: '',
+      nip: '',
+      nama_jabatan: 'Kepala Dinas Pangan Kota Manado'
+    },
+    Kabid: {
+      nama_lengkap_gelar: '',
+      nip: '',
+      nama_jabatan: 'Kepala Bidang Cadangan dan Distribusi Pangan'
+    }
+  }));
+  const [sedangSimpanPenandatangan, setSedangSimpanPenandatangan] = useState('');
+  const [pesanPenandatangan, setPesanPenandatangan] = useState({ tipe: '', teks: '' });
+
+  // // Modul: Filter Pencarian & Kategori pada Tab Harga Terbit Staf
+  const [cariHargaTerbitStaf, setCariHargaTerbitStaf] = useState('');
+  const [filterKategoriHargaTerbitStaf, setFilterKategoriHargaTerbitStaf] = useState('Semua');
+
   // State Grafik Pangan (Khusus Kadis — 100% Data Riil riwayat_harga_pangan)
   const [komoditasTren, setKomoditasTren] = useState('');
   const [periodeTren, setPeriodeTren] = useState('7hari');
@@ -200,13 +224,35 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
     kecamatan: 'Semua',
     status: 'Semua'
   });
+  // // Modul: Filter Bertingkat Laporan Harga (Sinkron Publik Harga Pangan + Generate On-Demand)
   const [filterLaporanHargaKadis, setFilterLaporanHargaKadis] = useState({
-    pasar: 'Semua',
+    pencarian: '',
     kategori: 'Semua',
-    pencarian: ''
+    kelompok: 'Semua',
+    varian: 'Semua',
+    kecamatan: 'Semua',
+    pasarTerpilih: [],
+    urutkan: 'abjad'
   });
-  const [filterLaporanHarga, setFilterLaporanHarga] = useState({ pasar: 'Semua', kategori: 'Semua', status: 'Terbit' });
-  const [cariLaporanHarga, setCariLaporanHarga] = useState('');
+  const [laporanHargaKadisSudahGenerate, setLaporanHargaKadisSudahGenerate] = useState(false);
+  const [snapshotFilterLaporanHargaKadis, setSnapshotFilterLaporanHargaKadis] = useState(null);
+  const [popoverPasarLaporanKadis, setPopoverPasarLaporanKadis] = useState(false);
+  const [cariPasarLaporanKadis, setCariPasarLaporanKadis] = useState('');
+
+  const [filterLaporanHarga, setFilterLaporanHarga] = useState({
+    pencarian: '',
+    kategori: 'Semua',
+    kelompok: 'Semua',
+    varian: 'Semua',
+    kecamatan: 'Semua',
+    pasarTerpilih: [],
+    status: 'Terbit',
+    urutkan: 'abjad'
+  });
+  const [laporanHargaSudahGenerate, setLaporanHargaSudahGenerate] = useState(false);
+  const [snapshotFilterLaporanHarga, setSnapshotFilterLaporanHarga] = useState(null);
+  const [popoverPasarLaporanKabid, setPopoverPasarLaporanKabid] = useState(false);
+  const [cariPasarLaporanKabid, setCariPasarLaporanKabid] = useState('');
   const [subTabLaporanKabid, setSubTabLaporanKabid] = useState('harga'); // 'harga' | 'gpm'
   const [periodeBerandaKabid, setPeriodeBerandaKabid] = useState('tahun_ini'); // 'bulan_ini' | 'tahun_ini' | 'semua'
   const [filterLaporanGPMKabid, setFilterLaporanGPMKabid] = useState({
@@ -320,14 +366,18 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
 
   const muatDataDashboard = async () => {
     try {
-      const [itemsRes, acaraRes, pendaftarRes, pengajuanRes, usersRes] = await Promise.all([
+      const [itemsRes, acaraRes, pendaftarRes, pengajuanRes, usersRes, penandatanganRes] = await Promise.all([
         hargaPanganService.ambilSemua(),
         gpmService.ambilSemuaAcara(),
         gpmService.ambilPendaftarAcara(),
         pengajuanHargaService.ambilSemuaPengajuan().catch(() => ({ belumMigrasi: false, data: [] })),
         (isAdmin || isKabid || isKadis)
           ? penggunaService.ambilSemuaPengguna().catch(() => [])
-          : Promise.resolve([])
+          : Promise.resolve([]),
+        pejabatPenandatanganService.ambilSemua().catch(() => ({
+          belumMigrasi: false,
+          data: pejabatPenandatanganService.buatPetaKosong()
+        }))
       ]);
 
       const items = Array.isArray(itemsRes) ? itemsRes : [];
@@ -343,6 +393,22 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
       setDaftarPendaftarGPM(listPendaftar);
       setDaftarPengajuanHarga(listPengajuan);
       setBelumMigrasiPengajuan(Boolean(pengajuanRes?.belumMigrasi));
+      if (penandatanganRes?.data) {
+        setDataPenandatangan(penandatanganRes.data);
+        setBelumMigrasiPenandatangan(Boolean(penandatanganRes.belumMigrasi));
+        setFormPenandatangan({
+          Kadis: {
+            nama_lengkap_gelar: penandatanganRes.data.Kadis?.nama_lengkap_gelar || '',
+            nip: penandatanganRes.data.Kadis?.nip || '',
+            nama_jabatan: penandatanganRes.data.Kadis?.nama_jabatan || 'Kepala Dinas Pangan Kota Manado'
+          },
+          Kabid: {
+            nama_lengkap_gelar: penandatanganRes.data.Kabid?.nama_lengkap_gelar || '',
+            nip: penandatanganRes.data.Kabid?.nip || '',
+            nama_jabatan: penandatanganRes.data.Kabid?.nama_jabatan || 'Kepala Bidang Cadangan dan Distribusi Pangan'
+          }
+        });
+      }
       if (users.length > 0 || isAdmin) {
         setDaftarPengguna(users);
       }
@@ -1620,40 +1686,77 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
     reader.readAsDataURL(file);
   };
 
-  // Cetak Dokumen PDF Resmi Anti-Blank (Isolated Iframe A4 dengan Kop Surat & Filter Aktif)
+  // // Modul: Simpan Data Pejabat Penandatangan Resmi (Admin & Superadmin -> Supabase)
+  const handleSimpanPenandatangan = async (kodeJabatan) => {
+    if (!isAdmin) return;
+    setSedangSimpanPenandatangan(kodeJabatan);
+    setPesanPenandatangan({ tipe: '', teks: '' });
+    try {
+      const tersimpan = await pejabatPenandatanganService.simpan(
+        kodeJabatan,
+        formPenandatangan[kodeJabatan],
+        userState?.nama || userState?.username || 'Admin'
+      );
+      setDataPenandatangan((prev) => ({ ...prev, [kodeJabatan]: tersimpan }));
+      setFormPenandatangan((prev) => ({
+        ...prev,
+        [kodeJabatan]: {
+          nama_lengkap_gelar: tersimpan.nama_lengkap_gelar || '',
+          nip: tersimpan.nip || '',
+          nama_jabatan: tersimpan.nama_jabatan || prev[kodeJabatan]?.nama_jabatan || ''
+        }
+      }));
+      setBelumMigrasiPenandatangan(false);
+      setPesanPenandatangan({
+        tipe: 'sukses',
+        teks: `✅ Data penandatangan ${kodeJabatan === 'Kadis' ? 'Kepala Dinas' : 'Kepala Bidang'} berhasil disimpan dan otomatis sinkron ke seluruh laporan.`
+      });
+    } catch (err) {
+      setPesanPenandatangan({
+        tipe: 'error',
+        teks: `⚠️ ${err?.message || 'Gagal menyimpan data penandatangan.'}`
+      });
+    } finally {
+      setSedangSimpanPenandatangan('');
+    }
+  };
+
+  // Cetak Dokumen PDF Resmi Anti-Blank (Isolated Iframe A4 dengan Kop Surat & Penandatangan Sistem)
   const handleCetakDokumen = (konfigurasi) => {
     if (!konfigurasi || !konfigurasi.jenis) return;
     if (konfigurasi.jenis === 'kabid-harga') {
+      const infoKabid = ambilInfoPenandatangan('Kabid');
       laporanService.cetakLaporanHargaPDF(konfigurasi.data || [], {
-        penandatangan: { nama: ambilNamaPenandatangan('Kabid') },
-        jabatanPenandatangan: 'Kepala Bidang Cadangan dan Distribusi Pangan',
+        penandatangan: { nama: infoKabid.nama, nip: infoKabid.nip },
+        jabatanPenandatangan: infoKabid.jabatan,
         filter: konfigurasi.filter || {}
       });
       return;
     }
     if (konfigurasi.jenis === 'kabid-gpm') {
+      const infoKabid = ambilInfoPenandatangan('Kabid');
       laporanService.cetakLaporanGPMPDF(konfigurasi.data || [], {
-        penandatangan: { nama: ambilNamaPenandatangan('Kabid') },
-        jabatanPenandatangan: 'Kepala Bidang Cadangan dan Distribusi Pangan',
+        penandatangan: { nama: infoKabid.nama, nip: infoKabid.nip },
+        jabatanPenandatangan: infoKabid.jabatan,
         filter: konfigurasi.filter || {}
       });
       return;
     }
     if (konfigurasi.jenis === 'kadis-gpm-semua') {
+      const infoKadis = ambilInfoPenandatangan('Kadis');
       laporanService.cetakLaporanGPMPDF(konfigurasi.data || rekapitulasiGPMList, {
-        penandatangan: { nama: ambilNamaPenandatangan('Kadis') },
-        jabatanPenandatangan: 'Kepala Dinas Pangan Kota Manado',
+        penandatangan: { nama: infoKadis.nama, nip: infoKadis.nip },
+        jabatanPenandatangan: infoKadis.jabatan,
         filter: konfigurasi.filter || { labelPeriode: 'Semua Periode' }
       });
       return;
     }
     if (konfigurasi.jenis === 'kadis-gpm-acara') {
       const targetPeran = peran === 'Kabid' ? 'Kabid' : 'Kadis';
+      const infoPejabat = ambilInfoPenandatangan(targetPeran);
       laporanService.cetakLaporanPendaftarGPMPDF(konfigurasi.acara, konfigurasi.pendaftar || [], {
-        penandatangan: { nama: ambilNamaPenandatangan(targetPeran) },
-        jabatanPenandatangan: targetPeran === 'Kabid'
-          ? 'Kepala Bidang Cadangan dan Distribusi Pangan'
-          : 'Kepala Dinas Pangan Kota Manado'
+        penandatangan: { nama: infoPejabat.nama, nip: infoPejabat.nip },
+        jabatanPenandatangan: infoPejabat.jabatan
       });
     }
   };
@@ -1701,16 +1804,9 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
     [daftarAcaraGPM]
   );
 
-  // Helper penandatangan resmi dinamis (dari profil login atau akun pejabat terdaftar di Supabase — 0% nama/NIP fiktif)
-  const ambilNamaPenandatangan = (peranTarget) => {
-    if (peran === peranTarget && userState?.nama && String(userState.nama).trim()) {
-      return String(userState.nama).trim();
-    }
-    const pejabatDB = (Array.isArray(daftarPengguna) ? daftarPengguna : []).find(
-      u => penggunaService.normalisasiPeran(u.peran) === peranTarget && u.nama && String(u.nama).trim()
-    );
-    return pejabatDB ? String(pejabatDB.nama).trim() : '';
-  };
+  // // Modul: Penandatangan Resmi Sistem (Murni dari Tabel pejabat_penandatangan Supabase — Bukan dari Username Login)
+  const ambilInfoPenandatangan = (peranTarget) =>
+    pejabatPenandatanganService.ambilUntukLaporan(dataPenandatangan, peranTarget);
 
   const rekapitulasiGPMList = listAcaraAman.map(a => {
     const pendaftarAcara = listPendaftarAman.filter(p => String(p.acara_id) === String(a.id));
@@ -2448,16 +2544,19 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 <div className="stat-number-big">{ringkasanBerandaKabid.kpi.gpmTerlaksanaPeriode}</div>
                 <div className="stat-title-label">GPM Terlaksana ({ringkasanBerandaKabid.labelPeriode})</div>
                 <div className="stat-caption-sub">
-                  Aktif: {ringkasanBerandaKabid.kpi.gpmAktifSekarang} · Total arsip: {ringkasanBerandaKabid.kpi.gpmTerlaksanaTotalArsip}
+                  Total arsip terlaksana: {ringkasanBerandaKabid.kpi.gpmTerlaksanaTotalArsip} kegiatan
                 </div>
               </div>
 
-              <div className="stat-card-white" style={{ cursor: 'pointer' }} onClick={() => { setSubTabLaporanKabid('gpm'); setMenuAktif('laporan'); }}>
-                <div className="stat-icon-square icon-blue">🎟️</div>
-                <div className="stat-number-big">{ringkasanBerandaKabid.kpi.persenSerapanPeriode}%</div>
-                <div className="stat-title-label">Serapan Kuota GPM</div>
+              {/* // Modul: Kartu KPI Agenda GPM Aktif Beranda Kabid (Menggantikan Serapan Kuota GPM) */}
+              <div className="stat-card-white" style={{ cursor: 'pointer' }} onClick={() => { setSubTabGpmTarget('daftar'); setMenuAktif('kelola-gpm'); }}>
+                <div className="stat-icon-square icon-blue">📅</div>
+                <div className="stat-number-big">{ringkasanBerandaKabid.kpi.gpmAktifSekarang}</div>
+                <div className="stat-title-label">Agenda GPM Aktif</div>
                 <div className="stat-caption-sub">
-                  {ringkasanBerandaKabid.kpi.totalHadirPeriode.toLocaleString('id-ID')} hadir dari {ringkasanBerandaKabid.kpi.totalKuotaPeriode.toLocaleString('id-ID')} kuota
+                  {ringkasanBerandaKabid.kpi.agendaGpmAktifTerdekat
+                    ? `Terdekat: ${ringkasanBerandaKabid.kpi.agendaGpmAktifTerdekat.nama_acara} (${ringkasanBerandaKabid.kpi.agendaGpmAktifTerdekat.tanggalID})`
+                    : 'Belum ada jadwal GPM aktif saat ini'}
                 </div>
               </div>
             </div>
@@ -3604,9 +3703,6 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                               </span>
                             )}
                           </div>
-                          <small className="fast-safe-note">
-                            🛡️ Harga publik tetap aman &amp; tayang sampai pengajuan disetujui Kepala Bidang.
-                          </small>
                         </div>
                         <div className="fast-submit-buttons">
                           <button
@@ -3800,83 +3896,139 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 </div>
               )}
 
-              {/* ── TAB 3: REFERENSI HARGA TERBIT SAAT INI PER PASAR ── */}
-              {subTabPengajuanStaf === 'terbit' && (
-                <div className="staf-ops-card">
-                  <div className="staf-ops-card-head">
-                    <div>
-                      <h3 className="staf-ops-card-title">🏷️ Harga Resmi Terbit di Masyarakat</h3>
-                      <p className="staf-ops-card-sub">
-                        Daftar harga yang saat ini aktif tampil di halaman publik untuk pasar pilihan Anda.
-                      </p>
-                    </div>
-                    <div style={{ minWidth: '220px' }}>
-                      <select
-                        value={formHarga.nama_pasar}
-                        onChange={(e) => handleGantiPasarPengajuan(e.target.value)}
-                        className="field-select-box"
-                      >
-                        <option value="">-- Pilih Pasar --</option>
-                        {daftarPasar.map((pasar) => (
-                          <option key={pasar} value={pasar}>{pasar}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+              {/* // Modul: Tab 3 Referensi Harga Terbit Staf (Dilengkapi Pencarian & Filter Kategori) */}
+              {subTabPengajuanStaf === 'terbit' && (() => {
+                const kataCariTerbit = cariHargaTerbitStaf.trim().toLowerCase();
+                const daftarKategoriTerbitPasar = Array.from(
+                  new Set(hargaAktifPasarDipilih.map((h) => String(h.kategori || 'Bahan Pokok').trim()).filter(Boolean))
+                ).sort((a, b) => a.localeCompare(b, 'id-ID'));
+                const hargaAktifTerfilter = hargaAktifPasarDipilih.filter((item) => {
+                  if (filterKategoriHargaTerbitStaf !== 'Semua' && String(item.kategori || 'Bahan Pokok') !== filterKategoriHargaTerbitStaf) {
+                    return false;
+                  }
+                  if (!kataCariTerbit) return true;
+                  return `${item.nama_komoditas || ''} ${item.kategori || ''} ${item.satuan || ''}`
+                    .toLowerCase()
+                    .includes(kataCariTerbit);
+                });
 
-                  {hargaAktifPasarDipilih.length === 0 ? (
-                    <div className="staf-empty-box">
-                      Belum ada komoditas berstatus Terbit untuk {formHarga.nama_pasar || 'pasar ini'}.
-                    </div>
-                  ) : (
-                    <div className="pengajuan-daftar-table-wrap">
-                      <table className="fast-entry-table">
-                        <thead>
-                          <tr>
-                            <th>Komoditas</th>
-                            <th>Kategori</th>
-                            <th>Satuan</th>
-                            <th>Harga Terbit</th>
-                            <th>Tanggal Penetapan</th>
-                            <th style={{ textAlign: 'right' }}>Aksi Cepat</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {hargaAktifPasarDipilih.map((item) => (
-                            <tr key={item.id}>
-                              <td><strong>{item.nama_komoditas}</strong></td>
-                              <td>{item.kategori || 'Bahan Pokok'}</td>
-                              <td>{formatSatuanTampil(item.satuan)}</td>
-                              <td style={{ fontWeight: 800, color: '#8b1e1e' }}>{formatRupiah(item.harga)}</td>
-                              <td>{item.tanggal_penetapan || '-'}</td>
-                              <td style={{ textAlign: 'right' }}>
-                                <button
-                                  type="button"
-                                  className="staf-mini-btn"
-                                  onClick={() => {
-                                    setJenisKomoditasTerpilih(item.kategori || 'Semua');
-                                    setFormHarga((prev) => ({
-                                      ...prev,
-                                      nama_pasar: item.nama_pasar,
-                                      nama_komoditas: item.nama_komoditas,
-                                      kategori: item.kategori || 'Bahan Pokok',
-                                      satuan: formatSatuanTampil(item.satuan),
-                                      harga: String(Math.round(Number(item.harga) || 0))
-                                    }));
-                                    setSubTabPengajuanStaf('baru');
-                                  }}
-                                >
-                                  ✏️ Ajukan Perubahan
-                                </button>
-                              </td>
-                            </tr>
+                return (
+                  <div className="staf-ops-card">
+                    <div className="staf-ops-card-head">
+                      <div>
+                        <h3 className="staf-ops-card-title">🏷️ Harga Resmi Terbit di Masyarakat</h3>
+                        <p className="staf-ops-card-sub">
+                          Menampilkan <strong>{hargaAktifTerfilter.length}</strong> dari <strong>{hargaAktifPasarDipilih.length}</strong> komoditas terbit untuk {formHarga.nama_pasar || 'pasar pilihan Anda'}.
+                        </p>
+                      </div>
+                      <div className="staf-terbit-filter-bar">
+                        <div className="staf-terbit-search-wrap">
+                          <span aria-hidden="true">🔍</span>
+                          <input
+                            type="text"
+                            value={cariHargaTerbitStaf}
+                            onChange={(e) => setCariHargaTerbitStaf(e.target.value)}
+                            placeholder="Cari komoditas terbit..."
+                            aria-label="Cari komoditas harga terbit"
+                          />
+                          {cariHargaTerbitStaf && (
+                            <button
+                              type="button"
+                              className="staf-terbit-search-clear"
+                              onClick={() => setCariHargaTerbitStaf('')}
+                              title="Hapus pencarian"
+                            >
+                              ✕
+                            </button>
+                          )}
+                        </div>
+                        <select
+                          value={filterKategoriHargaTerbitStaf}
+                          onChange={(e) => setFilterKategoriHargaTerbitStaf(e.target.value)}
+                          className="field-select-box staf-terbit-select"
+                          aria-label="Filter kategori harga terbit"
+                        >
+                          <option value="Semua">Semua Kategori ({hargaAktifPasarDipilih.length})</option>
+                          {daftarKategoriTerbitPasar.map((kat) => (
+                            <option key={kat} value={kat}>{kat}</option>
                           ))}
-                        </tbody>
-                      </table>
+                        </select>
+                        <select
+                          value={formHarga.nama_pasar}
+                          onChange={(e) => {
+                            handleGantiPasarPengajuan(e.target.value);
+                            setFilterKategoriHargaTerbitStaf('Semua');
+                          }}
+                          className="field-select-box staf-terbit-select"
+                          aria-label="Pilih pasar harga terbit"
+                        >
+                          <option value="">-- Pilih Pasar --</option>
+                          {daftarPasar.map((pasar) => (
+                            <option key={pasar} value={pasar}>{pasar}</option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
-                  )}
-                </div>
-              )}
+
+                    {hargaAktifPasarDipilih.length === 0 ? (
+                      <div className="staf-empty-box">
+                        Belum ada komoditas berstatus Terbit untuk {formHarga.nama_pasar || 'pasar ini'}.
+                      </div>
+                    ) : hargaAktifTerfilter.length === 0 ? (
+                      <div className="staf-empty-box">
+                        Tidak ditemukan komoditas yang cocok dengan pencarian &ldquo;{cariHargaTerbitStaf}&rdquo;
+                        {filterKategoriHargaTerbitStaf !== 'Semua' ? ` pada kategori ${filterKategoriHargaTerbitStaf}` : ''}.
+                      </div>
+                    ) : (
+                      <div className="pengajuan-daftar-table-wrap">
+                        <table className="fast-entry-table">
+                          <thead>
+                            <tr>
+                              <th>Komoditas</th>
+                              <th>Kategori</th>
+                              <th>Satuan</th>
+                              <th>Harga Terbit</th>
+                              <th>Tanggal Penetapan</th>
+                              <th style={{ textAlign: 'right' }}>Aksi Cepat</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {hargaAktifTerfilter.map((item) => (
+                              <tr key={item.id}>
+                                <td><strong>{item.nama_komoditas}</strong></td>
+                                <td>{item.kategori || 'Bahan Pokok'}</td>
+                                <td>{formatSatuanTampil(item.satuan)}</td>
+                                <td style={{ fontWeight: 800, color: '#8b1e1e' }}>{formatRupiah(item.harga)}</td>
+                                <td>{item.tanggal_penetapan || '-'}</td>
+                                <td style={{ textAlign: 'right' }}>
+                                  <button
+                                    type="button"
+                                    className="staf-mini-btn"
+                                    onClick={() => {
+                                      setJenisKomoditasTerpilih(item.kategori || 'Semua');
+                                      setFormHarga((prev) => ({
+                                        ...prev,
+                                        nama_pasar: item.nama_pasar,
+                                        nama_komoditas: item.nama_komoditas,
+                                        kategori: item.kategori || 'Bahan Pokok',
+                                        satuan: formatSatuanTampil(item.satuan),
+                                        harga: String(Math.round(Number(item.harga) || 0))
+                                      }));
+                                      setSubTabPengajuanStaf('baru');
+                                    }}
+                                  >
+                                    ✏️ Ajukan Perubahan
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           );
         })()}
@@ -4496,6 +4648,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 token={penggunaService.ambilToken()}
                 pengguna={userState}
                 subTabAwal={subTabGpmTarget}
+                penandatanganKabid={ambilInfoPenandatangan('Kabid')}
               />
             </div>
           </div>
@@ -4613,11 +4766,10 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                         <div>
                           <h3 style={{ margin: '0 0 4px 0', fontSize: '1.02rem', color: '#8b1e1e' }}>{gpm.nama_acara}</h3>
                           <p style={{ margin: 0, fontSize: '0.84rem', color: '#475569' }}>📍 {gpm.lokasi} (Kec. {gpm.kecamatan})</p>
-                          {gpm.mode_pendaftaran !== 'langsung' && gpm.batas_hadir && (
-                            <p style={{ margin: '3px 0 0 0', fontSize: '0.76rem', color: '#991b1b', fontWeight: 700 }}>
-                              ⏱️ Batas Hadir Daring: {gpm.batas_hadir} WITA
-                            </p>
-                          )}
+                          <p style={{ margin: '3px 0 0 0', fontSize: '0.75rem', color: '#334155', fontWeight: 600 }}>
+                            {jadwalGPMService.ambilInfoModePendaftaran(gpm.mode_pendaftaran).labelRingkas}
+                            {gpm.mode_pendaftaran !== 'langsung' && gpm.batas_hadir ? ` · ⏱️ Batas Daring: ${gpm.batas_hadir} WITA` : ''}
+                          </p>
                         </div>
 
                         <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '8px' }}>
@@ -4646,11 +4798,25 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                           </div>
                         </div>
 
+                        {/* // Modul: Chip Komoditas Rapi di Menu Cek GPM Admin & Superadmin */}
                         <div style={{ fontSize: '0.8rem', flex: 1 }}>
                           <strong>🌾 Komoditas Disediakan:</strong>
-                          <div style={{ marginTop: '3px', color: '#475569', lineHeight: 1.4 }}>
-                            {gpm.komoditas_tersedia || '-'}
-                          </div>
+                          {(() => {
+                            const listKom = jadwalGPMService.uraiDaftarKomoditas(gpm.komoditas_tersedia);
+                            if (listKom.length === 0) {
+                              return <div style={{ marginTop: '3px', color: '#94a3b8' }}>-</div>;
+                            }
+                            const tampil = listKom.slice(0, 5);
+                            const sisa = listKom.length - tampil.length;
+                            return (
+                              <div className="laporan-mini-comm-chips">
+                                {tampil.map((k, i) => (
+                                  <span key={i} className="laporan-mini-comm-chip">{k.nama}</span>
+                                ))}
+                                {sisa > 0 && <span className="laporan-mini-comm-more">+{sisa} lainnya</span>}
+                              </div>
+                            );
+                          })()}
                         </div>
 
                         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
@@ -4666,7 +4832,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                             type="button"
                             className="kabid-btn-excel"
                             style={{ flex: '1 1 140px', padding: '9px 12px', fontSize: '0.8rem' }}
-                            onClick={() => gpmService.eksporKeExcel(gpm, pendaftarAcara, { nama: ambilNamaPenandatangan('Kadis') })}
+                            onClick={() => gpmService.eksporKeExcel(gpm, pendaftarAcara, ambilInfoPenandatangan('Kadis'))}
                           >
                             📊 Excel (.xlsx)
                           </button>
@@ -4681,19 +4847,116 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
         })()}
 
         {/* ─────────────────────────────────────────────
-            14. VIEW 6: LAPORAN KHUSUS BIDANG (KABID & SUPERADMIN — HARGA PANGAN & GPM, EXCEL .xlsx + PDF A4)
+            14. VIEW 6: LAPORAN KHUSUS BIDANG (KABID & SUPERADMIN — FILTER BERTINGKAT PUBLIK + GENERATE ON-DEMAND)
             ───────────────────────────────────────────── */}
         {menuAktif === 'laporan' && isKabid && (() => {
-          const kataCariLap = cariLaporanHarga.trim().toLowerCase();
-          const daftarLaporanTerfilter = daftarHarga.filter((h) => {
-            if (filterLaporanHarga.pasar !== 'Semua' && h.nama_pasar !== filterLaporanHarga.pasar) return false;
-            if (filterLaporanHarga.kategori !== 'Semua' && h.kategori !== filterLaporanHarga.kategori) return false;
-            if (filterLaporanHarga.status !== 'Semua' && (h.status || 'Terbit') !== filterLaporanHarga.status) return false;
-            if (kataCariLap && !`${h.nama_komoditas || ''} ${h.nama_pasar || ''} ${h.kategori || ''}`.toLowerCase().includes(kataCariLap)) {
+          // // Modul: Mesin Filter Bertingkat Laporan Harga Kabid & Superadmin (OOP AnalisisHargaService + LaporanService)
+          const petaMasterLap = analisisHargaService.buatPetaMasterKomoditas(daftarMasterKomoditas);
+          const petaPasarKecLap = analisisHargaService.buatPetaPasarKeKecamatan(daftarPasarLengkap);
+          const sumberStatusKabid = daftarHarga.filter((h) => {
+            if (!h) return false;
+            if (filterLaporanHarga.status !== 'Semua' && String(h.status || 'Terbit').toLowerCase() !== filterLaporanHarga.status.toLowerCase()) {
               return false;
             }
             return true;
           });
+
+          const daftarKecLapKabid = analisisHargaService.ekstrakDaftarKecamatanAktif(sumberStatusKabid, daftarPasarLengkap);
+          const daftarPasarDiKecKabid = analisisHargaService.ekstrakPasarDiKecamatan(
+            sumberStatusKabid,
+            daftarPasarLengkap,
+            filterLaporanHarga.kecamatan
+          );
+          const daftarPasarPopoverKabid = cariPasarLaporanKabid.trim()
+            ? daftarPasarDiKecKabid.filter((p) =>
+                `${p.nama_pasar} ${p.kecamatan}`.toLowerCase().includes(cariPasarLaporanKabid.trim().toLowerCase())
+              )
+            : daftarPasarDiKecKabid;
+
+          const statKategoriKabid = analisisHargaService.hitungStatistikKategori(
+            sumberStatusKabid,
+            filterLaporanHarga.pasarTerpilih,
+            'semua-pasar',
+            filterLaporanHarga.kecamatan,
+            petaPasarKecLap
+          );
+          const daftarKelompokKabid = analisisHargaService.ekstrakKelompokInduk(sumberStatusKabid, {
+            kategori: filterLaporanHarga.kategori,
+            kecamatanAktif: filterLaporanHarga.kecamatan,
+            pasarTerpilih: filterLaporanHarga.pasarTerpilih,
+            petaMaster: petaMasterLap,
+            petaPasarKecamatan: petaPasarKecLap
+          });
+          const daftarVarianKabid = analisisHargaService.ekstrakSubVarian(sumberStatusKabid, {
+            kategori: filterLaporanHarga.kategori,
+            kelompokAktif: filterLaporanHarga.kelompok,
+            kecamatanAktif: filterLaporanHarga.kecamatan,
+            pasarTerpilih: filterLaporanHarga.pasarTerpilih,
+            petaMaster: petaMasterLap,
+            petaPasarKecamatan: petaPasarKecLap
+          });
+
+          const kandidatLaporanHarga = laporanService.saringDanUrutkanLaporanHarga(daftarHarga, filterLaporanHarga, {
+            petaMaster: petaMasterLap,
+            petaPasarKecamatan: petaPasarKecLap
+          });
+
+          const filterAktifUntukTampil = laporanHargaSudahGenerate && snapshotFilterLaporanHarga
+            ? snapshotFilterLaporanHarga
+            : null;
+          const daftarLaporanTerfilter = filterAktifUntukTampil
+            ? laporanService.saringDanUrutkanLaporanHarga(daftarHarga, filterAktifUntukTampil, {
+                petaMaster: petaMasterLap,
+                petaPasarKecamatan: petaPasarKecLap
+              })
+            : [];
+
+          const filterHargaBerubahSetelahGenerate = Boolean(
+            laporanHargaSudahGenerate &&
+            snapshotFilterLaporanHarga &&
+            JSON.stringify(filterLaporanHarga) !== JSON.stringify(snapshotFilterLaporanHarga)
+          );
+
+          const labelPasarBtnKabid =
+            filterLaporanHarga.pasarTerpilih.length === 0
+              ? filterLaporanHarga.kecamatan === 'Semua'
+                ? `Semua Pasar (${daftarPasarDiKecKabid.length})`
+                : `Semua Pasar di Kec. ${filterLaporanHarga.kecamatan} (${daftarPasarDiKecKabid.length})`
+              : filterLaporanHarga.pasarTerpilih.length === 1
+                ? filterLaporanHarga.pasarTerpilih[0]
+                : `${filterLaporanHarga.pasarTerpilih.length} Pasar Dipilih`;
+
+          const varianDipilihObjKabid = daftarVarianKabid.find((v) => v.kunci === filterLaporanHarga.varian);
+          const ringkasanFilterAktifKabid = filterAktifUntukTampil
+            ? laporanService.bangunRingkasanFilterHarga(filterAktifUntukTampil)
+            : null;
+
+          const handleGenerateLaporanHargaKabid = () => {
+            setPopoverPasarLaporanKabid(false);
+            setSnapshotFilterLaporanHarga({
+              ...filterLaporanHarga,
+              pasarTerpilih: [...filterLaporanHarga.pasarTerpilih],
+              labelVarian: varianDipilihObjKabid?.nama_komoditas || ''
+            });
+            setLaporanHargaSudahGenerate(true);
+          };
+
+          const handleResetLaporanHargaKabid = () => {
+            setPopoverPasarLaporanKabid(false);
+            setCariPasarLaporanKabid('');
+            setFilterLaporanHarga({
+              pencarian: '',
+              kategori: 'Semua',
+              kelompok: 'Semua',
+              varian: 'Semua',
+              kecamatan: 'Semua',
+              pasarTerpilih: [],
+              status: 'Terbit',
+              urutkan: 'abjad'
+            });
+            setLaporanHargaSudahGenerate(false);
+            setSnapshotFilterLaporanHarga(null);
+          };
 
           const totalHargaTerbitLap = daftarLaporanTerfilter.filter((h) => String(h.status || '').toLowerCase() === 'terbit').length;
           const totalHargaDraftLap = daftarLaporanTerfilter.length - totalHargaTerbitLap;
@@ -4714,16 +4977,13 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
           const totalDaftarGpmLap = daftarGpmTerfilter.reduce((acc, g) => acc + (Number(g.terdaftar) || 0), 0);
           const totalHadirGpmLap = daftarGpmTerfilter.reduce((acc, g) => acc + (Number(g.terlayani) || 0), 0);
           const persenSerapanGpmLap = totalKuotaGpmLap > 0 ? ((totalHadirGpmLap / totalKuotaGpmLap) * 100).toFixed(1) : '0.0';
-          const namaPenandatanganKabid = ambilNamaPenandatangan('Kabid');
+          const infoPenandatanganKabid = ambilInfoPenandatangan('Kabid');
 
           return (
             <div className="dashboard-page-container" id="area-laporan-resmi">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
                 <div>
-                  <h1 className="dashboard-main-heading">📑 Laporan Resmi Bidang Cadangan &amp; Distribusi Pangan</h1>
-                  <p className="dashboard-main-subheading">
-                    Unduh Microsoft Excel resmi (<code>.xlsx</code>) berformat kedinasan atau cetak PDF A4 langsung dari data riil basis data Supabase.
-                  </p>
+                  <h1 className="dashboard-main-heading" style={{ marginBottom: 0 }}>📑 Laporan Resmi Bidang Cadangan &amp; Distribusi Pangan</h1>
                 </div>
 
                 <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
@@ -4731,11 +4991,12 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                     <>
                       <button
                         type="button"
-                        disabled={daftarLaporanTerfilter.length === 0}
+                        disabled={!laporanHargaSudahGenerate || daftarLaporanTerfilter.length === 0}
                         onClick={() =>
                           laporanService.eksporLaporanHargaExcel(daftarLaporanTerfilter, {
-                            penandatangan: { nama: namaPenandatanganKabid },
-                            filter: { ...filterLaporanHarga, pencarian: cariLaporanHarga }
+                            penandatangan: { nama: infoPenandatanganKabid.nama, nip: infoPenandatanganKabid.nip },
+                            jabatanPenandatangan: infoPenandatanganKabid.jabatan,
+                            filter: filterAktifUntukTampil || filterLaporanHarga
                           })
                         }
                         className="kabid-btn-excel"
@@ -4744,12 +5005,12 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                       </button>
                       <button
                         type="button"
-                        disabled={daftarLaporanTerfilter.length === 0}
+                        disabled={!laporanHargaSudahGenerate || daftarLaporanTerfilter.length === 0}
                         onClick={() =>
                           handleCetakDokumen({
                             jenis: 'kabid-harga',
                             data: daftarLaporanTerfilter,
-                            filter: { ...filterLaporanHarga, pencarian: cariLaporanHarga }
+                            filter: filterAktifUntukTampil || filterLaporanHarga
                           })
                         }
                         className="kabid-btn-pdf"
@@ -4764,8 +5025,8 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                         disabled={daftarGpmTerfilter.length === 0}
                         onClick={() =>
                           laporanService.eksporLaporanGPMExcel(daftarGpmTerfilter, {
-                            penandatangan: { nama: namaPenandatanganKabid },
-                            jabatanPenandatangan: 'Kepala Bidang Cadangan dan Distribusi Pangan',
+                            penandatangan: { nama: infoPenandatanganKabid.nama, nip: infoPenandatanganKabid.nip },
+                            jabatanPenandatangan: infoPenandatanganKabid.jabatan,
                             filter: { ...filterLaporanGPMKabid, labelPeriode: labelPeriodeGPM }
                           })
                         }
@@ -4812,137 +5073,383 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
 
               {subTabLaporanKabid === 'harga' ? (
                 <>
-                  {/* Filter Laporan Harga */}
-                  <div style={{ background: '#ffffff', padding: '14px 18px', borderRadius: '10px', border: '1px solid #e2e8f0', marginBottom: '14px', display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-                    <input
-                      type="text"
-                      value={cariLaporanHarga}
-                      onChange={(e) => setCariLaporanHarga(e.target.value)}
-                      placeholder="🔍 Cari komoditas..."
-                      className="verif-filter-input"
-                    />
-                    <select
-                      value={filterLaporanHarga.pasar}
-                      onChange={(e) => setFilterLaporanHarga(p => ({ ...p, pasar: e.target.value }))}
-                      className="verif-filter-select"
-                    >
-                      <option value="Semua">📍 Semua Pasar</option>
-                      {Array.from(new Set(daftarHarga.map(h => h.nama_pasar).filter(Boolean))).sort().map(p => (
-                        <option key={p} value={p}>{p}</option>
-                      ))}
-                    </select>
-                    <select
-                      value={filterLaporanHarga.kategori}
-                      onChange={(e) => setFilterLaporanHarga(p => ({ ...p, kategori: e.target.value }))}
-                      className="verif-filter-select"
-                    >
-                      <option value="Semua">📦 Semua Kategori</option>
-                      {Array.from(new Set(daftarHarga.map(h => h.kategori).filter(Boolean))).sort().map(k => (
-                        <option key={k} value={k}>{k}</option>
-                      ))}
-                    </select>
-                    <select
-                      value={filterLaporanHarga.status}
-                      onChange={(e) => setFilterLaporanHarga(p => ({ ...p, status: e.target.value }))}
-                      className="verif-filter-select"
-                    >
-                      <option value="Semua">🔖 Semua Status</option>
-                      <option value="Terbit">Terbit</option>
-                      <option value="Draft">Draf</option>
-                    </select>
-                    <span style={{ fontSize: '0.82rem', color: '#64748b', marginLeft: 'auto' }}>
-                      Menampilkan <strong>{daftarLaporanTerfilter.length}</strong> dari {daftarHarga.length} data
-                    </span>
-                  </div>
-
-                  {/* Strip Ringkasan Statistik Laporan Harga */}
-                  <div className="kabid-summary-strip">
-                    <div className="kabid-summary-chip">
-                      <span>Total Data Terfilter</span>
-                      <strong>{daftarLaporanTerfilter.length} Komoditas</strong>
-                    </div>
-                    <div className="kabid-summary-chip">
-                      <span>Terbit (Publik)</span>
-                      <strong style={{ color: '#166534' }}>{totalHargaTerbitLap} Data</strong>
-                    </div>
-                    <div className="kabid-summary-chip">
-                      <span>Draf / Menunggu</span>
-                      <strong style={{ color: '#b45309' }}>{totalHargaDraftLap} Data</strong>
-                    </div>
-                    <div className="kabid-summary-chip">
-                      <span>Rata-Rata Harga</span>
-                      <strong style={{ color: '#8b1e1e' }}>{formatRupiah(rataHargaLap)}</strong>
-                    </div>
-                  </div>
-
-                  {/* Pratinjau Dokumen Resmi Harga Pangan */}
-                  <div style={{ background: '#ffffff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
-                    <div style={{ borderBottom: '2px solid #8b1e1e', paddingBottom: '14px', marginBottom: '18px', textAlign: 'center' }}>
-                      <h3 style={{ margin: 0, color: '#8b1e1e', letterSpacing: '0.5px' }}>PEMERINTAH KOTA MANADO — DINAS PANGAN</h3>
-                      <h4 style={{ margin: '4px 0 0 0', fontWeight: 600, color: '#334155' }}>BIDANG CADANGAN DAN DISTRIBUSI PANGAN</h4>
-                      <p style={{ margin: '4px 0 0 0', fontSize: '0.82rem', color: '#64748b' }}>
-                        Laporan Berkala Pemantauan Harga Bahan Pokok &amp; Komoditas Pangan Pasar Tradisional
-                      </p>
-                    </div>
-
-                    {daftarLaporanTerfilter.length === 0 ? (
-                      <div className="staf-empty-box">
-                        Tidak ada data harga pangan sesuai filter yang dipilih. Ubah filter di atas untuk menampilkan data.
+                  {/* // Modul: Panel Filter Laporan Harga Bertingkat (Seragam Filter Publik Harga Pangan) */}
+                  <div className="laporan-cascade-card">
+                    <div className="laporan-cascade-search-row">
+                      <div className="laporan-search-box">
+                        <span>🔍</span>
+                        <input
+                          type="text"
+                          value={filterLaporanHarga.pencarian}
+                          onChange={(e) => setFilterLaporanHarga((p) => ({ ...p, pencarian: e.target.value }))}
+                          placeholder="Cari komoditas, varian, sinonim lokal (beras, rica, goroho, bahu)..."
+                        />
+                        {filterLaporanHarga.pencarian && (
+                          <button
+                            type="button"
+                            className="laporan-search-clear"
+                            onClick={() => setFilterLaporanHarga((p) => ({ ...p, pencarian: '' }))}
+                          >
+                            ✕
+                          </button>
+                        )}
                       </div>
-                    ) : (
-                      <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '24px', fontSize: '0.87rem', minWidth: '640px' }}>
-                          <thead>
-                            <tr style={{ background: '#f1f5f9', borderBottom: '2px solid #cbd5e1', textAlign: 'left' }}>
-                              <th style={{ padding: '10px' }}>No.</th>
-                              <th style={{ padding: '10px' }}>Nama Komoditas</th>
-                              <th style={{ padding: '10px' }}>Kategori</th>
-                              <th style={{ padding: '10px' }}>Nama Pasar</th>
-                              <th style={{ padding: '10px' }}>Tanggal</th>
-                              <th style={{ padding: '10px' }}>Harga Acuan</th>
-                              <th style={{ padding: '10px' }}>Status</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {daftarLaporanTerfilter.map((h, idx) => (
-                              <tr key={h.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
-                                <td style={{ padding: '10px' }}>{idx + 1}</td>
-                                <td style={{ padding: '10px', fontWeight: 700 }}>{h.nama_komoditas}</td>
-                                <td style={{ padding: '10px' }}>{h.kategori}</td>
-                                <td style={{ padding: '10px' }}>{h.nama_pasar}</td>
-                                <td style={{ padding: '10px', fontSize: '0.82rem', color: '#475569' }}>{h.tanggal_penetapan || '-'}</td>
-                                <td style={{ padding: '10px', fontWeight: 800, color: '#8b1e1e' }}>{formatRupiah(h.harga)} / {formatSatuanTampil(h.satuan)}</td>
-                                <td style={{ padding: '10px' }}>
-                                  <span style={{
-                                    padding: '3px 8px',
-                                    borderRadius: '4px',
-                                    fontSize: '0.72rem',
-                                    fontWeight: 700,
-                                    background: (h.status || '').toLowerCase() === 'draft' ? '#fef3c7' : '#dcfce7',
-                                    color: (h.status || '').toLowerCase() === 'draft' ? '#92400e' : '#166534'
-                                  }}>
-                                    {(h.status || '').toLowerCase() === 'draft' ? 'Draf' : (h.status || 'Terbit')}
-                                  </span>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
 
-                    <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end', textAlign: 'center' }}>
-                      <div style={{ width: '280px' }}>
-                        <div>Manado, {new Date().toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', day: 'numeric', month: 'long', year: 'numeric' })}</div>
-                        <div style={{ fontWeight: 800, marginTop: '4px' }}>Kepala Bidang Cadangan &amp; Distribusi Pangan</div>
-                        <div style={{ height: '64px' }}></div>
-                        <div style={{ fontWeight: 800, textDecoration: 'underline' }}>
-                          {namaPenandatanganKabid || '( ........................................ )'}
+                      <select
+                        value={filterLaporanHarga.status}
+                        onChange={(e) => setFilterLaporanHarga((p) => ({ ...p, status: e.target.value }))}
+                        className="laporan-top-select"
+                        aria-label="Filter status verifikasi laporan"
+                      >
+                        <option value="Terbit">✅ Status: Terbit (Publik)</option>
+                        <option value="Draft">📝 Status: Draf / Menunggu</option>
+                        <option value="Semua">🔖 Semua Status</option>
+                      </select>
+
+                      <select
+                        value={filterLaporanHarga.urutkan}
+                        onChange={(e) => setFilterLaporanHarga((p) => ({ ...p, urutkan: e.target.value }))}
+                        className="laporan-top-select"
+                        aria-label="Urutkan hasil laporan"
+                      >
+                        <option value="abjad">🔤 Urutkan: Komoditas (A–Z)</option>
+                        <option value="termurah">⬇️ Urutkan: Termurah → Termahal</option>
+                        <option value="termahal">⬆️ Urutkan: Termahal → Termurah</option>
+                      </select>
+                    </div>
+
+                    <div className="laporan-cascade-grid-two">
+                      {/* Grup Kiri: 3-Level Komoditas (Kategori -> Kelompok -> Jenis/Varian) */}
+                      <div className="laporan-cascade-box">
+                        <div className="laporan-cascade-box-head">
+                          <span>🌾 Filter Komoditas Bertingkat</span>
+                          <small>Kategori → Kelompok → Jenis / Varian</small>
                         </div>
-                        <div style={{ fontSize: '0.8rem', color: '#64748b' }}>NIP. ........................................</div>
+                        <div className="laporan-cascade-3col">
+                          <div className="laporan-cfield">
+                            <label>1. Kategori</label>
+                            <select
+                              value={filterLaporanHarga.kategori}
+                              onChange={(e) =>
+                                setFilterLaporanHarga((p) => ({
+                                  ...p,
+                                  kategori: e.target.value,
+                                  kelompok: 'Semua',
+                                  varian: 'Semua'
+                                }))
+                              }
+                            >
+                              {['Semua', 'Bahan Pokok', 'Hewani', 'Sayuran', 'Buah', 'Lainnya'].map((kat) => (
+                                <option key={kat} value={kat}>
+                                  {kat === 'Semua' ? 'Semua Kategori' : kat} ({statKategoriKabid[kat] ?? 0})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div className="laporan-cfield">
+                            <label>2. Kelompok Pangan</label>
+                            <select
+                              value={filterLaporanHarga.kelompok}
+                              disabled={daftarKelompokKabid.length === 0}
+                              onChange={(e) =>
+                                setFilterLaporanHarga((p) => ({
+                                  ...p,
+                                  kelompok: e.target.value,
+                                  varian: 'Semua'
+                                }))
+                              }
+                            >
+                              <option value="Semua">Semua Kelompok ({daftarKelompokKabid.length})</option>
+                              {daftarKelompokKabid.map((k) => (
+                                <option key={k.kelompok} value={k.kelompok}>
+                                  {k.kelompok} ({k.jumlahVarian} jenis)
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div className="laporan-cfield">
+                            <label>3. Jenis / Varian</label>
+                            <select
+                              value={filterLaporanHarga.varian}
+                              disabled={daftarVarianKabid.length === 0}
+                              onChange={(e) => setFilterLaporanHarga((p) => ({ ...p, varian: e.target.value }))}
+                            >
+                              <option value="Semua">Semua Jenis ({daftarVarianKabid.length})</option>
+                              {daftarVarianKabid.map((v) => (
+                                <option key={v.kunci} value={v.kunci}>
+                                  {v.nama_komoditas}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Grup Kanan: 2-Level Wilayah (Kecamatan -> Multi-Select Pasar) */}
+                      <div className="laporan-cascade-box">
+                        <div className="laporan-cascade-box-head">
+                          <span>📍 Filter Wilayah Bertingkat</span>
+                          <small>Kecamatan → Pasar Pantauan</small>
+                        </div>
+                        <div className="laporan-cascade-2col">
+                          <div className="laporan-cfield">
+                            <label>1. Kecamatan</label>
+                            <select
+                              value={filterLaporanHarga.kecamatan}
+                              onChange={(e) => {
+                                setCariPasarLaporanKabid('');
+                                setFilterLaporanHarga((p) => ({
+                                  ...p,
+                                  kecamatan: e.target.value,
+                                  pasarTerpilih: []
+                                }));
+                              }}
+                            >
+                              <option value="Semua">🏘️ Semua Kecamatan ({daftarKecLapKabid.length})</option>
+                              {daftarKecLapKabid.map((k) => (
+                                <option key={k.kecamatan} value={k.kecamatan}>
+                                  Kec. {k.kecamatan} ({k.jumlahPasar} pasar)
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div className="laporan-cfield" style={{ position: 'relative' }}>
+                            <label>2. Pasar {filterLaporanHarga.kecamatan !== 'Semua' ? `(Kec. ${filterLaporanHarga.kecamatan})` : ''}</label>
+                            <button
+                              type="button"
+                              className={`laporan-market-trigger ${filterLaporanHarga.pasarTerpilih.length > 0 ? 'has-pick' : ''}`}
+                              onClick={() => setPopoverPasarLaporanKabid((v) => !v)}
+                            >
+                              <span>🏪 {labelPasarBtnKabid}</span>
+                              <span>{popoverPasarLaporanKabid ? '▲' : '▼'}</span>
+                            </button>
+
+                            {popoverPasarLaporanKabid && (
+                              <div className="laporan-market-popover">
+                                <div className="laporan-mp-head">
+                                  <strong>Pilih Pasar ({daftarPasarDiKecKabid.length})</strong>
+                                  <div style={{ display: 'flex', gap: '8px' }}>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setFilterLaporanHarga((p) => ({
+                                          ...p,
+                                          pasarTerpilih: daftarPasarDiKecKabid.map((x) => x.nama_pasar)
+                                        }))
+                                      }
+                                    >
+                                      Semua
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setFilterLaporanHarga((p) => ({ ...p, pasarTerpilih: [] }))}
+                                    >
+                                      Reset
+                                    </button>
+                                  </div>
+                                </div>
+                                {daftarPasarDiKecKabid.length > 5 && (
+                                  <input
+                                    type="text"
+                                    className="laporan-mp-search"
+                                    placeholder="🔍 Cari pasar..."
+                                    value={cariPasarLaporanKabid}
+                                    onChange={(e) => setCariPasarLaporanKabid(e.target.value)}
+                                  />
+                                )}
+                                <div className="laporan-mp-list">
+                                  {daftarPasarPopoverKabid.map((p) => {
+                                    const dicentang = filterLaporanHarga.pasarTerpilih.includes(p.nama_pasar);
+                                    return (
+                                      <label key={p.nama_pasar} className={`laporan-mp-item ${dicentang ? 'is-checked' : ''}`}>
+                                        <input
+                                          type="checkbox"
+                                          checked={dicentang}
+                                          onChange={() =>
+                                            setFilterLaporanHarga((prev) => ({
+                                              ...prev,
+                                              pasarTerpilih: prev.pasarTerpilih.includes(p.nama_pasar)
+                                                ? prev.pasarTerpilih.filter((x) => x !== p.nama_pasar)
+                                                : [...prev.pasarTerpilih, p.nama_pasar]
+                                            }))
+                                          }
+                                        />
+                                        <span>
+                                          {p.nama_pasar}
+                                          {filterLaporanHarga.kecamatan === 'Semua' && p.kecamatan ? (
+                                            <small style={{ display: 'block', color: '#64748b', fontSize: '0.7rem' }}>Kec. {p.kecamatan}</small>
+                                          ) : null}
+                                        </span>
+                                      </label>
+                                    );
+                                  })}
+                                </div>
+                                <button
+                                  type="button"
+                                  className="laporan-mp-done"
+                                  onClick={() => setPopoverPasarLaporanKabid(false)}
+                                >
+                                  ✓ Selesai Pilih Pasar
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Baris Aksi Generate & Reset Laporan */}
+                    <div className="laporan-generate-bar">
+                      <div className="laporan-generate-hint">
+                        {filterHargaBerubahSetelahGenerate ? (
+                          <span style={{ color: '#b45309', fontWeight: 700 }}>
+                            ⚠️ Filter telah berubah ({kandidatLaporanHarga.length} data cocok) — klik <strong>Perbarui Laporan</strong> untuk memperbarui pratinjau.
+                          </span>
+                        ) : (
+                          <span>
+                            Estimasi data cocok dengan filter saat ini: <strong>{kandidatLaporanHarga.length}</strong> dari {daftarHarga.length} total data.
+                          </span>
+                        )}
+                      </div>
+                      <div className="laporan-generate-btns">
+                        <button
+                          type="button"
+                          className="laporan-btn-reset"
+                          onClick={handleResetLaporanHargaKabid}
+                        >
+                          ↺ Atur Ulang &amp; Kosongkan
+                        </button>
+                        <button
+                          type="button"
+                          className="laporan-btn-generate"
+                          onClick={handleGenerateLaporanHargaKabid}
+                        >
+                          {laporanHargaSudahGenerate
+                            ? `🔄 Perbarui Laporan (${kandidatLaporanHarga.length} Data)`
+                            : `⚡ Generate Laporan (${kandidatLaporanHarga.length} Data)`}
+                        </button>
                       </div>
                     </div>
                   </div>
+
+                  {/* Kondisi Awal Kosong Sebelum Klik Generate Laporan */}
+                  {!laporanHargaSudahGenerate ? (
+                    <div className="laporan-empty-prompt-card">
+                      <div className="laporan-empty-prompt-icon">📑</div>
+                      <h3>Pratinjau Laporan Belum Dibuat</h3>
+                      <p>
+                        Agar tampilan tetap ringkas dan tidak membingungkan, silakan tentukan filter <strong>Komoditas</strong> (Kategori → Kelompok → Jenis) dan <strong>Wilayah</strong> (Kecamatan → Pasar) di atas terlebih dahulu, lalu klik <strong>⚡ Generate Laporan</strong>.
+                      </p>
+                      <button
+                        type="button"
+                        className="laporan-btn-generate"
+                        onClick={handleGenerateLaporanHargaKabid}
+                      >
+                        ⚡ Generate Laporan Sekarang ({kandidatLaporanHarga.length} Data)
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      {/* Strip Ringkasan Statistik Laporan Harga */}
+                      <div className="kabid-summary-strip">
+                        <div className="kabid-summary-chip">
+                          <span>Total Data Digenerate</span>
+                          <strong>{daftarLaporanTerfilter.length} Komoditas</strong>
+                        </div>
+                        <div className="kabid-summary-chip">
+                          <span>Terbit (Publik)</span>
+                          <strong style={{ color: '#166534' }}>{totalHargaTerbitLap} Data</strong>
+                        </div>
+                        <div className="kabid-summary-chip">
+                          <span>Draf / Menunggu</span>
+                          <strong style={{ color: '#b45309' }}>{totalHargaDraftLap} Data</strong>
+                        </div>
+                        <div className="kabid-summary-chip">
+                          <span>Rata-Rata Harga</span>
+                          <strong style={{ color: '#8b1e1e' }}>{formatRupiah(rataHargaLap)}</strong>
+                        </div>
+                      </div>
+
+                      {/* Pratinjau Dokumen Resmi Harga Pangan */}
+                      <div style={{ background: '#ffffff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
+                        <div style={{ borderBottom: '2px solid #8b1e1e', paddingBottom: '14px', marginBottom: '18px', textAlign: 'center' }}>
+                          <h3 style={{ margin: 0, color: '#8b1e1e', letterSpacing: '0.5px' }}>PEMERINTAH KOTA MANADO — DINAS PANGAN</h3>
+                          <h4 style={{ margin: '4px 0 0 0', fontWeight: 600, color: '#334155' }}>BIDANG CADANGAN DAN DISTRIBUSI PANGAN</h4>
+                          <p style={{ margin: '4px 0 0 0', fontSize: '0.82rem', color: '#64748b' }}>
+                            Laporan Berkala Pemantauan Harga Bahan Pokok &amp; Komoditas Pangan Pasar Tradisional
+                          </p>
+                          {ringkasanFilterAktifKabid && (
+                            <p style={{ margin: '6px 0 0 0', fontSize: '0.78rem', color: '#475569', fontWeight: 600 }}>
+                              Wilayah: {ringkasanFilterAktifKabid.wilayahLabel} · Komoditas: {ringkasanFilterAktifKabid.komoditasLabel} · Status: {ringkasanFilterAktifKabid.statusLabel}
+                            </p>
+                          )}
+                        </div>
+
+                        {daftarLaporanTerfilter.length === 0 ? (
+                          <div className="staf-empty-box">
+                            Tidak ada data harga pangan sesuai filter yang dipilih. Ubah filter di atas lalu klik Perbarui Laporan.
+                          </div>
+                        ) : (
+                          <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                            <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '24px', fontSize: '0.87rem', minWidth: '640px' }}>
+                              <thead>
+                                <tr style={{ background: '#f1f5f9', borderBottom: '2px solid #cbd5e1', textAlign: 'left' }}>
+                                  <th style={{ padding: '10px' }}>No.</th>
+                                  <th style={{ padding: '10px' }}>Nama Komoditas</th>
+                                  <th style={{ padding: '10px' }}>Kategori</th>
+                                  <th style={{ padding: '10px' }}>Nama Pasar</th>
+                                  <th style={{ padding: '10px' }}>Tanggal</th>
+                                  <th style={{ padding: '10px' }}>Harga Acuan</th>
+                                  <th style={{ padding: '10px' }}>Status</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {daftarLaporanTerfilter.map((h, idx) => (
+                                  <tr key={h.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
+                                    <td style={{ padding: '10px' }}>{idx + 1}</td>
+                                    <td style={{ padding: '10px', fontWeight: 700 }}>{h.nama_komoditas}</td>
+                                    <td style={{ padding: '10px' }}>{h.kategori}</td>
+                                    <td style={{ padding: '10px' }}>{h.nama_pasar}</td>
+                                    <td style={{ padding: '10px', fontSize: '0.82rem', color: '#475569' }}>{h.tanggal_penetapan || '-'}</td>
+                                    <td style={{ padding: '10px', fontWeight: 800, color: '#8b1e1e' }}>{formatRupiah(h.harga)} / {formatSatuanTampil(h.satuan)}</td>
+                                    <td style={{ padding: '10px' }}>
+                                      <span style={{
+                                        padding: '3px 8px',
+                                        borderRadius: '4px',
+                                        fontSize: '0.72rem',
+                                        fontWeight: 700,
+                                        background: (h.status || '').toLowerCase() === 'draft' ? '#fef3c7' : '#dcfce7',
+                                        color: (h.status || '').toLowerCase() === 'draft' ? '#92400e' : '#166534'
+                                      }}>
+                                        {(h.status || '').toLowerCase() === 'draft' ? 'Draf' : (h.status || 'Terbit')}
+                                      </span>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+
+                        <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end', textAlign: 'center' }}>
+                          <div style={{ width: '300px' }}>
+                            <div>Manado, {new Date().toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', day: 'numeric', month: 'long', year: 'numeric' })}</div>
+                            <div style={{ fontWeight: 800, marginTop: '4px' }}>{infoPenandatanganKabid.jabatan}</div>
+                            <div style={{ height: '64px' }}></div>
+                            <div style={{ fontWeight: 800, textDecoration: 'underline' }}>
+                              {infoPenandatanganKabid.nama || '( ........................................ )'}
+                            </div>
+                            <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '2px' }}>
+                              {infoPenandatanganKabid.nip ? `NIP. ${infoPenandatanganKabid.nip}` : 'NIP. ........................................'}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </>
               ) : (
                 <>
@@ -5074,14 +5581,16 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                     )}
 
                     <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end', textAlign: 'center' }}>
-                      <div style={{ width: '280px' }}>
+                      <div style={{ width: '300px' }}>
                         <div>Manado, {new Date().toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', day: 'numeric', month: 'long', year: 'numeric' })}</div>
-                        <div style={{ fontWeight: 800, marginTop: '4px' }}>Kepala Bidang Cadangan &amp; Distribusi Pangan</div>
+                        <div style={{ fontWeight: 800, marginTop: '4px' }}>{infoPenandatanganKabid.jabatan}</div>
                         <div style={{ height: '64px' }}></div>
                         <div style={{ fontWeight: 800, textDecoration: 'underline' }}>
-                          {namaPenandatanganKabid || '( ........................................ )'}
+                          {infoPenandatanganKabid.nama || '( ........................................ )'}
                         </div>
-                        <div style={{ fontSize: '0.8rem', color: '#64748b' }}>NIP. ........................................</div>
+                        <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '2px' }}>
+                          {infoPenandatanganKabid.nip ? `NIP. ${infoPenandatanganKabid.nip}` : 'NIP. ........................................'}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -5664,6 +6173,205 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
           );
         })()}
 
+        {/* // Modul: Menu Penandatangan Laporan Resmi (Admin & Superadmin — Nama Lengkap + Gelar + NIP Kadis & Kabid) */}
+        {menuAktif === 'penandatangan' && isAdmin && (() => {
+          const daftarSlot = [
+            {
+              kode: 'Kadis',
+              judul: 'Kepala Dinas',
+              ikon: '🏛️',
+              keterangan: 'Tercetak otomatis pada blok tanda tangan kanan bawah Laporan Eksekutif Kepala Dinas (GPM, Harga Terbit, Grafik Tren — Pratinjau, Excel, & PDF).'
+            },
+            {
+              kode: 'Kabid',
+              judul: 'Kepala Bidang',
+              ikon: '📑',
+              keterangan: 'Tercetak otomatis pada blok tanda tangan kanan bawah Laporan Bidang Cadangan & Distribusi Pangan serta Rekap Pelaksanaan GPM (Pratinjau, Excel, & PDF).'
+            }
+          ];
+          const tglContohID = new Date().toLocaleDateString('id-ID', {
+            timeZone: 'Asia/Makassar',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric'
+          });
+
+          return (
+            <div className="dashboard-page-container">
+              <div className="dashboard-hero-title-box">
+                <h1 className="dashboard-main-heading">🖋️ Penandatangan Laporan Resmi</h1>
+                <p className="dashboard-main-subheading">
+                  Atur nama lengkap beserta gelar dan NIP pejabat Kepala Dinas serta Kepala Bidang yang sedang menjabat agar otomatis tercetak pada seluruh laporan resmi.
+                </p>
+              </div>
+
+              {belumMigrasiPenandatangan && (
+                <div className="penandatangan-migrasi-alert">
+                  <strong>⚠️ Tabel <code>pejabat_penandatangan</code> belum dibuat di Supabase.</strong>
+                  <p>
+                    Agar perubahan tersimpan permanen dan langsung sinkron ke laporan Website &amp; Mobile, jalankan sekali berkas SQL{' '}
+                    <code>backend/database/migrasi_pejabat_penandatangan.sql</code> di Supabase SQL Editor lalu muat ulang halaman.
+                  </p>
+                </div>
+              )}
+
+              {pesanPenandatangan.teks && (
+                <div
+                  className={`penandatangan-feedback ${pesanPenandatangan.tipe === 'error' ? 'is-error' : 'is-success'}`}
+                >
+                  {pesanPenandatangan.teks}
+                </div>
+              )}
+
+              <div className="penandatangan-grid">
+                {daftarSlot.map((slot) => {
+                  const formSlot = formPenandatangan[slot.kode] || {
+                    nama_lengkap_gelar: '',
+                    nip: '',
+                    nama_jabatan: ''
+                  };
+                  const tersimpanSlot = dataPenandatangan[slot.kode] || {};
+                  const sedangSimpan = sedangSimpanPenandatangan === slot.kode;
+                  const nipRapi = pejabatPenandatanganService.formatNipTampil(formSlot.nip);
+
+                  return (
+                    <form
+                      key={slot.kode}
+                      className="penandatangan-card"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        handleSimpanPenandatangan(slot.kode);
+                      }}
+                    >
+                      <div className="penandatangan-card-head">
+                        <div className="penandatangan-card-title-wrap">
+                          <span className="penandatangan-card-ico">{slot.ikon}</span>
+                          <div>
+                            <h3>{slot.judul}</h3>
+                            <small>{slot.keterangan}</small>
+                          </div>
+                        </div>
+                        <span className={`penandatangan-status-pill ${tersimpanSlot.nama_lengkap_gelar ? 'is-ready' : 'is-empty'}`}>
+                          {tersimpanSlot.nama_lengkap_gelar ? '✓ Terisi' : 'Belum Diisi'}
+                        </span>
+                      </div>
+
+                      <div className="penandatangan-fields">
+                        <div className="penandatangan-field">
+                          <label htmlFor={`ttd-nama-${slot.kode}`}>Nama Lengkap beserta Gelar</label>
+                          <input
+                            id={`ttd-nama-${slot.kode}`}
+                            type="text"
+                            value={formSlot.nama_lengkap_gelar}
+                            onChange={(e) =>
+                              setFormPenandatangan((prev) => ({
+                                ...prev,
+                                [slot.kode]: { ...prev[slot.kode], nama_lengkap_gelar: e.target.value }
+                              }))
+                            }
+                            placeholder="Contoh: Ir. Nama Pejabat, M.Si"
+                            className="field-input-box"
+                          />
+                        </div>
+
+                        <div className="penandatangan-field">
+                          <label htmlFor={`ttd-nip-${slot.kode}`}>NIP Pejabat (18 Digit ASN)</label>
+                          <input
+                            id={`ttd-nip-${slot.kode}`}
+                            type="text"
+                            inputMode="numeric"
+                            value={formSlot.nip}
+                            onChange={(e) =>
+                              setFormPenandatangan((prev) => ({
+                                ...prev,
+                                [slot.kode]: {
+                                  ...prev[slot.kode],
+                                  nip: e.target.value.replace(/[^0-9\s.-]/g, '').slice(0, 30)
+                                }
+                              }))
+                            }
+                            placeholder="Contoh: 19750412 200003 1 004"
+                            className="field-input-box"
+                          />
+                          <small className="penandatangan-hint">
+                            Boleh mengetik 18 digit langsung (akan dirapikan otomatis) atau memakai spasi.
+                          </small>
+                        </div>
+
+                        <div className="penandatangan-field">
+                          <label htmlFor={`ttd-jabatan-${slot.kode}`}>Label Jabatan Resmi (Opsional / Plt. / Plh.)</label>
+                          <input
+                            id={`ttd-jabatan-${slot.kode}`}
+                            type="text"
+                            value={formSlot.nama_jabatan}
+                            onChange={(e) =>
+                              setFormPenandatangan((prev) => ({
+                                ...prev,
+                                [slot.kode]: { ...prev[slot.kode], nama_jabatan: e.target.value }
+                              }))
+                            }
+                            placeholder={
+                              slot.kode === 'Kadis'
+                                ? 'Kepala Dinas Pangan Kota Manado'
+                                : 'Kepala Bidang Cadangan dan Distribusi Pangan'
+                            }
+                            className="field-input-box"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Pratinjau Langsung Blok Tanda Tangan Kanan Bawah */}
+                      <div className="penandatangan-preview-box">
+                        <div className="penandatangan-preview-label">Pratinjau Tanda Tangan pada Laporan (Kanan Bawah)</div>
+                        <div className="penandatangan-preview-sheet">
+                          <div>Manado, {tglContohID}</div>
+                          <div className="penandatangan-preview-jabatan">
+                            {formSlot.nama_jabatan?.trim() ||
+                              (slot.kode === 'Kadis'
+                                ? 'Kepala Dinas Pangan Kota Manado'
+                                : 'Kepala Bidang Cadangan dan Distribusi Pangan')}
+                          </div>
+                          <div className="penandatangan-preview-space" />
+                          <div className="penandatangan-preview-nama">
+                            {formSlot.nama_lengkap_gelar?.trim() || '( ........................................ )'}
+                          </div>
+                          <div className="penandatangan-preview-nip">
+                            {nipRapi ? `NIP. ${nipRapi}` : 'NIP. ........................................'}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="penandatangan-card-footer">
+                        <span className="penandatangan-audit-meta">
+                          {tersimpanSlot.diperbarui_pada
+                            ? `Terakhir diperbarui oleh ${tersimpanSlot.diperbarui_oleh || 'Admin'} · ${new Date(
+                                tersimpanSlot.diperbarui_pada
+                              ).toLocaleString('id-ID', {
+                                timeZone: 'Asia/Makassar',
+                                day: 'numeric',
+                                month: 'short',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                              })} WITA`
+                            : 'Belum ada pembaruan tersimpan.'}
+                        </span>
+                        <button
+                          type="submit"
+                          className="penandatangan-save-btn"
+                          disabled={sedangSimpan}
+                        >
+                          {sedangSimpan ? '⏳ Menyimpan...' : `💾 Simpan ${slot.judul}`}
+                        </button>
+                      </div>
+                    </form>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
+
         {/* ─────────────────────────────────────────────
             17. VIEW 9: GRAFIK PANGAN (KADIS & SUPERADMIN)
             ───────────────────────────────────────────── */}
@@ -5681,12 +6389,13 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                   type="button"
                   className="kabid-btn-excel"
                   disabled={!dataTren || !dataTren.adaData}
-                  onClick={() =>
+                  onClick={() => {
+                    const infoKadis = ambilInfoPenandatangan('Kadis');
                     laporanService.eksporTrenHargaExcel(dataTren, {
-                      penandatangan: { nama: ambilNamaPenandatangan('Kadis') },
-                      jabatanPenandatangan: 'Kepala Dinas Pangan Kota Manado'
-                    })
-                  }
+                      penandatangan: { nama: infoKadis.nama, nip: infoKadis.nip },
+                      jabatanPenandatangan: infoKadis.jabatan
+                    });
+                  }}
                 >
                   📊 Unduh Excel Tren (.xlsx)
                 </button>
@@ -5694,12 +6403,13 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                   type="button"
                   className="kabid-btn-pdf"
                   disabled={!dataTren || !dataTren.adaData}
-                  onClick={() =>
+                  onClick={() => {
+                    const infoKadis = ambilInfoPenandatangan('Kadis');
                     laporanService.cetakTrenHargaPDF(dataTren, {
-                      penandatangan: { nama: ambilNamaPenandatangan('Kadis') },
-                      jabatanPenandatangan: 'Kepala Dinas Pangan Kota Manado'
-                    })
-                  }
+                      penandatangan: { nama: infoKadis.nama, nip: infoKadis.nip },
+                      jabatanPenandatangan: infoKadis.jabatan
+                    });
+                  }}
                 >
                   🖨️ Cetak Analisis PDF
                 </button>
@@ -5989,22 +6699,112 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
           const persenSerapanKadisLap = totalKuotaKadisLap > 0 ? ((totalHadirKadisLap / totalKuotaKadisLap) * 100).toFixed(1) : '0.0';
           const kecamatanUnikGpmKadis = Array.from(new Set(rekapitulasiGPMList.map((g) => g.kecamatan).filter(Boolean))).sort();
 
-          // Harga resmi terbit (Read-only eksekutif Kadis)
+          // // Modul: Harga Resmi Terbit Eksekutif Kadis & Superadmin (Filter Bertingkat Publik + Generate On-Demand)
           const hargaTerbitKadisSemua = daftarHarga.filter((h) => String(h.status || '').toLowerCase() === 'terbit');
-          const kataCariHargaKadis = filterLaporanHargaKadis.pencarian.trim().toLowerCase();
-          const hargaTerbitKadisTerfilter = hargaTerbitKadisSemua.filter((h) => {
-            if (filterLaporanHargaKadis.pasar !== 'Semua' && h.nama_pasar !== filterLaporanHargaKadis.pasar) return false;
-            if (filterLaporanHargaKadis.kategori !== 'Semua' && h.kategori !== filterLaporanHargaKadis.kategori) return false;
-            if (kataCariHargaKadis && !`${h.nama_komoditas || ''} ${h.nama_pasar || ''} ${h.kategori || ''}`.toLowerCase().includes(kataCariHargaKadis)) {
-              return false;
-            }
-            return true;
+          const petaMasterKadis = analisisHargaService.buatPetaMasterKomoditas(daftarMasterKomoditas);
+          const petaPasarKecKadis = analisisHargaService.buatPetaPasarKeKecamatan(daftarPasarLengkap);
+          const daftarKecKadis = analisisHargaService.ekstrakDaftarKecamatanAktif(hargaTerbitKadisSemua, daftarPasarLengkap);
+          const daftarPasarDiKecKadis = analisisHargaService.ekstrakPasarDiKecamatan(
+            hargaTerbitKadisSemua,
+            daftarPasarLengkap,
+            filterLaporanHargaKadis.kecamatan
+          );
+          const daftarPasarPopoverKadis = cariPasarLaporanKadis.trim()
+            ? daftarPasarDiKecKadis.filter((p) =>
+                `${p.nama_pasar} ${p.kecamatan}`.toLowerCase().includes(cariPasarLaporanKadis.trim().toLowerCase())
+              )
+            : daftarPasarDiKecKadis;
+          const statKatKadis = analisisHargaService.hitungStatistikKategori(
+            hargaTerbitKadisSemua,
+            filterLaporanHargaKadis.pasarTerpilih,
+            'semua-pasar',
+            filterLaporanHargaKadis.kecamatan,
+            petaPasarKecKadis
+          );
+          const daftarKelompokKadis = analisisHargaService.ekstrakKelompokInduk(hargaTerbitKadisSemua, {
+            kategori: filterLaporanHargaKadis.kategori,
+            kecamatanAktif: filterLaporanHargaKadis.kecamatan,
+            pasarTerpilih: filterLaporanHargaKadis.pasarTerpilih,
+            petaMaster: petaMasterKadis,
+            petaPasarKecamatan: petaPasarKecKadis
           });
+          const daftarVarianKadis = analisisHargaService.ekstrakSubVarian(hargaTerbitKadisSemua, {
+            kategori: filterLaporanHargaKadis.kategori,
+            kelompokAktif: filterLaporanHargaKadis.kelompok,
+            kecamatanAktif: filterLaporanHargaKadis.kecamatan,
+            pasarTerpilih: filterLaporanHargaKadis.pasarTerpilih,
+            petaMaster: petaMasterKadis,
+            petaPasarKecamatan: petaPasarKecKadis
+          });
+          const kandidatHargaKadis = laporanService.saringDanUrutkanLaporanHarga(
+            hargaTerbitKadisSemua,
+            { ...filterLaporanHargaKadis, status: 'Terbit' },
+            { petaMaster: petaMasterKadis, petaPasarKecamatan: petaPasarKecKadis }
+          );
+          const filterKadisAktif = laporanHargaKadisSudahGenerate && snapshotFilterLaporanHargaKadis
+            ? snapshotFilterLaporanHargaKadis
+            : null;
+          const hargaTerbitKadisTerfilter = filterKadisAktif
+            ? laporanService.saringDanUrutkanLaporanHarga(
+                hargaTerbitKadisSemua,
+                { ...filterKadisAktif, status: 'Terbit' },
+                { petaMaster: petaMasterKadis, petaPasarKecamatan: petaPasarKecKadis }
+              )
+            : [];
+          const filterKadisBerubah = Boolean(
+            laporanHargaKadisSudahGenerate &&
+            snapshotFilterLaporanHargaKadis &&
+            JSON.stringify({ ...filterLaporanHargaKadis, status: 'Terbit' }) !==
+              JSON.stringify({
+                pencarian: snapshotFilterLaporanHargaKadis.pencarian,
+                kategori: snapshotFilterLaporanHargaKadis.kategori,
+                kelompok: snapshotFilterLaporanHargaKadis.kelompok,
+                varian: snapshotFilterLaporanHargaKadis.varian,
+                kecamatan: snapshotFilterLaporanHargaKadis.kecamatan,
+                pasarTerpilih: snapshotFilterLaporanHargaKadis.pasarTerpilih,
+                urutkan: snapshotFilterLaporanHargaKadis.urutkan,
+                status: 'Terbit'
+              })
+          );
+          const labelPasarBtnKadis =
+            filterLaporanHargaKadis.pasarTerpilih.length === 0
+              ? filterLaporanHargaKadis.kecamatan === 'Semua'
+                ? `Semua Pasar (${daftarPasarDiKecKadis.length})`
+                : `Semua Pasar di Kec. ${filterLaporanHargaKadis.kecamatan} (${daftarPasarDiKecKadis.length})`
+              : filterLaporanHargaKadis.pasarTerpilih.length === 1
+                ? filterLaporanHargaKadis.pasarTerpilih[0]
+                : `${filterLaporanHargaKadis.pasarTerpilih.length} Pasar Dipilih`;
+          const varianObjKadis = daftarVarianKadis.find((v) => v.kunci === filterLaporanHargaKadis.varian);
+          const handleGenerateHargaKadis = () => {
+            setPopoverPasarLaporanKadis(false);
+            setSnapshotFilterLaporanHargaKadis({
+              ...filterLaporanHargaKadis,
+              pasarTerpilih: [...filterLaporanHargaKadis.pasarTerpilih],
+              status: 'Terbit',
+              labelVarian: varianObjKadis?.nama_komoditas || ''
+            });
+            setLaporanHargaKadisSudahGenerate(true);
+          };
+          const handleResetHargaKadis = () => {
+            setPopoverPasarLaporanKadis(false);
+            setCariPasarLaporanKadis('');
+            setFilterLaporanHargaKadis({
+              pencarian: '',
+              kategori: 'Semua',
+              kelompok: 'Semua',
+              varian: 'Semua',
+              kecamatan: 'Semua',
+              pasarTerpilih: [],
+              urutkan: 'abjad'
+            });
+            setLaporanHargaKadisSudahGenerate(false);
+            setSnapshotFilterLaporanHargaKadis(null);
+          };
           const nilaiHargaKadis = hargaTerbitKadisTerfilter.map((h) => Number(h.harga) || 0).filter((v) => v > 0);
           const rataHargaKadis = nilaiHargaKadis.length > 0 ? Math.round(nilaiHargaKadis.reduce((a, b) => a + b, 0) / nilaiHargaKadis.length) : 0;
           const minHargaKadis = nilaiHargaKadis.length > 0 ? Math.min(...nilaiHargaKadis) : 0;
           const maxHargaKadis = nilaiHargaKadis.length > 0 ? Math.max(...nilaiHargaKadis) : 0;
-          const namaPenandatanganKadis = ambilNamaPenandatangan('Kadis');
+          const infoPenandatanganKadis = ambilInfoPenandatangan('Kadis');
 
           return (
             <div className="dashboard-page-container">
@@ -6025,8 +6825,8 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                         disabled={daftarGpmKadisTerfilter.length === 0}
                         onClick={() =>
                           laporanService.eksporLaporanGPMExcel(daftarGpmKadisTerfilter, {
-                            penandatangan: { nama: namaPenandatanganKadis },
-                            jabatanPenandatangan: 'Kepala Dinas Pangan Kota Manado',
+                            penandatangan: { nama: infoPenandatanganKadis.nama, nip: infoPenandatanganKadis.nip },
+                            jabatanPenandatangan: infoPenandatanganKadis.jabatan,
                             filter: { ...filterLaporanGPMKadis, labelPeriode: labelPeriodeKadis }
                           })
                         }
@@ -6047,17 +6847,12 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                       <button
                         type="button"
                         className="kabid-btn-excel"
-                        disabled={hargaTerbitKadisTerfilter.length === 0}
+                        disabled={!laporanHargaKadisSudahGenerate || hargaTerbitKadisTerfilter.length === 0}
                         onClick={() =>
                           laporanService.eksporLaporanHargaExcel(hargaTerbitKadisTerfilter, {
-                            penandatangan: { nama: namaPenandatanganKadis },
-                            jabatanPenandatangan: 'Kepala Dinas Pangan Kota Manado',
-                            filter: {
-                              pasar: filterLaporanHargaKadis.pasar,
-                              kategori: filterLaporanHargaKadis.kategori,
-                              status: 'Terbit',
-                              pencarian: filterLaporanHargaKadis.pencarian
-                            }
+                            penandatangan: { nama: infoPenandatanganKadis.nama, nip: infoPenandatanganKadis.nip },
+                            jabatanPenandatangan: infoPenandatanganKadis.jabatan,
+                            filter: filterKadisAktif || { ...filterLaporanHargaKadis, status: 'Terbit' }
                           })
                         }
                       >
@@ -6066,17 +6861,12 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                       <button
                         type="button"
                         className="kabid-btn-pdf"
-                        disabled={hargaTerbitKadisTerfilter.length === 0}
+                        disabled={!laporanHargaKadisSudahGenerate || hargaTerbitKadisTerfilter.length === 0}
                         onClick={() =>
                           laporanService.cetakLaporanHargaPDF(hargaTerbitKadisTerfilter, {
-                            penandatangan: { nama: namaPenandatanganKadis },
-                            jabatanPenandatangan: 'Kepala Dinas Pangan Kota Manado',
-                            filter: {
-                              pasar: filterLaporanHargaKadis.pasar,
-                              kategori: filterLaporanHargaKadis.kategori,
-                              status: 'Terbit',
-                              pencarian: filterLaporanHargaKadis.pencarian
-                            }
+                            penandatangan: { nama: infoPenandatanganKadis.nama, nip: infoPenandatanganKadis.nip },
+                            jabatanPenandatangan: infoPenandatanganKadis.jabatan,
+                            filter: filterKadisAktif || { ...filterLaporanHargaKadis, status: 'Terbit' }
                           })
                         }
                       >
@@ -6259,126 +7049,340 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                     </div>
 
                     <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end', textAlign: 'center' }}>
-                      <div style={{ width: '280px' }}>
+                      <div style={{ width: '300px' }}>
                         <div>Manado, {new Date().toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', day: 'numeric', month: 'long', year: 'numeric' })}</div>
-                        <div style={{ fontWeight: 800, marginTop: '4px' }}>Kepala Dinas Pangan Kota Manado</div>
+                        <div style={{ fontWeight: 800, marginTop: '4px' }}>{infoPenandatanganKadis.jabatan}</div>
                         <div style={{ height: '64px' }}></div>
                         <div style={{ fontWeight: 800, textDecoration: 'underline' }}>
-                          {namaPenandatanganKadis || '( ........................................ )'}
+                          {infoPenandatanganKadis.nama || '( ........................................ )'}
                         </div>
-                        <div style={{ fontSize: '0.8rem', color: '#64748b' }}>NIP. ........................................</div>
+                        <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '2px' }}>
+                          {infoPenandatanganKadis.nip ? `NIP. ${infoPenandatanganKadis.nip}` : 'NIP. ........................................'}
+                        </div>
                       </div>
                     </div>
                   </div>
                 </>
               ) : (
                 <>
-                  {/* Tab 2 Kadis: Ringkasan Harga Pangan Resmi Terbit (Read-Only Eksekutif) */}
-                  <div style={{ background: '#ffffff', padding: '14px 18px', borderRadius: '10px', border: '1px solid #e2e8f0', marginBottom: '14px', display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-                    <input
-                      type="text"
-                      value={filterLaporanHargaKadis.pencarian}
-                      onChange={(e) => setFilterLaporanHargaKadis((p) => ({ ...p, pencarian: e.target.value }))}
-                      placeholder="🔍 Cari komoditas / pasar..."
-                      className="verif-filter-input"
-                    />
-                    <select
-                      value={filterLaporanHargaKadis.pasar}
-                      onChange={(e) => setFilterLaporanHargaKadis((p) => ({ ...p, pasar: e.target.value }))}
-                      className="verif-filter-select"
-                    >
-                      <option value="Semua">📍 Semua Pasar</option>
-                      {Array.from(new Set(hargaTerbitKadisSemua.map((h) => h.nama_pasar).filter(Boolean))).sort().map((p) => (
-                        <option key={p} value={p}>{p}</option>
-                      ))}
-                    </select>
-                    <select
-                      value={filterLaporanHargaKadis.kategori}
-                      onChange={(e) => setFilterLaporanHargaKadis((p) => ({ ...p, kategori: e.target.value }))}
-                      className="verif-filter-select"
-                    >
-                      <option value="Semua">📦 Semua Kategori</option>
-                      {Array.from(new Set(hargaTerbitKadisSemua.map((h) => h.kategori).filter(Boolean))).sort().map((k) => (
-                        <option key={k} value={k}>{k}</option>
-                      ))}
-                    </select>
-                    <span style={{ fontSize: '0.82rem', color: '#64748b', marginLeft: 'auto' }}>
-                      Menampilkan <strong>{hargaTerbitKadisTerfilter.length}</strong> dari {hargaTerbitKadisSemua.length} harga terbit
-                    </span>
-                  </div>
-
-                  <div className="kabid-summary-strip">
-                    <div className="kabid-summary-chip">
-                      <span>Data Terbit Terfilter</span>
-                      <strong>{hargaTerbitKadisTerfilter.length} Data</strong>
-                    </div>
-                    <div className="kabid-summary-chip">
-                      <span>Harga Terendah</span>
-                      <strong style={{ color: '#166534' }}>{formatRupiah(minHargaKadis)}</strong>
-                    </div>
-                    <div className="kabid-summary-chip">
-                      <span>Rata-Rata Harga</span>
-                      <strong style={{ color: '#8b1e1e' }}>{formatRupiah(rataHargaKadis)}</strong>
-                    </div>
-                    <div className="kabid-summary-chip">
-                      <span>Harga Tertinggi</span>
-                      <strong>{formatRupiah(maxHargaKadis)}</strong>
-                    </div>
-                  </div>
-
-                  <div style={{ background: '#ffffff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-                    <div style={{ borderBottom: '2px solid #8b1e1e', paddingBottom: '12px', marginBottom: '16px', textAlign: 'center' }}>
-                      <h3 style={{ margin: 0, color: '#8b1e1e', letterSpacing: '0.5px' }}>PEMERINTAH KOTA MANADO — DINAS PANGAN</h3>
-                      <p style={{ margin: '4px 0 0 0', fontSize: '0.82rem', color: '#475569' }}>
-                        Laporan Eksekutif Harga Pangan Pokok &amp; Strategis Resmi Terbit (Read-Only Pimpinan)
-                      </p>
-                    </div>
-
-                    {hargaTerbitKadisTerfilter.length === 0 ? (
-                      <div className="staf-empty-box">Tidak ada data harga terbit sesuai filter yang dipilih.</div>
-                    ) : (
-                      <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem', minWidth: '640px' }}>
-                          <thead>
-                            <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left' }}>
-                              <th style={{ padding: '10px' }}>No.</th>
-                              <th style={{ padding: '10px' }}>Komoditas</th>
-                              <th style={{ padding: '10px' }}>Kategori</th>
-                              <th style={{ padding: '10px' }}>Pasar Pantauan</th>
-                              <th style={{ padding: '10px' }}>Tanggal Penetapan</th>
-                              <th style={{ padding: '10px', textAlign: 'right' }}>Harga Acuan</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {hargaTerbitKadisTerfilter.map((h, idx) => (
-                              <tr key={h.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                                <td style={{ padding: '10px' }}>{idx + 1}</td>
-                                <td style={{ padding: '10px', fontWeight: 700 }}>{h.nama_komoditas}</td>
-                                <td style={{ padding: '10px' }}>{h.kategori}</td>
-                                <td style={{ padding: '10px' }}>{h.nama_pasar}</td>
-                                <td style={{ padding: '10px', color: '#475569' }}>{h.tanggal_penetapan || '-'}</td>
-                                <td style={{ padding: '10px', textAlign: 'right', fontWeight: 800, color: '#8b1e1e' }}>
-                                  {formatRupiah(h.harga)} / {formatSatuanTampil(h.satuan)}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                  {/* // Modul: Tab 2 Kadis & Superadmin — Filter Publik Bertingkat + Generate On-Demand */}
+                  <div className="laporan-cascade-card">
+                    <div className="laporan-cascade-search-row">
+                      <div className="laporan-search-box">
+                        <span>🔍</span>
+                        <input
+                          type="text"
+                          value={filterLaporanHargaKadis.pencarian}
+                          onChange={(e) => setFilterLaporanHargaKadis((p) => ({ ...p, pencarian: e.target.value }))}
+                          placeholder="Cari komoditas, varian, sinonim lokal (beras, rica, goroho, bahu)..."
+                        />
+                        {filterLaporanHargaKadis.pencarian && (
+                          <button
+                            type="button"
+                            className="laporan-search-clear"
+                            onClick={() => setFilterLaporanHargaKadis((p) => ({ ...p, pencarian: '' }))}
+                          >
+                            ✕
+                          </button>
+                        )}
                       </div>
-                    )}
+                      <select
+                        value={filterLaporanHargaKadis.urutkan}
+                        onChange={(e) => setFilterLaporanHargaKadis((p) => ({ ...p, urutkan: e.target.value }))}
+                        className="laporan-top-select"
+                      >
+                        <option value="abjad">🔤 Urutkan: Komoditas (A–Z)</option>
+                        <option value="termurah">⬇️ Urutkan: Termurah → Termahal</option>
+                        <option value="termahal">⬆️ Urutkan: Termahal → Termurah</option>
+                      </select>
+                    </div>
 
-                    <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end', textAlign: 'center' }}>
-                      <div style={{ width: '280px' }}>
-                        <div>Manado, {new Date().toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', day: 'numeric', month: 'long', year: 'numeric' })}</div>
-                        <div style={{ fontWeight: 800, marginTop: '4px' }}>Kepala Dinas Pangan Kota Manado</div>
-                        <div style={{ height: '64px' }}></div>
-                        <div style={{ fontWeight: 800, textDecoration: 'underline' }}>
-                          {namaPenandatanganKadis || '( ........................................ )'}
+                    <div className="laporan-cascade-grid-two">
+                      <div className="laporan-cascade-box">
+                        <div className="laporan-cascade-box-head">
+                          <span>🌾 Filter Komoditas Bertingkat</span>
+                          <small>Kategori → Kelompok → Jenis / Varian</small>
                         </div>
-                        <div style={{ fontSize: '0.8rem', color: '#64748b' }}>NIP. ........................................</div>
+                        <div className="laporan-cascade-3col">
+                          <div className="laporan-cfield">
+                            <label>1. Kategori</label>
+                            <select
+                              value={filterLaporanHargaKadis.kategori}
+                              onChange={(e) =>
+                                setFilterLaporanHargaKadis((p) => ({
+                                  ...p,
+                                  kategori: e.target.value,
+                                  kelompok: 'Semua',
+                                  varian: 'Semua'
+                                }))
+                              }
+                            >
+                              {['Semua', 'Bahan Pokok', 'Hewani', 'Sayuran', 'Buah', 'Lainnya'].map((kat) => (
+                                <option key={kat} value={kat}>
+                                  {kat === 'Semua' ? 'Semua Kategori' : kat} ({statKatKadis[kat] ?? 0})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="laporan-cfield">
+                            <label>2. Kelompok Pangan</label>
+                            <select
+                              value={filterLaporanHargaKadis.kelompok}
+                              disabled={daftarKelompokKadis.length === 0}
+                              onChange={(e) =>
+                                setFilterLaporanHargaKadis((p) => ({
+                                  ...p,
+                                  kelompok: e.target.value,
+                                  varian: 'Semua'
+                                }))
+                              }
+                            >
+                              <option value="Semua">Semua Kelompok ({daftarKelompokKadis.length})</option>
+                              {daftarKelompokKadis.map((k) => (
+                                <option key={k.kelompok} value={k.kelompok}>
+                                  {k.kelompok} ({k.jumlahVarian} jenis)
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="laporan-cfield">
+                            <label>3. Jenis / Varian</label>
+                            <select
+                              value={filterLaporanHargaKadis.varian}
+                              disabled={daftarVarianKadis.length === 0}
+                              onChange={(e) => setFilterLaporanHargaKadis((p) => ({ ...p, varian: e.target.value }))}
+                            >
+                              <option value="Semua">Semua Jenis ({daftarVarianKadis.length})</option>
+                              {daftarVarianKadis.map((v) => (
+                                <option key={v.kunci} value={v.kunci}>
+                                  {v.nama_komoditas}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="laporan-cascade-box">
+                        <div className="laporan-cascade-box-head">
+                          <span>📍 Filter Wilayah Bertingkat</span>
+                          <small>Kecamatan → Pasar Pantauan</small>
+                        </div>
+                        <div className="laporan-cascade-2col">
+                          <div className="laporan-cfield">
+                            <label>1. Kecamatan</label>
+                            <select
+                              value={filterLaporanHargaKadis.kecamatan}
+                              onChange={(e) => {
+                                setCariPasarLaporanKadis('');
+                                setFilterLaporanHargaKadis((p) => ({
+                                  ...p,
+                                  kecamatan: e.target.value,
+                                  pasarTerpilih: []
+                                }));
+                              }}
+                            >
+                              <option value="Semua">🏘️ Semua Kecamatan ({daftarKecKadis.length})</option>
+                              {daftarKecKadis.map((k) => (
+                                <option key={k.kecamatan} value={k.kecamatan}>
+                                  Kec. {k.kecamatan} ({k.jumlahPasar} pasar)
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="laporan-cfield" style={{ position: 'relative' }}>
+                            <label>2. Pasar {filterLaporanHargaKadis.kecamatan !== 'Semua' ? `(Kec. ${filterLaporanHargaKadis.kecamatan})` : ''}</label>
+                            <button
+                              type="button"
+                              className={`laporan-market-trigger ${filterLaporanHargaKadis.pasarTerpilih.length > 0 ? 'has-pick' : ''}`}
+                              onClick={() => setPopoverPasarLaporanKadis((v) => !v)}
+                            >
+                              <span>🏪 {labelPasarBtnKadis}</span>
+                              <span>{popoverPasarLaporanKadis ? '▲' : '▼'}</span>
+                            </button>
+                            {popoverPasarLaporanKadis && (
+                              <div className="laporan-market-popover">
+                                <div className="laporan-mp-head">
+                                  <strong>Pilih Pasar ({daftarPasarDiKecKadis.length})</strong>
+                                  <div style={{ display: 'flex', gap: '8px' }}>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setFilterLaporanHargaKadis((p) => ({
+                                          ...p,
+                                          pasarTerpilih: daftarPasarDiKecKadis.map((x) => x.nama_pasar)
+                                        }))
+                                      }
+                                    >
+                                      Semua
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setFilterLaporanHargaKadis((p) => ({ ...p, pasarTerpilih: [] }))}
+                                    >
+                                      Reset
+                                    </button>
+                                  </div>
+                                </div>
+                                {daftarPasarDiKecKadis.length > 5 && (
+                                  <input
+                                    type="text"
+                                    className="laporan-mp-search"
+                                    placeholder="🔍 Cari pasar..."
+                                    value={cariPasarLaporanKadis}
+                                    onChange={(e) => setCariPasarLaporanKadis(e.target.value)}
+                                  />
+                                )}
+                                <div className="laporan-mp-list">
+                                  {daftarPasarPopoverKadis.map((p) => {
+                                    const dicentang = filterLaporanHargaKadis.pasarTerpilih.includes(p.nama_pasar);
+                                    return (
+                                      <label key={p.nama_pasar} className={`laporan-mp-item ${dicentang ? 'is-checked' : ''}`}>
+                                        <input
+                                          type="checkbox"
+                                          checked={dicentang}
+                                          onChange={() =>
+                                            setFilterLaporanHargaKadis((prev) => ({
+                                              ...prev,
+                                              pasarTerpilih: prev.pasarTerpilih.includes(p.nama_pasar)
+                                                ? prev.pasarTerpilih.filter((x) => x !== p.nama_pasar)
+                                                : [...prev.pasarTerpilih, p.nama_pasar]
+                                            }))
+                                          }
+                                        />
+                                        <span>{p.nama_pasar}</span>
+                                      </label>
+                                    );
+                                  })}
+                                </div>
+                                <button
+                                  type="button"
+                                  className="laporan-mp-done"
+                                  onClick={() => setPopoverPasarLaporanKadis(false)}
+                                >
+                                  ✓ Selesai Pilih Pasar
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="laporan-generate-bar">
+                      <div className="laporan-generate-hint">
+                        {filterKadisBerubah ? (
+                          <span style={{ color: '#b45309', fontWeight: 700 }}>
+                            ⚠️ Filter berubah ({kandidatHargaKadis.length} data cocok) — klik <strong>Perbarui Laporan</strong>.
+                          </span>
+                        ) : (
+                          <span>
+                            Estimasi data harga terbit cocok: <strong>{kandidatHargaKadis.length}</strong> dari {hargaTerbitKadisSemua.length} data.
+                          </span>
+                        )}
+                      </div>
+                      <div className="laporan-generate-btns">
+                        <button type="button" className="laporan-btn-reset" onClick={handleResetHargaKadis}>
+                          ↺ Atur Ulang &amp; Kosongkan
+                        </button>
+                        <button type="button" className="laporan-btn-generate" onClick={handleGenerateHargaKadis}>
+                          {laporanHargaKadisSudahGenerate
+                            ? `🔄 Perbarui Laporan (${kandidatHargaKadis.length} Data)`
+                            : `⚡ Generate Laporan (${kandidatHargaKadis.length} Data)`}
+                        </button>
                       </div>
                     </div>
                   </div>
+
+                  {!laporanHargaKadisSudahGenerate ? (
+                    <div className="laporan-empty-prompt-card">
+                      <div className="laporan-empty-prompt-icon">📋</div>
+                      <h3>Pratinjau Laporan Harga Terbit Belum Dibuat</h3>
+                      <p>
+                        Pilih filter komoditas dan wilayah pasar di atas terlebih dahulu, lalu klik <strong>⚡ Generate Laporan</strong> untuk menampilkan pratinjau eksekutif dan mengaktifkan ekspor Excel / PDF.
+                      </p>
+                      <button type="button" className="laporan-btn-generate" onClick={handleGenerateHargaKadis}>
+                        ⚡ Generate Laporan Sekarang ({kandidatHargaKadis.length} Data)
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="kabid-summary-strip">
+                        <div className="kabid-summary-chip">
+                          <span>Data Terbit Digenerate</span>
+                          <strong>{hargaTerbitKadisTerfilter.length} Data</strong>
+                        </div>
+                        <div className="kabid-summary-chip">
+                          <span>Harga Terendah</span>
+                          <strong style={{ color: '#166534' }}>{formatRupiah(minHargaKadis)}</strong>
+                        </div>
+                        <div className="kabid-summary-chip">
+                          <span>Rata-Rata Harga</span>
+                          <strong style={{ color: '#8b1e1e' }}>{formatRupiah(rataHargaKadis)}</strong>
+                        </div>
+                        <div className="kabid-summary-chip">
+                          <span>Harga Tertinggi</span>
+                          <strong>{formatRupiah(maxHargaKadis)}</strong>
+                        </div>
+                      </div>
+
+                      <div style={{ background: '#ffffff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                        <div style={{ borderBottom: '2px solid #8b1e1e', paddingBottom: '12px', marginBottom: '16px', textAlign: 'center' }}>
+                          <h3 style={{ margin: 0, color: '#8b1e1e', letterSpacing: '0.5px' }}>PEMERINTAH KOTA MANADO — DINAS PANGAN</h3>
+                          <p style={{ margin: '4px 0 0 0', fontSize: '0.82rem', color: '#475569' }}>
+                            Laporan Eksekutif Harga Pangan Pokok &amp; Strategis Resmi Terbit (Read-Only Pimpinan)
+                          </p>
+                        </div>
+
+                        {hargaTerbitKadisTerfilter.length === 0 ? (
+                          <div className="staf-empty-box">Tidak ada data harga terbit sesuai filter yang dipilih.</div>
+                        ) : (
+                          <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem', minWidth: '640px' }}>
+                              <thead>
+                                <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left' }}>
+                                  <th style={{ padding: '10px' }}>No.</th>
+                                  <th style={{ padding: '10px' }}>Komoditas</th>
+                                  <th style={{ padding: '10px' }}>Kategori</th>
+                                  <th style={{ padding: '10px' }}>Pasar Pantauan</th>
+                                  <th style={{ padding: '10px' }}>Tanggal Penetapan</th>
+                                  <th style={{ padding: '10px', textAlign: 'right' }}>Harga Acuan</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {hargaTerbitKadisTerfilter.map((h, idx) => (
+                                  <tr key={h.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                    <td style={{ padding: '10px' }}>{idx + 1}</td>
+                                    <td style={{ padding: '10px', fontWeight: 700 }}>{h.nama_komoditas}</td>
+                                    <td style={{ padding: '10px' }}>{h.kategori}</td>
+                                    <td style={{ padding: '10px' }}>{h.nama_pasar}</td>
+                                    <td style={{ padding: '10px', color: '#475569' }}>{h.tanggal_penetapan || '-'}</td>
+                                    <td style={{ padding: '10px', textAlign: 'right', fontWeight: 800, color: '#8b1e1e' }}>
+                                      {formatRupiah(h.harga)} / {formatSatuanTampil(h.satuan)}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+
+                        <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end', textAlign: 'center' }}>
+                          <div style={{ width: '300px' }}>
+                            <div>Manado, {new Date().toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', day: 'numeric', month: 'long', year: 'numeric' })}</div>
+                            <div style={{ fontWeight: 800, marginTop: '4px' }}>{infoPenandatanganKadis.jabatan}</div>
+                            <div style={{ height: '64px' }}></div>
+                            <div style={{ fontWeight: 800, textDecoration: 'underline' }}>
+                              {infoPenandatanganKadis.nama || '( ........................................ )'}
+                            </div>
+                            <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '2px' }}>
+                              {infoPenandatanganKadis.nip ? `NIP. ${infoPenandatanganKadis.nip}` : 'NIP. ........................................'}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </>
               )}
             </div>
@@ -7219,7 +8223,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                     <div style={{ display: 'flex', gap: '8px' }}>
                       <button
                         type="button"
-                        onClick={() => gpmService.eksporKeExcel(modalDetailWarga.acara, pendaftarAcara, { nama: ambilNamaPenandatangan(peran === 'Kabid' ? 'Kabid' : 'Kadis') })}
+                        onClick={() => gpmService.eksporKeExcel(modalDetailWarga.acara, pendaftarAcara, ambilInfoPenandatangan(peran === 'Kabid' ? 'Kabid' : 'Kadis'))}
                         style={{
                           background: '#166534',
                           color: '#ffffff',

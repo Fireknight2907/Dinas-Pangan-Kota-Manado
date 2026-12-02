@@ -32,6 +32,18 @@ export interface RingkasanBerandaKabid {
     totalPasar: number;
     persenKepatuhanPasar: number;
     gpmAktifSekarang: number;
+    gpmBerlangsungSekarang: number;
+    gpmAkanDatangSekarang: number;
+    agendaGpmAktifTerdekat: {
+      id: string;
+      nama_acara: string;
+      tanggal: string;
+      tanggalID: string;
+      jam_mulai: string;
+      jam_selesai: string;
+      sedangBerlangsung: boolean;
+      sisaKuota: number;
+    } | null;
     gpmAktifPeriode: number;
     gpmTerlaksanaPeriode: number;
     gpmTerlaksanaTotalArsip: number;
@@ -139,10 +151,29 @@ export class BerandaKabidMobileService {
     });
 
     const acaraPeriode = acaraTeranalisis.filter((a) => this.apakahAcaraMasukPeriode(a, periode));
-    const gpmAktifSemua = acaraTeranalisis.filter((a) => !a.statusOperasional.sudahBerakhir);
+    const gpmAktifSemua = acaraTeranalisis
+      .filter((a) => !a.statusOperasional.sudahBerakhir)
+      .sort((a, b) => (a.statusOperasional.waktuMulaiMs || 0) - (b.statusOperasional.waktuMulaiMs || 0));
     const gpmSelesaiSemua = acaraTeranalisis.filter((a) => a.statusOperasional.sudahBerakhir);
     const gpmSelesaiPeriode = acaraPeriode.filter((a) => a.statusOperasional.sudahBerakhir);
     const gpmAktifPeriode = acaraPeriode.filter((a) => !a.statusOperasional.sudahBerakhir);
+
+    // // Modul: Ringkasan Agenda GPM Aktif Terdekat untuk Kartu KPI Beranda Kabid Mobile (100% Data Riil)
+    const gpmBerlangsungSekarang = gpmAktifSemua.filter((a) => a.statusOperasional.sedangBerlangsung).length;
+    const gpmAkanDatangSekarang = gpmAktifSemua.length - gpmBerlangsungSekarang;
+    const terdekat = gpmAktifSemua[0] || null;
+    const agendaGpmAktifTerdekat = terdekat
+      ? {
+          id: String(terdekat.id || ''),
+          nama_acara: String(terdekat.nama_acara || 'GPM Manado'),
+          tanggal: String(terdekat.tanggal || ''),
+          tanggalID: jadwalGPMMobileService.formatTanggalID(terdekat.tanggal),
+          jam_mulai: String(terdekat.jam_mulai || '08:00'),
+          jam_selesai: String(terdekat.jam_selesai || '15:00'),
+          sedangBerlangsung: Boolean(terdekat.statusOperasional.sedangBerlangsung),
+          sisaKuota: Number(terdekat.statusOperasional.sisaKuota) || 0
+        }
+      : null;
 
     const totalKuotaPeriode = acaraPeriode.reduce((acc, a) => acc + a.kuotaRiil, 0);
     const totalTerdaftarPeriode = acaraPeriode.reduce((acc, a) => acc + a.terdaftarRiil, 0);
@@ -172,6 +203,9 @@ export class BerandaKabidMobileService {
         totalPasar: stafOps.kpi.totalPasar,
         persenKepatuhanPasar: stafOps.kpi.persenProgresPasar,
         gpmAktifSekarang: gpmAktifSemua.length,
+        gpmBerlangsungSekarang,
+        gpmAkanDatangSekarang,
+        agendaGpmAktifTerdekat,
         gpmAktifPeriode: gpmAktifPeriode.length,
         gpmTerlaksanaPeriode: gpmSelesaiPeriode.length,
         gpmTerlaksanaTotalArsip: gpmSelesaiSemua.length,

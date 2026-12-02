@@ -165,17 +165,23 @@ class GPMMobileApiService {
                 const tanggalBersih = item.tanggal ? String(item.tanggal).split('T')[0] : '';
                 const jamMulai = jadwalGPMMobileService.normalisasiJam(item.jam_mulai, '08:00');
                 const jamSelesai = jadwalGPMMobileService.normalisasiJam(item.jam_selesai, '14:00');
-                const modePendaftaran = (item.mode_pendaftaran || 'online') as 'online' | 'keduanya' | 'langsung';
+                // // Modul: Ekstraksi Metadata Acara GPM Mobile (Prioritas Input Manual batas_hadir & mode_pendaftaran)
+                const metaAcara = jadwalGPMMobileService.ekstrakMetadataAcara(item);
+                const modePendaftaran = metaAcara.mode_pendaftaran;
                 const batasHadir =
-                    String(modePendaftaran).toLowerCase() === 'langsung'
+                    modePendaftaran === 'langsung'
                         ? null
                         : jadwalGPMMobileService.hitungBatasHadir({
                             jam_mulai: jamMulai,
                             jam_selesai: jamSelesai,
-                            batas_hadir: item.batas_hadir
+                            batas_hadir: metaAcara.batas_hadir,
+                            deskripsi: item.deskripsi
                         });
                 const waktuSelesaiMs = jadwalGPMMobileService.parseWaktuWITA(tanggalBersih, jamSelesai, '23:59');
                 const waktuBatasMs = batasHadir ? jadwalGPMMobileService.parseWaktuWITA(tanggalBersih, batasHadir, '23:59') : 0;
+                const punyaBatasLebihAwal = Boolean(
+                    batasHadir && waktuBatasMs > 0 && waktuSelesaiMs > 0 && waktuBatasMs < waktuSelesaiMs
+                );
 
                 let statusFinal = item.status || 'Aktif';
                 if (statusFinal.toLowerCase() === 'aktif' && waktuSelesaiMs > 0 && sekarangMs >= waktuSelesaiMs) {
@@ -183,7 +189,7 @@ class GPMMobileApiService {
                     perluAutoCloseIds.push(idStr);
                 } else if (
                     statusFinal.toLowerCase() === 'aktif' &&
-                    waktuBatasMs > 0 &&
+                    punyaBatasLebihAwal &&
                     sekarangMs >= waktuBatasMs &&
                     ringkasan.total_menunggu > 0
                 ) {
@@ -211,9 +217,9 @@ class GPMMobileApiService {
                     total_hangus: ringkasan.total_hangus,
                     sisa_kuota: Math.max(0, kuotaMaks - terisi),
                     komoditas_tersedia: item.komoditas_tersedia || '',
-                    deskripsi: item.deskripsi || '',
+                    deskripsi: metaAcara.deskripsiBersih,
                     mode_pendaftaran: modePendaftaran,
-                    mode_penerima: (item.mode_penerima || 'individu') as 'individu' | 'keluarga',
+                    mode_penerima: metaAcara.mode_penerima,
                     status: statusFinal,
                     dibuat_pada: item.dibuat_pada || null,
                     diperbarui_pada: item.diperbarui_pada || null
@@ -379,12 +385,18 @@ class GPMMobileApiService {
                 (Number(acara.total_hangus) || 0) > 0 &&
                 statusOp.sisaKuota > 0 &&
                 pesanRpc.includes('kuota antrean telah habis');
-            if (!this.adalahErrorRpcBelumAda(errRpc) && !bolehFallbackHangus) {
+            // // Modul: Perlindungan Input Manual batas_hadir Mobile (Bila RPC lama masih memakai default 2 jam)
+            const bolehFallbackBatasManual =
+                jalur_pendaftaran !== 'Langsung' &&
+                !statusOp.lewatBatasHadir &&
+                !statusOp.sudahBerakhir &&
+                (pesanRpc.includes('melewati batas hadir') || pesanRpc.includes('batas hadir'));
+            if (!this.adalahErrorRpcBelumAda(errRpc) && !bolehFallbackHangus && !bolehFallbackBatasManual) {
                 throw new Error(String(errRpc?.message || 'Gagal mendaftar antrean GPM.').replace(/^Supabase Error:\s*/i, ''));
             }
         }
 
-        // Fallback jika RPC belum dimigrasi
+        // Fallback jika RPC belum dimigrasi / masih memakai default 2 jam
         const [semuaSegar, sudahAdaNIK, nomorTerakhir] = await Promise.all([
             this.ambilSemuaAcara('Semua'),
             supabaseClient.cekNikTerdaftar(acara.id, nikBersih),
@@ -396,6 +408,9 @@ class GPMMobileApiService {
         const stSegar = jadwalGPMMobileService.hitungStatusOperasional(acaraSegar);
         if (stSegar.sudahBerakhir) {
             throw new Error(`Pendaftaran ditutup: Kegiatan GPM "${acaraSegar.nama_acara}" telah berakhir.`);
+        }
+        if (jalur_pendaftaran !== 'Langsung' && stSegar.lewatBatasHadir) {
+            throw new Error(`Pendaftaran daring sudah ditutup karena melewati batas hadir (${stSegar.batasHadir} WITA).`);
         }
         if (stSegar.kuotaPenuh) {
             throw new Error(`Kuota antrean telah habis (${stSegar.terisi} / ${stSegar.kuotaMaks} kuota terisi).`);
@@ -533,7 +548,12 @@ class GPMMobileApiService {
             const resRpc = await supabaseClient.verifikasiPendaftarGPMViaRPC(kode, statusFinal, petugasId);
             return Array.isArray(resRpc) ? resRpc[0] : resRpc;
         } catch (errRpc: any) {
-            if (!this.adalahErrorRpcBelumAda(errRpc)) {
+            const pesanRpc = String(errRpc?.message || '').toLowerCase();
+            const bolehFallbackBatasManual =
+                !cekTiket?.acara?.lewat_batas_hadir &&
+                !cekTiket?.acara?.terkunci_waktu &&
+                (pesanRpc.includes('melewati batas hadir') || pesanRpc.includes('batas hadir'));
+            if (!this.adalahErrorRpcBelumAda(errRpc) && !bolehFallbackBatasManual) {
                 throw new Error(String(errRpc?.message || 'Gagal memverifikasi tiket QR.').replace(/^Supabase Error:\s*/i, ''));
             }
         }
@@ -623,6 +643,47 @@ class GPMMobileApiService {
         });
     }
 
+    // // Modul: Perbarui Pengaturan Acara GPM Mobile (Kuota, Batas Hadir Daring & Mode Pendaftaran — Khusus Kabid & Superadmin)
+    async perbaruiPengaturanAcara(
+        acaraId: string,
+        pengaturan: { kuota_maksimal?: number | string; batas_hadir?: string | null; mode_pendaftaran?: string } = {}
+    ): Promise<any> {
+        const semua = await this.ambilSemuaAcara('Semua');
+        const acara = semua.find((a) => String(a.id) === String(acaraId));
+        if (!acara) throw new Error('Acara GPM tidak ditemukan.');
+
+        const st = jadwalGPMMobileService.hitungStatusOperasional(acara);
+        if (st.sudahBerakhir) {
+            throw new Error('Pengaturan tidak dapat diubah karena kegiatan GPM sudah berakhir/selesai.');
+        }
+
+        const valid = jadwalGPMMobileService.validasiPengaturanAcara(acara, pengaturan);
+        if (valid.kuota_maksimal < st.terisi) {
+            throw new Error(`Kuota baru (${valid.kuota_maksimal}) tidak boleh lebih kecil dari jumlah warga yang sudah terdaftar (${st.terisi}).`);
+        }
+
+        if (valid.kuota_maksimal !== st.kuotaMaks) {
+            try {
+                await supabaseClient.ubahKuotaAcaraGPMViaRPC(acaraId, valid.kuota_maksimal);
+            } catch (errRpc: any) {
+                if (!this.adalahErrorRpcBelumAda(errRpc)) {
+                    throw new Error(String(errRpc?.message || 'Gagal memperbarui kuota acara GPM.').replace(/^Supabase Error:\s*/i, ''));
+                }
+            }
+        }
+
+        return supabaseClient.updateAcaraGPM(
+            acaraId,
+            {
+                kuota_maksimal: valid.kuota_maksimal,
+                batas_hadir: valid.batas_hadir,
+                mode_pendaftaran: valid.mode_pendaftaran,
+                diperbarui_pada: new Date().toISOString()
+            },
+            acara.deskripsi || ''
+        );
+    }
+
     // 9. Selesaikan Lebih Awal & Kunci Kegiatan GPM (Khusus Kepala Bidang / Superadmin)
     async selesaikanAcara(id: string): Promise<boolean> {
         await supabaseClient.updateAcaraGPM(id, {
@@ -648,7 +709,7 @@ class GPMMobileApiService {
     eksporKeExcel(
         acara: ItemAcaraGPM | any,
         daftarPendaftar: ItemPendaftarGPM[] | any[],
-        penandatangan: { nama?: string; nip?: string } = {}
+        penandatangan: { nama?: string; nip?: string; jabatan?: string } = {}
     ): boolean {
         if (!acara) return false;
         const pendaftar = (Array.isArray(daftarPendaftar) ? daftarPendaftar : []).map((p) => this.parseDataPendaftar(p));
@@ -808,12 +869,13 @@ class GPMMobileApiService {
         });
         merges.push(`A${rowTotal}:L${rowTotal}`);
 
+        const jabatanTtd = String((penandatangan as any)?.jabatan || 'Kepala Bidang Cadangan dan Distribusi Pangan').trim() || 'Kepala Bidang Cadangan dan Distribusi Pangan';
         const ttdStart = baris.length + 2;
         baris.push(
             { tinggi: 14, sel: [] },
             { tinggi: 19, sel: [null, null, null, null, null, null, null, null, { v: `Manado, ${tanggalTtd}`, s: 18 }] },
             { tinggi: 19, sel: [null, null, null, null, null, null, null, null, { v: 'Mengetahui dan Mengesahkan,', s: 18 }] },
-            { tinggi: 19, sel: [null, null, null, null, null, null, null, null, { v: 'Kepala Bidang Cadangan dan Distribusi Pangan', s: 19 }] },
+            { tinggi: 19, sel: [null, null, null, null, null, null, null, null, { v: jabatanTtd, s: 19 }] },
             { tinggi: 19, sel: [null, null, null, null, null, null, null, null, { v: 'Dinas Pangan Kota Manado', s: 18 }] },
             { tinggi: 18, sel: [] },
             { tinggi: 18, sel: [] },

@@ -44,11 +44,14 @@ CREATE TABLE acara_gpm (
     tanggal DATE NOT NULL DEFAULT CURRENT_DATE,
     jam_mulai VARCHAR(10) NOT NULL DEFAULT '08:00',
     jam_selesai VARCHAR(10) NOT NULL DEFAULT '14:00',
+    batas_hadir VARCHAR(10),
     latitude DOUBLE PRECISION NOT NULL DEFAULT 1.4883,
     longitude DOUBLE PRECISION NOT NULL DEFAULT 124.8436,
     kuota_maksimal INT NOT NULL DEFAULT 250,
     komoditas_tersedia TEXT,
     deskripsi TEXT,
+    mode_pendaftaran VARCHAR(20) NOT NULL DEFAULT 'keduanya',
+    mode_penerima VARCHAR(20) NOT NULL DEFAULT 'individu',
     status VARCHAR(30) NOT NULL DEFAULT 'Aktif',
     petugas_id UUID,
     dibuat_pada TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
@@ -235,6 +238,24 @@ CREATE TABLE master_pasar (
     dibuat_pada TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     diperbarui_pada TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+-- // Modul: Tabel Pejabat Penandatangan Laporan Resmi (Kadis & Kabid)
+CREATE TABLE pejabat_penandatangan (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    kode_jabatan VARCHAR(20) UNIQUE NOT NULL,
+    nama_jabatan VARCHAR(180) NOT NULL,
+    nama_lengkap_gelar VARCHAR(200) NOT NULL DEFAULT '',
+    nip VARCHAR(40) NOT NULL DEFAULT '',
+    diperbarui_oleh VARCHAR(150) NOT NULL DEFAULT '',
+    dibuat_pada TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    diperbarui_pada TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_pejabat_kode_jabatan CHECK (kode_jabatan IN ('Kadis', 'Kabid'))
+);
+
+INSERT INTO pejabat_penandatangan (kode_jabatan, nama_jabatan, nama_lengkap_gelar, nip) VALUES
+('Kadis', 'Kepala Dinas Pangan Kota Manado', '', ''),
+('Kabid', 'Kepala Bidang Cadangan dan Distribusi Pangan', '', '')
+ON CONFLICT (kode_jabatan) DO NOTHING;
 
 -- ====================================================================
 -- DATA AWAL RESMI (SEED DATA)
