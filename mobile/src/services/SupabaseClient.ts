@@ -29,10 +29,10 @@ export class SupabaseRestClient {
     return headers;
   }
 
-  // Request generic dengan AbortController timeout 6,5 detik + Dual-Mode Cloud/Lokal + anti-cache & auto-broadcast OOP
+  // Request generic dengan AbortController timeout 12 detik + Dual-Mode Cloud/Lokal + anti-cache & auto-broadcast OOP
   async request<T = any>(endpoint: string, method: string = 'GET', body?: any): Promise<T> {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6500);
+    const timeout = setTimeout(() => controller.abort(), 12000);
     const konfig = this.ambilKonfig();
 
     // // Modul: Anti-Cache Fetch, Dual-Mode Server & Auto-Broadcast Sinkronisasi Realtime (OOP - Mobile)

@@ -900,3 +900,34 @@ INSERT INTO acara_gpm (nama_acara, lokasi, kecamatan, tanggal, jam_mulai, jam_se
 VALUES
 ('GPM Lapangan Sparta Tikala', 'Depan Kantor Walikota Manado', 'Tikala', CURRENT_DATE + INTERVAL '2 day', '08:00', '13:00', 1.4883, 124.8436, 250, 'Beras SPHP 5kg (Rp 58.000), Minyakita 1L (Rp 15.000), Gula 1kg (Rp 16.500)', 'Stabilisasi pasokan pangan warga Manado.', 'Aktif'),
 ('GPM Pelataran Bersehati Karombasan', 'Pasar Bersehati Karombasan', 'Wanea', CURRENT_DATE + INTERVAL '5 day', '07:30', '12:30', 1.4674, 124.8468, 300, 'Beras Premium, Minyakita, Telur Ayam 1 Baki (Rp 52.000)', 'Penyaluran komoditas langsung dari distributor resmi.', 'Aktif');
+
+-- 10. // Modul: Publikasi Supabase Realtime (WebSocket Push Instan Lintas Perangkat — Aman & Idempoten)
+-- Tidak memengaruhi PostgreSQL lokal (setup_postgresql_mandiri.sql memakai pg_notify + SSE sendiri).
+DO $$
+DECLARE
+    v_tabel TEXT;
+    v_daftar TEXT[] := ARRAY[
+        'harga_pangan',
+        'pengajuan_harga',
+        'acara_gpm',
+        'pendaftar_gpm',
+        'master_pasar',
+        'master_komoditas',
+        'master_satuan',
+        'master_kecamatan',
+        'master_komoditas_induk',
+        'pejabat_penandatangan',
+        'pengguna'
+    ];
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+        FOREACH v_tabel IN ARRAY v_daftar LOOP
+            BEGIN
+                EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I', v_tabel);
+            EXCEPTION
+                WHEN duplicate_object THEN NULL;
+                WHEN undefined_table THEN NULL;
+            END;
+        END LOOP;
+    END IF;
+END $$;

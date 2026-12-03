@@ -328,7 +328,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
     const berhentiSinkron = sinkronisasiRealtimeService.mulaiSinkronisasiOtomatis({
       id: `web-petugas-dashboard-${peran}`,
       topik: ['semua'],
-      intervalMs: 8000,
+      intervalMs: 4500,
       onSinkron: async (meta) => {
         if (typeof pemuatSinkronDashboardRef.current === 'function') {
           await pemuatSinkronDashboardRef.current(meta);
@@ -342,6 +342,11 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
     };
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [peran]);
+
+  // Tarik data segar secara senyap setiap kali petugas berpindah menu sidebar
+  useEffect(() => {
+    sinkronisasiRealtimeService.picuSinkronMenu('semua');
+  }, [menuAktif]);
 
   // Daftar pilihan komoditas Grafik Tren Kadis & Superadmin — 100% sinkron dengan Master Komoditas Admin
   const pilihanKomoditasKadis = useMemo(

@@ -1,22 +1,38 @@
 // Modul: Layanan Sinkronisasi Data Otomatis Anti-F5 (OOP - Aplikasi Mobile / Android)
 // Menjaga seluruh tampilan Publik maupun Dashboard Login di Mobile Web & APK Android
-// selalu terbarui otomatis tanpa perlu muat ulang manual, melalui 5 lapis sinkronisasi:
+// selalu terbarui otomatis tanpa perlu muat ulang manual, melalui 5 lapis terisolasi mode:
 // 1) Event Bus Mutasi Lokal (langsung aktif setelah POST/PATCH/PUT/DELETE berhasil)
 // 2) BroadcastChannel & Storage Lintas-Tab (sinkron instan pada Mobile Web)
-// 3) Server-Sent Events (SSE) Push Realtime saat Mode PostgreSQL Lokal aktif (< 50ms di Wi-Fi/LAN!)
+// 3) Jalur Push Realtime Terisolasi Mode:
+//    - Mode "lokal"    : Server-Sent Events (SSE) /api/realtime/stream (0 koneksi ke Supabase!)
+//    - Mode "supabase" : Supabase Realtime WebSocket (wss://.../realtime/v1/websocket) (< 0,5 detik!)
 // 4) Auto-Polling Senyap Adaptif (berjalan hanya saat aplikasi aktif & daring, kunci anti-tumpuk)
-// 5) Sinkronisasi Saat Aplikasi Kembali Aktif (Capacitor App.appStateChange, visibilitychange, focus, online)
+// 5) Sinkronisasi Instan Saat Resume APK / Fokus / Visibel / Online / Pindah Menu (anti-drop)
 
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { ambilKonfigurasiServerAktif, onServerUrlChanged } from './ServerConfig';
+import { ambilKonfigurasiServerAktif, getServerMode, onServerUrlChanged, type KonfigurasiServerAktif } from './ServerConfig';
 
 export type TopikSinkronisasi = 'semua' | 'harga' | 'gpm' | 'master' | 'pengguna' | 'penandatangan';
 
 export interface MetaSinkronisasi {
-  sumber: 'polling' | 'mutasi' | 'lintas-tab' | 'fokus' | 'visibilitas' | 'online' | 'capacitor-resume';
+  sumber: 'polling' | 'mutasi' | 'lintas-tab' | 'fokus' | 'visibilitas' | 'online' | 'capacitor-resume' | 'menu';
   topik: string;
 }
+
+const TABEL_REALTIME_SUPABASE = [
+  'harga_pangan',
+  'pengajuan_harga',
+  'acara_gpm',
+  'pendaftar_gpm',
+  'master_pasar',
+  'master_komoditas',
+  'master_satuan',
+  'master_kecamatan',
+  'master_komoditas_induk',
+  'pejabat_penandatangan',
+  'pengguna'
+];
 
 export interface OpsiSinkronisasiOtomatis {
   id: string;
@@ -46,8 +62,38 @@ export class SinkronisasiRealtimeService {
   private sumberSSE: EventSource | null = null;
   private urlSSEAktif = '';
   private timerReconnectSSE: ReturnType<typeof setTimeout> | null = null;
+  private wsSupabase: WebSocket | null = null;
+  private urlWsAktif = '';
+  private timerHeartbeatWs: ReturnType<typeof setInterval> | null = null;
+  private timerReconnectWs: ReturnType<typeof setTimeout> | null = null;
+  private refCounterWs = 1;
   private pendengarGlobalTerpasang = false;
   private waktuTerakhirPicuAktif = 0;
+
+  petakanTabelKeTopik(namaTabel: string = ''): TopikSinkronisasi {
+    const tabel = String(namaTabel || '').trim().toLowerCase();
+    if (['harga_pangan', 'pengajuan_harga', 'item_pengajuan_harga', 'riwayat_harga_pangan'].includes(tabel)) {
+      return 'harga';
+    }
+    if (['acara_gpm', 'pendaftar_gpm'].includes(tabel)) {
+      return 'gpm';
+    }
+    if (
+      [
+        'master_pasar',
+        'master_komoditas',
+        'master_satuan',
+        'master_kecamatan',
+        'master_komoditas_induk',
+        'master_kategori'
+      ].includes(tabel)
+    ) {
+      return 'master';
+    }
+    if (tabel === 'pengguna') return 'pengguna';
+    if (tabel === 'pejabat_penandatangan') return 'penandatangan';
+    return 'semua';
+  }
 
   // Deteksi topik perubahan data dari endpoint REST/RPC Supabase
   // Mengembalikan null untuk permintaan baca (GET) atau RPC non-mutasi agar tidak terjadi loop.
@@ -139,7 +185,10 @@ export class SinkronisasiRealtimeService {
     }
 
     window.addEventListener('focus', () => this.picuSemuaKarenaAktif('fokus'));
-    window.addEventListener('online', () => this.picuSemuaKarenaAktif('online'));
+    window.addEventListener('online', () => {
+      this.sinkronkanJalurPush();
+      this.picuSemuaKarenaAktif('online');
+    });
     window.addEventListener('storage', (event) => {
       if (!event || event.key !== this.kunciStorage || !event.newValue) return;
       try {
@@ -156,7 +205,7 @@ export class SinkronisasiRealtimeService {
       if (Capacitor.isNativePlatform()) {
         App.addListener('appStateChange', ({ isActive }) => {
           if (isActive) {
-            this.sinkronkanKoneksiSSE();
+            this.sinkronkanJalurPush();
             this.picuSemuaKarenaAktif('capacitor-resume');
           }
         });
@@ -165,12 +214,154 @@ export class SinkronisasiRealtimeService {
       // Abaikan jika plugin native tidak aktif di lingkungan browser
     }
 
-    // // Modul: Koneksi Otomatis SSE Push Realtime saat Mode PostgreSQL Lokal Aktif
-    this.sinkronkanKoneksiSSE();
+    // // Modul: Koneksi Otomatis Push Realtime Terisolasi Mode (SSE untuk Lokal, WebSocket untuk Cloud Supabase)
+    this.sinkronkanJalurPush();
     onServerUrlChanged(() => {
-      this.sinkronkanKoneksiSSE();
+      this.sinkronkanJalurPush();
       this.pancarkanPerubahan('semua', true);
     });
+  }
+
+  sinkronkanJalurPush(): void {
+    const konfig = ambilKonfigurasiServerAktif();
+    if (konfig.mode === 'lokal') {
+      // Mode PostgreSQL Lokal: pastikan WebSocket Supabase 100% mati, hanya SSE lokal yang hidup
+      this.tutupWebSocketSupabase();
+      this.sinkronkanKoneksiSSE();
+    } else {
+      // Mode Cloud Supabase: pastikan SSE lokal 100% mati, aktifkan WebSocket Realtime Supabase
+      this.tutupKoneksiSSE();
+      this.sinkronkanWebSocketSupabase();
+    }
+  }
+
+  private tutupWebSocketSupabase(): void {
+    if (this.timerHeartbeatWs) {
+      clearInterval(this.timerHeartbeatWs);
+      this.timerHeartbeatWs = null;
+    }
+    if (this.timerReconnectWs) {
+      clearTimeout(this.timerReconnectWs);
+      this.timerReconnectWs = null;
+    }
+    if (this.wsSupabase) {
+      try {
+        this.wsSupabase.onclose = null;
+        this.wsSupabase.onerror = null;
+        this.wsSupabase.onmessage = null;
+        this.wsSupabase.close();
+      } catch {
+        // Abaikan
+      }
+      this.wsSupabase = null;
+      this.urlWsAktif = '';
+    }
+  }
+
+  private bangunUrlWebSocketSupabase(konfig: KonfigurasiServerAktif): string {
+    if (!konfig || konfig.mode !== 'supabase' || !konfig.baseUrlServer || !konfig.apikey) return '';
+    const wsBase = String(konfig.baseUrlServer).replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:');
+    return `${wsBase}/realtime/v1/websocket?apikey=${encodeURIComponent(konfig.apikey)}&vsn=1.0.0`;
+  }
+
+  sinkronkanWebSocketSupabase(): void {
+    if (typeof window === 'undefined' || typeof WebSocket === 'undefined') return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
+    const konfig = ambilKonfigurasiServerAktif();
+    const wsUrl = this.bangunUrlWebSocketSupabase(konfig);
+    if (!wsUrl) {
+      this.tutupWebSocketSupabase();
+      return;
+    }
+
+    if (this.wsSupabase && this.urlWsAktif === wsUrl && this.wsSupabase.readyState <= 1) {
+      return;
+    }
+
+    this.tutupWebSocketSupabase();
+    try {
+      const ws = new WebSocket(wsUrl);
+      this.wsSupabase = ws;
+      this.urlWsAktif = wsUrl;
+
+      ws.onopen = () => {
+        if (this.wsSupabase !== ws) return;
+        const joinPayload = {
+          topic: 'realtime:public',
+          event: 'phx_join',
+          payload: {
+            config: {
+              broadcast: { self: false },
+              presence: { key: '' },
+              postgres_changes: TABEL_REALTIME_SUPABASE.map((table) => ({
+                event: '*',
+                schema: 'public',
+                table
+              }))
+            }
+          },
+          ref: String(this.refCounterWs++)
+        };
+        try {
+          ws.send(JSON.stringify(joinPayload));
+        } catch {
+          // Abaikan
+        }
+
+        if (this.timerHeartbeatWs) clearInterval(this.timerHeartbeatWs);
+        this.timerHeartbeatWs = setInterval(() => {
+          if (this.wsSupabase === ws && ws.readyState === 1) {
+            try {
+              ws.send(
+                JSON.stringify({
+                  topic: 'phoenix',
+                  event: 'heartbeat',
+                  payload: {},
+                  ref: String(this.refCounterWs++)
+                })
+              );
+            } catch {
+              // Abaikan
+            }
+          }
+        }, 25000);
+      };
+
+      ws.onmessage = (event: MessageEvent) => {
+        try {
+          const msg = JSON.parse(event.data || '{}');
+          if (msg.event === 'postgres_changes') {
+            const tabel = msg?.payload?.data?.table || msg?.payload?.table || '';
+            const topik = this.petakanTabelKeTopik(tabel);
+            this.pancarkanPerubahan(topik, true);
+          } else if (['INSERT', 'UPDATE', 'DELETE'].includes(String(msg.event || '').toUpperCase())) {
+            const tabel = msg?.payload?.table || '';
+            const topik = this.petakanTabelKeTopik(tabel);
+            this.pancarkanPerubahan(topik, true);
+          }
+        } catch {
+          // Abaikan pesan non-JSON
+        }
+      };
+
+      const jadwalkanSambungUlang = () => {
+        if (this.wsSupabase !== ws) return;
+        this.tutupWebSocketSupabase();
+        if (getServerMode() !== 'supabase') return;
+        this.timerReconnectWs = setTimeout(() => {
+          this.timerReconnectWs = null;
+          this.sinkronkanWebSocketSupabase();
+        }, 6000);
+      };
+
+      ws.onerror = () => {
+        // Diam-diam fallback ke polling adaptif bila jaringan tidak mendukung WebSocket
+      };
+      ws.onclose = jadwalkanSambungUlang;
+    } catch {
+      this.tutupWebSocketSupabase();
+    }
   }
 
   private tutupKoneksiSSE(): void {
@@ -230,15 +421,26 @@ export class SinkronisasiRealtimeService {
     }
   }
 
+  // Pemicu manual instan saat pengguna berpindah tab/menu Mobile
+  picuSinkronMenu(topik: TopikSinkronisasi = 'semua'): void {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    const topikBersih = String(topik || 'semua').toLowerCase();
+    this.pelanggan.forEach((entri) => {
+      if (this.apakahTopikCocok(entri.daftarTopik, topikBersih)) {
+        this.jadwalkanEksekusi(entri, { sumber: 'menu', topik: topikBersih }, 40);
+      }
+    });
+  }
+
   private picuSemuaKarenaAktif(sumber: MetaSinkronisasi['sumber']): void {
     const sekarang = Date.now();
-    if (sekarang - this.waktuTerakhirPicuAktif < 1500) return;
+    if (sekarang - this.waktuTerakhirPicuAktif < 450) return;
     this.waktuTerakhirPicuAktif = sekarang;
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
 
     this.pelanggan.forEach((entri) => {
-      this.jadwalkanEksekusi(entri, { sumber, topik: 'semua' }, 120);
+      this.jadwalkanEksekusi(entri, { sumber, topik: 'semua' }, 60);
     });
   }
 
@@ -303,17 +505,18 @@ export class SinkronisasiRealtimeService {
     if (!entri || !this.pelanggan.has(entri.id)) return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
 
-    const adalahMutasi = meta.sumber === 'mutasi' || meta.sumber === 'lintas-tab';
+    const prioritasTinggi = meta.sumber !== 'polling';
 
     if (entri.sedangJalan) {
-      if (adalahMutasi) {
+      if (prioritasTinggi) {
         entri.antreUlang = true;
       }
       return;
     }
 
     const sekarang = Date.now();
-    if (!adalahMutasi && sekarang - entri.terakhirJalanMs < 1200) {
+    const jedaMin = prioritasTinggi ? 250 : 1200;
+    if (sekarang - entri.terakhirJalanMs < jedaMin) {
       return;
     }
 
@@ -328,7 +531,7 @@ export class SinkronisasiRealtimeService {
       entri.sedangJalan = false;
       if (entri.antreUlang && this.pelanggan.has(entri.id)) {
         entri.antreUlang = false;
-        this.jadwalkanEksekusi(entri, { sumber: 'mutasi', topik: meta.topik || 'semua' }, 200);
+        this.jadwalkanEksekusi(entri, { sumber: 'mutasi', topik: meta.topik || 'semua' }, 150);
       }
     }
   }

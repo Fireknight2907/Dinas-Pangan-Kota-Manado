@@ -6,13 +6,13 @@ const KUNCI_MODE_WEB = 'sipatokaan_web_server_mode';
 const KUNCI_URL_LOKAL_WEB = 'sipatokaan_web_local_url';
 
 export const KONFIG_SUPABASE_DEFAULT = {
-  url: import.meta.env.VITE_SUPABASE_URL || 'https://mvwfjbebwidovnwacstm.supabase.co',
-  anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable__BWMfOhP5y_g5LVrK8KWQg_BHu4__VT'
+  url: import.meta.env?.VITE_SUPABASE_URL || 'https://mvwfjbebwidovnwacstm.supabase.co',
+  anonKey: import.meta.env?.VITE_SUPABASE_ANON_KEY || 'sb_publishable__BWMfOhP5y_g5LVrK8KWQg_BHu4__VT'
 };
 
 export const URL_LOKAL_DEFAULT =
-  import.meta.env.VITE_LOCAL_API_URL ||
-  (import.meta.env.VITE_API_ROOT ? String(import.meta.env.VITE_API_ROOT).replace(/\/api\/?$/, '') : '') ||
+  import.meta.env?.VITE_LOCAL_API_URL ||
+  (import.meta.env?.VITE_API_ROOT ? String(import.meta.env.VITE_API_ROOT).replace(/\/api\/?$/, '') : '') ||
   'http://localhost:3000';
 
 export class KonfigurasiServerService {
@@ -45,7 +45,7 @@ export class KonfigurasiServerService {
     } catch {
       // Abaikan bila storage terbatas
     }
-    return this.normalisasiMode(import.meta.env.VITE_MODE_SERVER || 'supabase');
+    return this.normalisasiMode(import.meta.env?.VITE_MODE_SERVER || 'supabase');
   }
 
   ambilUrlLokal() {

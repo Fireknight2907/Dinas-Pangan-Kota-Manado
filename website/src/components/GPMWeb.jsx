@@ -102,7 +102,7 @@ export default function GPMWeb({ onKembaliKeHarga: _onKembaliKeHarga, onBukaLogi
     const berhentiSinkron = sinkronisasiRealtimeService.mulaiSinkronisasiOtomatis({
       id: 'web-publik-gpm',
       topik: ['gpm', 'master'],
-      intervalMs: 8000,
+      intervalMs: 4500,
       onSinkron: () => muatDaftarAcaraGPM(true)
     });
     return () => {

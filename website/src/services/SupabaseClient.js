@@ -30,7 +30,7 @@ class SupabaseRestClient {
 
   async request(endpoint, method = 'GET', body = null) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6500);
+    const timeout = setTimeout(() => controller.abort(), 12000);
     const konfig = this.ambilKonfig();
 
     // // Modul: Anti-Cache Fetch, Dual-Mode Base URL & Auto-Broadcast Sinkronisasi Realtime (OOP)

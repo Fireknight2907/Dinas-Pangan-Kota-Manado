@@ -7972,6 +7972,15 @@ watch([tabAktif, subTabGPMPublik, tiketGPMHasil], ([tab, sub, tiket]) => {
     sidikPetaGpmTerakhir = '';
     setTimeout(inisialisasiPetaGpm, 220);
   }
+  if (tab === 'harga') sinkronisasiRealtimeService.picuSinkronMenu('harga');
+  else if (tab === 'gpm') sinkronisasiRealtimeService.picuSinkronMenu('gpm');
+  else if (tab === 'pasar') sinkronisasiRealtimeService.picuSinkronMenu('master');
+});
+
+watch(menuPetugas, () => {
+  if (userAktif.value) {
+    sinkronisasiRealtimeService.picuSinkronMenu('semua');
+  }
 });
 
 watch(daftarAcaraGPMPublikAktif, (daftarBaru) => {
@@ -8014,11 +8023,11 @@ onMounted(async () => {
     setTimeout(inisialisasiPetaGpm, 300);
   }
 
-  // // Modul: Sinkronisasi Realtime OOP Anti-F5 (Mutasi Lokal + Lintas-Tab + Resume APK Android + Polling 8 Detik)
+  // // Modul: Sinkronisasi Realtime OOP Anti-F5 (Mutasi Lokal + WebSocket Cloud / SSE Lokal + Resume APK + Polling 4,5 Detik)
   berhentiSinkronMobile = sinkronisasiRealtimeService.mulaiSinkronisasiOtomatis({
     id: 'mobile-homepage-utama',
     topik: ['semua'],
-    intervalMs: 8000,
+    intervalMs: 4500,
     onSinkron: async (meta) => {
       waktuSekarangGPMMs.value = Date.now();
       const topik = String(meta?.topik || 'semua').toLowerCase();

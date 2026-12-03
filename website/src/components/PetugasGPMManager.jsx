@@ -188,7 +188,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
     const berhentiSinkron = sinkronisasiRealtimeService.mulaiSinkronisasiOtomatis({
       id: 'web-petugas-gpm-manager',
       topik: ['gpm', 'master'],
-      intervalMs: 8000,
+      intervalMs: 4500,
       onSinkron: async (meta) => {
         if (typeof pemuatSinkronGpmRef.current === 'function') {
           await pemuatSinkronGpmRef.current(meta);

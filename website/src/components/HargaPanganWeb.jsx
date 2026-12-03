@@ -76,37 +76,51 @@ export default function HargaPanganWeb({ onBukaLogin }) {
     return () => document.removeEventListener('mousedown', handleKlikLuar);
   }, []);
 
-  // // Modul: Pemuatan Data Publik dengan Mode Senyap Anti-Kedip & Sinkronisasi Otomatis Anti-F5
+  // // Modul: Pemuatan Data Publik dengan Mode Senyap Anti-Kedip & Promise.allSettled (Harga Tidak Terblokir Riwayat)
   const muatDataPublik = useCallback(async (senyap = false) => {
     if (!senyap) {
       setSedangMemuat(true);
       setErrorMuat('');
     }
     try {
-      const [dataTerbit, hasilRiwayat, dataMasterKom, dataMasterPasar] = await Promise.all([
+      const [resHarga, resRiwayat, resMasterKom, resMasterPasar] = await Promise.allSettled([
         hargaPanganService.ambilPublikTerbit(),
         riwayatHargaService.ambilRiwayatPublikTerbaru(400),
-        masterDataService.ambilDaftarKomoditas().catch(() => []),
-        masterDataService.ambilDaftarPasarLengkap().catch(() => [])
+        masterDataService.ambilDaftarKomoditas(),
+        masterDataService.ambilDaftarPasarLengkap()
       ]);
-      const listHarga = Array.isArray(dataTerbit) ? dataTerbit : [];
-      const listRiwayat = Array.isArray(hasilRiwayat?.data) ? hasilRiwayat.data : [];
-      const listMasterKom = Array.isArray(dataMasterKom) ? dataMasterKom : [];
-      const listMasterPasar = Array.isArray(dataMasterPasar) ? dataMasterPasar : [];
 
-      setDaftarHargaTerbit((prev) =>
-        sinkronisasiRealtimeService.apakahDataBerubah(prev, listHarga) ? listHarga : prev
-      );
-      setRiwayatTerbaru((prev) =>
-        sinkronisasiRealtimeService.apakahDataBerubah(prev, listRiwayat) ? listRiwayat : prev
-      );
-      setDaftarMasterKomoditas((prev) =>
-        sinkronisasiRealtimeService.apakahDataBerubah(prev, listMasterKom) ? listMasterKom : prev
-      );
-      setDaftarPasarLengkap((prev) =>
-        sinkronisasiRealtimeService.apakahDataBerubah(prev, listMasterPasar) ? listMasterPasar : prev
-      );
-      if (!senyap) setErrorMuat('');
+      if (resHarga.status === 'fulfilled') {
+        const listHarga = Array.isArray(resHarga.value) ? resHarga.value : [];
+        setDaftarHargaTerbit((prev) =>
+          sinkronisasiRealtimeService.apakahDataBerubah(prev, listHarga) ? listHarga : prev
+        );
+        if (!senyap) setErrorMuat('');
+      } else if (!senyap) {
+        setErrorMuat(resHarga.reason?.message || 'Gagal terhubung ke basis data harga pangan.');
+        setDaftarHargaTerbit([]);
+      }
+
+      if (resRiwayat.status === 'fulfilled') {
+        const listRiwayat = Array.isArray(resRiwayat.value?.data) ? resRiwayat.value.data : [];
+        setRiwayatTerbaru((prev) =>
+          sinkronisasiRealtimeService.apakahDataBerubah(prev, listRiwayat) ? listRiwayat : prev
+        );
+      }
+
+      if (resMasterKom.status === 'fulfilled') {
+        const listMasterKom = Array.isArray(resMasterKom.value) ? resMasterKom.value : [];
+        setDaftarMasterKomoditas((prev) =>
+          sinkronisasiRealtimeService.apakahDataBerubah(prev, listMasterKom) ? listMasterKom : prev
+        );
+      }
+
+      if (resMasterPasar.status === 'fulfilled') {
+        const listMasterPasar = Array.isArray(resMasterPasar.value) ? resMasterPasar.value : [];
+        setDaftarPasarLengkap((prev) =>
+          sinkronisasiRealtimeService.apakahDataBerubah(prev, listMasterPasar) ? listMasterPasar : prev
+        );
+      }
     } catch (err) {
       if (!senyap) {
         setErrorMuat(err?.message || 'Gagal terhubung ke basis data harga pangan.');
@@ -122,7 +136,7 @@ export default function HargaPanganWeb({ onBukaLogin }) {
     const berhentiSinkron = sinkronisasiRealtimeService.mulaiSinkronisasiOtomatis({
       id: 'web-publik-harga-pangan',
       topik: ['harga', 'master'],
-      intervalMs: 8000,
+      intervalMs: 4000,
       onSinkron: () => muatDataPublik(true)
     });
     return () => {
@@ -432,19 +446,28 @@ export default function HargaPanganWeb({ onBukaLogin }) {
         <nav className="navbar-menu" aria-label="Navigasi publik utama">
           <button
             className={`nav-tab ${tabNavAktif === 'harga' ? 'active' : ''}`}
-            onClick={() => setTabNavAktif('harga')}
+            onClick={() => {
+              setTabNavAktif('harga');
+              sinkronisasiRealtimeService.picuSinkronMenu('harga');
+            }}
           >
             Harga Pangan
           </button>
           <button
             className={`nav-tab ${tabNavAktif === 'gpm' ? 'active' : ''}`}
-            onClick={() => setTabNavAktif('gpm')}
+            onClick={() => {
+              setTabNavAktif('gpm');
+              sinkronisasiRealtimeService.picuSinkronMenu('gpm');
+            }}
           >
             Gerakan Pangan Murah
           </button>
           <button
             className={`nav-tab ${tabNavAktif === 'pasar' ? 'active' : ''}`}
-            onClick={() => setTabNavAktif('pasar')}
+            onClick={() => {
+              setTabNavAktif('pasar');
+              sinkronisasiRealtimeService.picuSinkronMenu('master');
+            }}
           >
             Daftar Pasar
           </button>
