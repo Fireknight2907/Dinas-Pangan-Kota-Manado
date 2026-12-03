@@ -24,6 +24,11 @@ import { berandaKadisService } from '../services/BerandaKadisService';
 import { berandaAdminService } from '../services/BerandaAdminService';
 // // Modul: Layanan Pejabat Penandatangan Resmi Laporan (Kadis & Kabid — Tabel Supabase)
 import { pejabatPenandatanganService } from '../services/PejabatPenandatanganService';
+// // Modul: Sinkronisasi Data Otomatis Anti-F5 (OOP - Dashboard Petugas Lintas Peran)
+import { sinkronisasiRealtimeService } from '../services/SinkronisasiRealtimeService';
+// // Modul: Pengaturan Dual-Mode Server (Cloud Supabase <-> PostgreSQL Lokal)
+import { konfigurasiServerService } from '../services/KonfigurasiServerService';
+import ModalModeServerWeb from './ModalModeServerWeb';
 import PetugasGPMManager from './PetugasGPMManager';
 import AdminMasterPasarPanel from './AdminMasterPasarPanel';
 import './PetugasDashboard.css';
@@ -307,13 +312,34 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
 
   // ─────────────────────────────────────────────
   // 2. SIKLUS HIDUP & PEMUATAN DATA
+  // // Modul: Pengunci Form Penandatangan & Referensi Auto-Sync Anti-F5
+  const penandatanganDirtyRef = useRef({ Kadis: false, Kabid: false });
+  const pemuatSinkronDashboardRef = useRef(null);
+  const [modalServerBuka, setModalServerBuka] = useState(false);
+  const [modeServerAktif, setModeServerAktif] = useState(() => konfigurasiServerService.ambilMode());
+
   // ─────────────────────────────────────────────
   useEffect(() => {
     const id = setTimeout(() => {
-      muatDataDashboard();
-      muatMasterData();
+      muatDataDashboard({ senyap: false });
+      muatMasterData({ senyap: false });
     }, 0);
-    return () => clearTimeout(id);
+
+    const berhentiSinkron = sinkronisasiRealtimeService.mulaiSinkronisasiOtomatis({
+      id: `web-petugas-dashboard-${peran}`,
+      topik: ['semua'],
+      intervalMs: 8000,
+      onSinkron: async (meta) => {
+        if (typeof pemuatSinkronDashboardRef.current === 'function') {
+          await pemuatSinkronDashboardRef.current(meta);
+        }
+      }
+    });
+
+    return () => {
+      clearTimeout(id);
+      berhentiSinkron();
+    };
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [peran]);
 
@@ -364,7 +390,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
     return () => { masihAktif = false; };
   }, [isKadis, komoditasTren, periodeTren, pasarTren, daftarHarga]);
 
-  const muatDataDashboard = async () => {
+  const muatDataDashboard = async ({ senyap = false } = {}) => {
     try {
       const [itemsRes, acaraRes, pendaftarRes, pengajuanRes, usersRes, penandatanganRes] = await Promise.all([
         hargaPanganService.ambilSemua(),
@@ -388,74 +414,123 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
       const listPengajuan = Array.isArray(pengajuanRes?.data) ? pengajuanRes.data : [];
       const users = Array.isArray(usersRes) ? usersRes : [];
 
-      setDaftarHarga(items);
-      setDaftarAcaraGPM(acara);
-      setDaftarPendaftarGPM(listPendaftar);
-      setDaftarPengajuanHarga(listPengajuan);
+      setDaftarHarga((prev) => (sinkronisasiRealtimeService.apakahDataBerubah(prev, items) ? items : prev));
+      setDaftarAcaraGPM((prev) => (sinkronisasiRealtimeService.apakahDataBerubah(prev, acara) ? acara : prev));
+      setDaftarPendaftarGPM((prev) =>
+        sinkronisasiRealtimeService.apakahDataBerubah(prev, listPendaftar) ? listPendaftar : prev
+      );
+      setDaftarPengajuanHarga((prev) =>
+        sinkronisasiRealtimeService.apakahDataBerubah(prev, listPengajuan) ? listPengajuan : prev
+      );
       setBelumMigrasiPengajuan(Boolean(pengajuanRes?.belumMigrasi));
       if (penandatanganRes?.data) {
-        setDataPenandatangan(penandatanganRes.data);
+        setDataPenandatangan((prev) =>
+          sinkronisasiRealtimeService.apakahDataBerubah(prev, penandatanganRes.data)
+            ? penandatanganRes.data
+            : prev
+        );
         setBelumMigrasiPenandatangan(Boolean(penandatanganRes.belumMigrasi));
-        setFormPenandatangan({
-          Kadis: {
-            nama_lengkap_gelar: penandatanganRes.data.Kadis?.nama_lengkap_gelar || '',
-            nip: penandatanganRes.data.Kadis?.nip || '',
-            nama_jabatan: penandatanganRes.data.Kadis?.nama_jabatan || 'Kepala Dinas Pangan Kota Manado'
-          },
-          Kabid: {
-            nama_lengkap_gelar: penandatanganRes.data.Kabid?.nama_lengkap_gelar || '',
-            nip: penandatanganRes.data.Kabid?.nip || '',
-            nama_jabatan: penandatanganRes.data.Kabid?.nama_jabatan || 'Kepala Bidang Cadangan dan Distribusi Pangan'
-          }
+        // Jangan timpa input Admin yang sedang diketik saat sinkronisasi senyap berjalan
+        setFormPenandatangan((prev) => {
+          const nextKadis =
+            !senyap || !penandatanganDirtyRef.current.Kadis
+              ? {
+                  nama_lengkap_gelar: penandatanganRes.data.Kadis?.nama_lengkap_gelar || '',
+                  nip: penandatanganRes.data.Kadis?.nip || '',
+                  nama_jabatan: penandatanganRes.data.Kadis?.nama_jabatan || 'Kepala Dinas Pangan Kota Manado'
+                }
+              : prev.Kadis;
+          const nextKabid =
+            !senyap || !penandatanganDirtyRef.current.Kabid
+              ? {
+                  nama_lengkap_gelar: penandatanganRes.data.Kabid?.nama_lengkap_gelar || '',
+                  nip: penandatanganRes.data.Kabid?.nip || '',
+                  nama_jabatan:
+                    penandatanganRes.data.Kabid?.nama_jabatan ||
+                    'Kepala Bidang Cadangan dan Distribusi Pangan'
+                }
+              : prev.Kabid;
+          const gabungan = { Kadis: nextKadis, Kabid: nextKabid };
+          return sinkronisasiRealtimeService.apakahDataBerubah(prev, gabungan) ? gabungan : prev;
         });
       }
       if (users.length > 0 || isAdmin) {
-        setDaftarPengguna(users);
+        setDaftarPengguna((prev) => (sinkronisasiRealtimeService.apakahDataBerubah(prev, users) ? users : prev));
       }
 
       // Hitung kartu KPI Dashboard 100% dari data riil Supabase + status waktu WITA
       const stats = await hargaPanganService.ambilStatistikDashboard(items, acara);
-      if (stats) setStatsDashboard(stats);
+      if (stats) {
+        setStatsDashboard((prev) => (sinkronisasiRealtimeService.apakahDataBerubah(prev, stats) ? stats : prev));
+      }
 
       muatNotifikasiDinamis(items, acara, users, listPengajuan);
     } catch (error) {
-      console.error('Gagal memuat data dashboard:', error);
+      if (!senyap) console.error('Gagal memuat data dashboard:', error);
     }
   };
 
-  const muatMasterData = async () => {
-    const [komoditas, satuan, pasarLengkap, kec] = await Promise.all([
-      masterDataService.ambilDaftarKomoditas(),
-      masterDataService.ambilDaftarSatuan(),
-      masterDataService.ambilDaftarPasarLengkap().catch(() => []),
-      masterDataService.ambilDaftarKecamatan()
-    ]);
+  const muatMasterData = async ({ senyap = false } = {}) => {
+    try {
+      const [komoditas, satuan, pasarLengkap, kec] = await Promise.all([
+        masterDataService.ambilDaftarKomoditas(),
+        masterDataService.ambilDaftarSatuan(),
+        masterDataService.ambilDaftarPasarLengkap().catch(() => []),
+        masterDataService.ambilDaftarKecamatan()
+      ]);
 
-    const listKomoditas = Array.isArray(komoditas) ? komoditas : [];
-    setDaftarMasterKomoditas(listKomoditas);
-    const indukList = await masterDataService.ambilDaftarIndukKomoditas(listKomoditas);
-    setDaftarIndukKomoditas(indukList);
+      const listKomoditas = Array.isArray(komoditas) ? komoditas : [];
+      setDaftarMasterKomoditas((prev) =>
+        sinkronisasiRealtimeService.apakahDataBerubah(prev, listKomoditas) ? listKomoditas : prev
+      );
+      const indukList = await masterDataService.ambilDaftarIndukKomoditas(listKomoditas);
+      setDaftarIndukKomoditas((prev) =>
+        sinkronisasiRealtimeService.apakahDataBerubah(prev, indukList) ? indukList : prev
+      );
 
-    setDaftarSatuan(satuan);
-    if (satuan.length > 0 && !formHarga.satuan) {
-      setFormHarga(prev => ({ ...prev, satuan: satuan[0] }));
+      const listSatuan = Array.isArray(satuan) ? satuan : [];
+      setDaftarSatuan((prev) =>
+        sinkronisasiRealtimeService.apakahDataBerubah(prev, listSatuan) ? listSatuan : prev
+      );
+      if (listSatuan.length > 0) {
+        setFormHarga((prev) => (prev.satuan ? prev : { ...prev, satuan: listSatuan[0] }));
+      }
+
+      const listPasarLengkap = Array.isArray(pasarLengkap) ? pasarLengkap : [];
+      const namaPasarList = listPasarLengkap.map((p) => p.nama_pasar);
+      setDaftarPasarLengkap((prev) =>
+        sinkronisasiRealtimeService.apakahDataBerubah(prev, listPasarLengkap) ? listPasarLengkap : prev
+      );
+      setDaftarPasar((prev) =>
+        sinkronisasiRealtimeService.apakahDataBerubah(prev, namaPasarList) ? namaPasarList : prev
+      );
+      if (namaPasarList.length > 0) {
+        setFormHarga((prev) => (prev.nama_pasar ? prev : { ...prev, nama_pasar: namaPasarList[0] }));
+      }
+
+      const listKec = Array.isArray(kec) ? kec : [];
+      setDaftarKecamatan((prev) =>
+        sinkronisasiRealtimeService.apakahDataBerubah(prev, listKec) ? listKec : prev
+      );
+
+      if (isAdmin && !senyap) {
+        const users = await penggunaService.ambilSemuaPengguna();
+        setDaftarPengguna((prev) => (sinkronisasiRealtimeService.apakahDataBerubah(prev, users) ? users : prev));
+        muatNotifikasiDinamis(daftarHarga, daftarAcaraGPM, users);
+      }
+    } catch (err) {
+      if (!senyap) console.error('Gagal memuat master data:', err);
     }
+  };
 
-    const listPasarLengkap = Array.isArray(pasarLengkap) ? pasarLengkap : [];
-    const namaPasarList = listPasarLengkap.map((p) => p.nama_pasar);
-    setDaftarPasarLengkap(listPasarLengkap);
-    setDaftarPasar(namaPasarList);
-    if (namaPasarList.length > 0 && !formHarga.nama_pasar) {
-      setFormHarga(prev => ({ ...prev, nama_pasar: namaPasarList[0] }));
+  // Simpan referensi handler terbaru agar auto-sync tidak terkena stale closure
+  pemuatSinkronDashboardRef.current = async (meta) => {
+    const topik = String(meta?.topik || 'semua').toLowerCase();
+    const tugas = [muatDataDashboard({ senyap: true })];
+    if (topik === 'semua' || topik === 'master') {
+      tugas.push(muatMasterData({ senyap: true }));
     }
-
-    setDaftarKecamatan(kec);
-
-    if (isAdmin) {
-      const users = await penggunaService.ambilSemuaPengguna();
-      setDaftarPengguna(users);
-      muatNotifikasiDinamis(daftarHarga, daftarAcaraGPM, users);
-    }
+    await Promise.all(tugas);
   };
 
   // Pemuatan Notifikasi Dinamis Sesuai Peran Respon Riil Sistem
@@ -1706,6 +1781,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
           nama_jabatan: tersimpan.nama_jabatan || prev[kodeJabatan]?.nama_jabatan || ''
         }
       }));
+      penandatanganDirtyRef.current[kodeJabatan] = false;
       setBelumMigrasiPenandatangan(false);
       setPesanPenandatangan({
         tipe: 'sukses',
@@ -2066,6 +2142,19 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
               </div>
             )}
 
+            {/* Pengalih Dual-Mode Server (Khusus Admin & Superadmin) */}
+            {isAdmin && (
+              <button
+                type="button"
+                className={`mms-trigger-pill ${modeServerAktif === 'lokal' ? 'is-local' : ''}`}
+                onClick={() => setModalServerBuka(true)}
+                title="Beralih antara Cloud Supabase dan Server PostgreSQL Lokal"
+              >
+                <span className="mms-trigger-dot" />
+                <span>{modeServerAktif === 'lokal' ? '🏠 PG Lokal' : '☁️ Supabase'}</span>
+              </button>
+            )}
+
             {/* Avatar Pill & Pengaturan Akun */}
             <div
               className="staff-profile-pill"
@@ -2108,6 +2197,16 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
             {pesanNotifikasi}
           </div>
         )}
+
+        <ModalModeServerWeb
+          terbuka={modalServerBuka}
+          onTutup={() => setModalServerBuka(false)}
+          onBerubah={(konfig) => {
+            setModeServerAktif(konfig.mode);
+            muatDataDashboard({ senyap: false });
+            muatMasterData({ senyap: false });
+          }}
+        />
 
         {/* ─────────────────────────────────────────────
             9. VIEW 1: DASHBOARD (BERANDA OPERASIONAL STAF & ROLE LAINNYA)
@@ -6263,12 +6362,13 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                             id={`ttd-nama-${slot.kode}`}
                             type="text"
                             value={formSlot.nama_lengkap_gelar}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              penandatanganDirtyRef.current[slot.kode] = true;
                               setFormPenandatangan((prev) => ({
                                 ...prev,
                                 [slot.kode]: { ...prev[slot.kode], nama_lengkap_gelar: e.target.value }
-                              }))
-                            }
+                              }));
+                            }}
                             placeholder="Contoh: Ir. Nama Pejabat, M.Si"
                             className="field-input-box"
                           />
@@ -6281,15 +6381,16 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                             type="text"
                             inputMode="numeric"
                             value={formSlot.nip}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              penandatanganDirtyRef.current[slot.kode] = true;
                               setFormPenandatangan((prev) => ({
                                 ...prev,
                                 [slot.kode]: {
                                   ...prev[slot.kode],
                                   nip: e.target.value.replace(/[^0-9\s.-]/g, '').slice(0, 30)
                                 }
-                              }))
-                            }
+                              }));
+                            }}
                             placeholder="Contoh: 19750412 200003 1 004"
                             className="field-input-box"
                           />
@@ -6304,12 +6405,13 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                             id={`ttd-jabatan-${slot.kode}`}
                             type="text"
                             value={formSlot.nama_jabatan}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              penandatanganDirtyRef.current[slot.kode] = true;
                               setFormPenandatangan((prev) => ({
                                 ...prev,
                                 [slot.kode]: { ...prev[slot.kode], nama_jabatan: e.target.value }
-                              }))
-                            }
+                              }));
+                            }}
                             placeholder={
                               slot.kode === 'Kadis'
                                 ? 'Kepala Dinas Pangan Kota Manado'

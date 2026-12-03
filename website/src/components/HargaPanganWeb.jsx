@@ -14,6 +14,8 @@ import { analisisHargaService } from '../services/AnalisisHargaService';
 import { riwayatHargaService } from '../services/RiwayatHargaService';
 import { masterDataService } from '../services/MasterDataService';
 import { pelacakPopularitasService } from '../services/PelacakPopularitasService';
+// // Modul: Sinkronisasi Data Otomatis Anti-F5 (OOP - Publik Harga Pangan)
+import { sinkronisasiRealtimeService } from '../services/SinkronisasiRealtimeService';
 import ModalDetailHargaWeb from './ModalDetailHargaWeb';
 import GPMWeb from './GPMWeb';
 import DaftarPasarWeb from './DaftarPasarWeb';
@@ -74,10 +76,12 @@ export default function HargaPanganWeb({ onBukaLogin }) {
     return () => document.removeEventListener('mousedown', handleKlikLuar);
   }, []);
 
-  // Muat seluruh data harga pangan terbit, ringkasan riwayat riil, & metadata Master Data
-  const muatDataPublik = async () => {
-    setSedangMemuat(true);
-    setErrorMuat('');
+  // // Modul: Pemuatan Data Publik dengan Mode Senyap Anti-Kedip & Sinkronisasi Otomatis Anti-F5
+  const muatDataPublik = useCallback(async (senyap = false) => {
+    if (!senyap) {
+      setSedangMemuat(true);
+      setErrorMuat('');
+    }
     try {
       const [dataTerbit, hasilRiwayat, dataMasterKom, dataMasterPasar] = await Promise.all([
         hargaPanganService.ambilPublikTerbit(),
@@ -85,22 +89,47 @@ export default function HargaPanganWeb({ onBukaLogin }) {
         masterDataService.ambilDaftarKomoditas().catch(() => []),
         masterDataService.ambilDaftarPasarLengkap().catch(() => [])
       ]);
-      setDaftarHargaTerbit(Array.isArray(dataTerbit) ? dataTerbit : []);
-      setRiwayatTerbaru(Array.isArray(hasilRiwayat?.data) ? hasilRiwayat.data : []);
-      setDaftarMasterKomoditas(Array.isArray(dataMasterKom) ? dataMasterKom : []);
-      setDaftarPasarLengkap(Array.isArray(dataMasterPasar) ? dataMasterPasar : []);
+      const listHarga = Array.isArray(dataTerbit) ? dataTerbit : [];
+      const listRiwayat = Array.isArray(hasilRiwayat?.data) ? hasilRiwayat.data : [];
+      const listMasterKom = Array.isArray(dataMasterKom) ? dataMasterKom : [];
+      const listMasterPasar = Array.isArray(dataMasterPasar) ? dataMasterPasar : [];
+
+      setDaftarHargaTerbit((prev) =>
+        sinkronisasiRealtimeService.apakahDataBerubah(prev, listHarga) ? listHarga : prev
+      );
+      setRiwayatTerbaru((prev) =>
+        sinkronisasiRealtimeService.apakahDataBerubah(prev, listRiwayat) ? listRiwayat : prev
+      );
+      setDaftarMasterKomoditas((prev) =>
+        sinkronisasiRealtimeService.apakahDataBerubah(prev, listMasterKom) ? listMasterKom : prev
+      );
+      setDaftarPasarLengkap((prev) =>
+        sinkronisasiRealtimeService.apakahDataBerubah(prev, listMasterPasar) ? listMasterPasar : prev
+      );
+      if (!senyap) setErrorMuat('');
     } catch (err) {
-      setErrorMuat(err?.message || 'Gagal terhubung ke basis data harga pangan.');
-      setDaftarHargaTerbit([]);
+      if (!senyap) {
+        setErrorMuat(err?.message || 'Gagal terhubung ke basis data harga pangan.');
+        setDaftarHargaTerbit([]);
+      }
     } finally {
-      setSedangMemuat(false);
+      if (!senyap) setSedangMemuat(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    const id = setTimeout(() => { muatDataPublik(); }, 0);
-    return () => clearTimeout(id);
-  }, []);
+    const id = setTimeout(() => { muatDataPublik(false); }, 0);
+    const berhentiSinkron = sinkronisasiRealtimeService.mulaiSinkronisasiOtomatis({
+      id: 'web-publik-harga-pangan',
+      topik: ['harga', 'master'],
+      intervalMs: 8000,
+      onSinkron: () => muatDataPublik(true)
+    });
+    return () => {
+      clearTimeout(id);
+      berhentiSinkron();
+    };
+  }, [muatDataPublik]);
 
   // Catat interaksi popularitas nyata (klik / pilih varian / pencarian) + update optimistik state lokal
   const catatInteraksiPopuler = useCallback((namaKomoditas, jenis = 'klik_detail') => {
@@ -228,6 +257,16 @@ export default function HargaPanganWeb({ onBukaLogin }) {
       }),
     [daftarHargaTerbit, kategoriAktif, pencarian, kecamatanAktif, pasarTerpilih, kelompokAktif, varianAktif, urutkan, petaDelta, petaMasterKomoditas, petaPasarKecamatan]
   );
+
+  // Jaga data modal detail komoditas tetap segar otomatis jika ada pembaruan harga
+  const grupDetailAktif = useMemo(() => {
+    if (!grupDetailDipilih) return null;
+    const namaDicari = String(grupDetailDipilih.nama_komoditas || '').toLowerCase();
+    const segar = daftarRingkasanKomoditas.find(
+      (g) => String(g.nama_komoditas || '').toLowerCase() === namaDicari
+    );
+    return segar || grupDetailDipilih;
+  }, [grupDetailDipilih, daftarRingkasanKomoditas]);
 
   // Matriks mode 'matriks' (Scalable Tabel Perbandingan Pasar)
   const matriksPerbandingan = useMemo(
@@ -1143,9 +1182,9 @@ export default function HargaPanganWeb({ onBukaLogin }) {
           </main>
 
           {/* MODAL DETAIL KOMODITAS: PERBANDINGAN ANTAR PASAR & GRAFIK RIWAYAT RIIL */}
-          {grupDetailDipilih && (
+          {grupDetailAktif && (
             <ModalDetailHargaWeb
-              grupKomoditas={grupDetailDipilih}
+              grupKomoditas={grupDetailAktif}
               pasarTerpilihAwal={pasarTerpilih}
               sudahCatatLihat={true}
               onTutup={() => setGrupDetailDipilih(null)}

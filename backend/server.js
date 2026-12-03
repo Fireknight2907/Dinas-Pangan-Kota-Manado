@@ -10,6 +10,10 @@ const ruteHargaPangan = require('./routes/HargaPanganRoutes');
 const ruteGPM = require('./routes/GPMRoutes');
 // // Modul: Rute Pejabat Penandatangan Laporan Resmi (Admin & Superadmin)
 const rutePenandatangan = require('./routes/PejabatPenandatanganRoutes');
+// // Modul: Rute Dual-Mode PostgreSQL Lokal (/rest/v1/*) & Siaran Realtime SSE (/api/realtime/stream)
+const { routerRestLokal, routerSistemLokal } = require('./routes/LocalRestAdapterRoutes');
+const { postgresLocalPool } = require('./config/PostgresLocalPool');
+const { realtimeStreamService } = require('./services/RealtimeStreamService');
 
 class ServerUtama {
     constructor() {
@@ -20,15 +24,24 @@ class ServerUtama {
     }
 
     konfigurasi() {
-        // Mengaktifkan CORS agar dapat diakses oleh Website dan Mobile (Ionic/Capacitor)
-        this.aplikasi.use(cors());
+        // Mengaktifkan CORS agar dapat diakses oleh Website dan Mobile (Ionic/Capacitor) termasuk header PostgREST
+        this.aplikasi.use(cors({
+            origin: '*',
+            methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+            allowedHeaders: ['Content-Type', 'Authorization', 'apikey', 'Prefer', 'Cache-Control', 'Accept']
+        }));
         // Middleware parsing JSON body
-        this.aplikasi.use(express.json());
+        this.aplikasi.use(express.json({ limit: '5mb' }));
         // Middleware parsing URL-encoded body
         this.aplikasi.use(express.urlencoded({ extended: true }));
     }
 
     muatRute() {
+        // // Modul: Endpoint Kompatibel Supabase REST/RPC (/rest/v1/*) untuk PostgreSQL Lokal
+        this.aplikasi.use('/rest/v1', routerRestLokal);
+        // // Modul: Endpoint Kesehatan Server Lokal (/api/kesehatan) & Stream Realtime SSE (/api/realtime/stream)
+        this.aplikasi.use('/api', routerSistemLokal);
+
         // Mendaftarkan rute API Pengguna & Autentikasi
         this.aplikasi.use('/api/pengguna', rutePengguna);
         // Mendaftarkan rute Informasi Pangan
@@ -43,14 +56,23 @@ class ServerUtama {
         this.aplikasi.get('/', (req, res) => {
             res.json({ 
                 pesan: 'Selamat datang di API Dinas Pangan Kota Manado - SIPATOKAAN',
-                bidang_aktif: 'Bidang Cadangan dan Distribusi Pangan'
+                bidang_aktif: 'Bidang Cadangan dan Distribusi Pangan',
+                dukungan_lokal_postgres: true,
+                endpoint_rest_lokal: '/rest/v1',
+                endpoint_realtime_sse: '/api/realtime/stream',
+                endpoint_kesehatan: '/api/kesehatan'
             });
         });
     }
 
     jalankan() {
-        this.aplikasi.listen(this.port, () => {
-            console.log(`Server jalan di port ${this.port}`);
+        this.aplikasi.listen(this.port, '0.0.0.0', () => {
+            console.log(`Server SIPATOKAAN jalan di http://localhost:${this.port} (LAN 0.0.0.0:${this.port})`);
+            console.log(` -> Adapter PostgreSQL Lokal : http://localhost:${this.port}/rest/v1`);
+            console.log(` -> Siaran Realtime SSE      : http://localhost:${this.port}/api/realtime/stream`);
+            console.log(` -> Cek Kesehatan Database   : http://localhost:${this.port}/api/kesehatan`);
+            // Hubungkan pendengar LISTEN/NOTIFY PostgreSQL lokal bila basis data lokal aktif
+            realtimeStreamService.hubungkanDenganPostgresNotify(postgresLocalPool);
         });
     }
 }

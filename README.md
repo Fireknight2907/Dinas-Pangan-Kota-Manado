@@ -8,7 +8,7 @@ Aplikasi ini memantau perkembangan harga komoditas pangan harian, verifikasi ber
 
 ### Platform & Arsitektur Sistem:
 1. **Website Portal Publik & Dashboard Petugas**: React + Vite (Tailwind / Modern CSS)
-2. **Aplikasi Mobile Android**: Vue 3 + Ionic Framework + Capacitor (File APK siap pasang: `DinasPanganManado.apk`)
+2. **Aplikasi Mobile Android**: Vue 3 + Ionic Framework + Capacitor (File APK siap pasang: `SIPATOKAAN.apk`)
 3. **Database & API**: 
    - **Mode Cloud (Aktif Saat Ini)**: PostgreSQL / Supabase REST API (Sinkronisasi langsung real-time Web & Mobile).
    - **Mode On-Premise (Server Mandiri)**: Node.js Express API + PostgreSQL Lokal (`sipatokaan_db`).
@@ -199,6 +199,30 @@ Ada 2 pilihan untuk mengarahkan aplikasi Android petugas ke server Kominfo:
      ./gradlew.bat assembleDebug
      ```
   4. Berkas APK resmi siap dibagikan ke seluruh petugas lapangan Dinas Pangan:
-     `mobile/android/app/build/outputs/apk/debug/app-debug.apk` (atau file di root `DinasPanganManado.apk`).
+     `mobile/android/app/build/outputs/apk/debug/app-debug.apk` (atau file di root `SIPATOKAAN.apk`).
 
 Kunci JWT diisi dengan bebas (cuman sebagai kunci rahasia acak oleh server backend nodejs)
+
+---
+
+## 🔄 PANDUAN 4: PERALIHAN INSTAN CLOUD SUPABASE ↔ POSTGRESQL LOKAL MANDIRI (REALTIME SSE)
+
+Aplikasi SIPATOKAAN kini mendukung **Dual-Mode PostgreSQL OOP**: Anda dapat berpindah dari **Cloud Supabase** ke **PostgreSQL Lokal (On-Premise / LAN)** tanpa mengubah satu baris kode layanan pun, dengan pembaruan **realtime otomatis** lewat **Server-Sent Events (SSE)** dan trigger bawaan PostgreSQL `LISTEN/NOTIFY`.
+
+### Langkah Pindah ke PostgreSQL Lokal (3 Langkah):
+1. **Siapkan Basis Data PostgreSQL Lokal:**
+   - Buat database `sipatokaan_db` di pgAdmin 4 / `psql`, lalu jalankan berkas:
+     [`backend/database/setup_postgresql_mandiri.sql`](backend/database/setup_postgresql_mandiri.sql)
+   - Skema ini 100% setara dengan Supabase (14 tabel, 8 fungsi RPC, trigger riwayat harga, dan trigger realtime `pg_notify`, 0% data dummy).
+2. **Nyalakan Server Backend Lokal:**
+   - Salin `backend/.env.example` menjadi `backend/.env` lalu isi `DB_USER`, `DB_PASSWORD`, `DB_NAME=sipatokaan_db`, `PORT=3000`.
+   - Jalankan:
+     ```bash
+     npm --prefix backend start
+     ```
+   - Uji kesiapan lewat browser: `http://localhost:3000/api/kesehatan` (pastikan `"database_terhubung": true`).
+3. **Alihkan Website & Mobile ke Mode Lokal:**
+   - **Website (Cara 1 — 1 Klik di Browser):** Klik tombol status **`☁️ Cloud Supabase`** di pojok kanan atas halaman Login atau Topbar Admin/Superadmin → pilih **🏠 Server Lokal (PG)** → masukkan `http://localhost:3000` (atau IP LAN komputer server) → klik **Simpan & Aktifkan Mode**.
+   - **Website (Cara 2 — Permanen via `.env`):** Di `website/.env`, atur `VITE_MODE_SERVER=lokal` dan `VITE_LOCAL_API_URL=http://localhost:3000`.
+   - **Aplikasi Mobile (`SIPATOKAAN.apk`):** Ketuk titik status koneksi di pojok kanan atas → pilih **🏠 PostgreSQL Lokal** → masukkan IP LAN komputer server (misal `http://192.168.0.201:3000`) → klik **Simpan & Hubungkan**.
+   - Begitu aktif, seluruh Website dan HP dalam satu Wi-Fi langsung tersambung ke `/api/realtime/stream` (SSE) dan memperbarui data secara instan tanpa perlu refresh F5!

@@ -6,6 +6,9 @@
 import React, { useState, useEffect } from 'react';
 import { penggunaService } from '../services/PenggunaService';
 import { hargaPanganService } from '../services/HargaPanganService';
+// // Modul: Pengaturan Dual-Mode Server (Cloud Supabase <-> PostgreSQL Lokal)
+import { konfigurasiServerService } from '../services/KonfigurasiServerService';
+import ModalModeServerWeb from './ModalModeServerWeb';
 import './LoginPortal.css';
 
 // [CEK-06 FIX] Brute-force protection — maks 5 percobaan, lockout 5 menit
@@ -32,6 +35,8 @@ export default function LoginPortal({ onLoginSukses, onKembaliKePublik }) {
   const [sedangMemuat, setSedangMemuat] = useState(false);
   const [pesanError, setPesanError] = useState('');
   const [sisaWaktuLockout, setSisaWaktuLockout] = useState(0);
+  const [modalServerBuka, setModalServerBuka] = useState(false);
+  const [modeServerAktif, setModeServerAktif] = useState(() => konfigurasiServerService.ambilMode());
 
   // Countdown timer saat lockout aktif
   useEffect(() => {
@@ -105,6 +110,24 @@ export default function LoginPortal({ onLoginSukses, onKembaliKePublik }) {
       >
         ← Kembali ke Beranda
       </button>
+
+      {/* Tombol Pengalih Dual-Mode Basis Data (Cloud Supabase <-> PostgreSQL Lokal) */}
+      <button
+        type="button"
+        className={`mms-trigger-pill ${modeServerAktif === 'lokal' ? 'is-local' : ''}`}
+        style={{ position: 'fixed', top: '18px', right: '18px', zIndex: 20 }}
+        onClick={() => setModalServerBuka(true)}
+        title="Beralih antara Cloud Supabase dan Server PostgreSQL Lokal"
+      >
+        <span className="mms-trigger-dot" />
+        <span>{modeServerAktif === 'lokal' ? '🏠 PG Lokal (SSE)' : '☁️ Cloud Supabase'}</span>
+      </button>
+
+      <ModalModeServerWeb
+        terbuka={modalServerBuka}
+        onTutup={() => setModalServerBuka(false)}
+        onBerubah={(konfig) => setModeServerAktif(konfig.mode)}
+      />
 
       {/* Kartu Login di Tengah */}
       <div className="login-portal-card">

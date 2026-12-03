@@ -3448,6 +3448,7 @@
                 <input
                   type="text"
                   v-model="formPenandatanganMobile[slot.kode].nama_lengkap_gelar"
+                  @input="penandatanganMobileDirty[slot.kode] = true"
                   placeholder="Contoh: Ir. Nama Pejabat, M.Si"
                 />
               </div>
@@ -3459,7 +3460,7 @@
                   inputmode="numeric"
                   :value="formPenandatanganMobile[slot.kode].nip"
                   placeholder="Contoh: 19750412 200003 1 004"
-                  @input="formPenandatanganMobile[slot.kode].nip = ($event.target as HTMLInputElement).value.replace(/[^0-9\s.-]/g, '').slice(0, 30)"
+                  @input="penandatanganMobileDirty[slot.kode] = true; formPenandatanganMobile[slot.kode].nip = ($event.target as HTMLInputElement).value.replace(/[^0-9\s.-]/g, '').slice(0, 30)"
                 />
               </div>
 
@@ -3468,6 +3469,7 @@
                 <input
                   type="text"
                   v-model="formPenandatanganMobile[slot.kode].nama_jabatan"
+                  @input="penandatanganMobileDirty[slot.kode] = true"
                   :placeholder="slot.kode === 'Kadis' ? 'Kepala Dinas Pangan Kota Manado' : 'Kepala Bidang Cadangan dan Distribusi Pangan'"
                 />
               </div>
@@ -5206,71 +5208,106 @@
               {{ statusKoneksi.online ? '🟢' : '🔴' }}
             </div>
             <div class="server-status-details">
-              <strong>{{ statusKoneksi.online ? 'Terhubung ke Website & Backend' : 'Server Belum Terhubung' }}</strong>
+              <strong>
+                {{ statusKoneksi.online
+                  ? (modeServerPilihan === 'lokal' ? 'Terhubung ke PostgreSQL Lokal (SSE)' : 'Terhubung ke Cloud Supabase')
+                  : 'Server Belum Terhubung' }}
+              </strong>
               <p>{{ statusKoneksi.pesan }}</p>
               <div v-if="statusKoneksi.online" class="server-latency-text">
-                Respon Server: {{ statusKoneksi.latency }}ms · Status: OK 200
+                Respon Server: {{ statusKoneksi.latency }}ms · Mode: {{ modeServerPilihan === 'lokal' ? 'PostgreSQL Lokal' : 'Cloud Supabase' }}
               </div>
             </div>
           </div>
 
-          <!-- Petunjuk Cepat -->
-          <div class="server-hint-box">
-            💡 <strong>Panduan:</strong> Pastikan peladen lokal <code>node backend/server.js</code> sedang menyala di laptop/PC dan HP terhubung ke Wi-Fi yang sama.
+          <!-- // Modul: Pengalih Dual-Mode Sumber Basis Data Mobile (Cloud Supabase <-> PostgreSQL Lokal) -->
+          <div class="server-mode-switch-grid">
+            <button
+              type="button"
+              :class="['server-mode-choice', modeServerPilihan === 'supabase' ? 'active' : '']"
+              @click="pilihModeServer('supabase')"
+            >
+              <span>☁️</span>
+              <strong>Cloud Supabase</strong>
+              <small>PostgreSQL Cloud · Daring</small>
+            </button>
+            <button
+              type="button"
+              :class="['server-mode-choice', modeServerPilihan === 'lokal' ? 'active' : '']"
+              @click="pilihModeServer('lokal')"
+            >
+              <span>🏠</span>
+              <strong>PostgreSQL Lokal</strong>
+              <small>Server LAN · Realtime SSE</small>
+            </button>
           </div>
 
-          <!-- Form Input Alamat IP Server -->
-          <div class="server-form-group">
-            <label>ALAMAT IP / URL PELADEN</label>
-            <div class="server-input-wrapper">
-              <input 
-                type="text" 
-                v-model="inputUrlServer" 
-                placeholder="http://192.168.0.201:3000"
-                class="server-input-field"
-              />
-              <button 
-                type="button" 
-                class="btn-test-conn" 
+          <template v-if="modeServerPilihan === 'lokal'">
+            <!-- Petunjuk Cepat -->
+            <div class="server-hint-box">
+              💡 <strong>Panduan Mode Lokal:</strong> Impor <code>setup_postgresql_mandiri.sql</code> ke PostgreSQL lalu nyalakan <code>npm --prefix backend start</code> di laptop/PC dan pastikan HP berada pada Wi-Fi yang sama.
+            </div>
+
+            <!-- Form Input Alamat IP Server Lokal -->
+            <div class="server-form-group">
+              <label>ALAMAT IP / URL PELADEN POSTGRESQL LOKAL</label>
+              <div class="server-input-wrapper">
+                <input 
+                  type="text" 
+                  v-model="inputUrlServer" 
+                  placeholder="http://192.168.0.201:3000"
+                  class="server-input-field"
+                />
+                <button 
+                  type="button" 
+                  class="btn-test-conn" 
+                  :disabled="sedangUjiKoneksi"
+                  @click="lakukanUjiKoneksi"
+                >
+                  {{ sedangUjiKoneksi ? 'Menguji...' : 'Uji Koneksi' }}
+                </button>
+              </div>
+            </div>
+
+            <!-- Pilihan Preset Cepat -->
+            <div class="server-presets-section">
+              <span class="presets-label">Pilihan Cepat Alamat Server Lokal:</span>
+              <div class="presets-chips">
+                <button 
+                  type="button" 
+                  class="btn-preset-chip" 
+                  @click="pilihPreset(`http://${DEFAULT_HOST_LAN}:${DEFAULT_PORT}`)"
+                >
+                  💻 IP Laptop Ini ({{ DEFAULT_HOST_LAN }})
+                </button>
+                <button 
+                  type="button" 
+                  class="btn-preset-chip" 
+                  @click="pilihPreset('http://10.0.2.2:3000')"
+                >
+                  📱 Emulator Android (10.0.2.2)
+                </button>
+                <button 
+                  type="button" 
+                  class="btn-preset-chip" 
+                  @click="pilihPreset('http://localhost:3000')"
+                >
+                  🌐 Localhost (localhost:3000)
+                </button>
+              </div>
+            </div>
+          </template>
+
+          <div v-else class="server-hint-box">
+            ☁️ <strong>Mode Cloud Supabase:</strong> Terhubung langsung ke basis data PostgreSQL Cloud Supabase tanpa perlu menyalakan server lokal di PC.
+            <div style="margin-top: 8px;">
+              <button
+                type="button"
+                class="btn-test-conn"
                 :disabled="sedangUjiKoneksi"
                 @click="lakukanUjiKoneksi"
               >
-                {{ sedangUjiKoneksi ? 'Menguji...' : 'Uji Koneksi' }}
-              </button>
-            </div>
-          </div>
-
-          <!-- Pilihan Preset Cepat -->
-          <div class="server-presets-section">
-            <span class="presets-label">Pilihan Cepat Alamat Server:</span>
-            <div class="presets-chips">
-              <button 
-                type="button" 
-                class="btn-preset-chip is-cloud" 
-                @click="pilihPreset(VERCEL_HOST)"
-              >
-                ☁️ Peladen Awan Vercel (Daring)
-              </button>
-              <button 
-                type="button" 
-                class="btn-preset-chip" 
-                @click="pilihPreset(`http://${DEFAULT_HOST_LAN}:${DEFAULT_PORT}`)"
-              >
-                💻 IP Laptop Ini ({{ DEFAULT_HOST_LAN }})
-              </button>
-              <button 
-                type="button" 
-                class="btn-preset-chip" 
-                @click="pilihPreset('http://10.0.2.2:3000')"
-              >
-                📱 Emulator Android (10.0.2.2)
-              </button>
-              <button 
-                type="button" 
-                class="btn-preset-chip" 
-                @click="pilihPreset('http://localhost:3000')"
-              >
-                🌐  Localhost (localhost:3000)
+                {{ sedangUjiKoneksi ? 'Menguji...' : '🔍 Uji Koneksi Cloud' }}
               </button>
             </div>
           </div>
@@ -6288,7 +6325,7 @@
 
     <!-- MODAL DETAIL KOMODITAS: PERBANDINGAN PASAR & GRAFIK RIWAYAT RIIL -->
     <ModalDetailHargaMobile
-      :grup-komoditas="grupDetailDipilih"
+      :grup-komoditas="grupDetailAktif"
       :pasar-terpilih-awal="pasarTerpilihPublik"
       :sudah-catat-lihat="true"
       @tutup="grupDetailDipilih = null"
@@ -6308,11 +6345,12 @@ import { Html5Qrcode } from 'html5-qrcode';
 import { IonPage, IonHeader, IonContent, IonRefresher, IonRefresherContent } from '@ionic/vue';
 import { 
   getServerBaseUrl, 
-  setServerBaseUrl, 
+  getServerMode,
+  konfigurasiServerMobileService,
   ujiKoneksiBackend, 
   DEFAULT_HOST_LAN, 
   DEFAULT_PORT,
-  VERCEL_HOST 
+  type ModeServerMobile
 } from '../services/ServerConfig';
 import { 
   hargaPanganMobileService, 
@@ -6355,6 +6393,8 @@ import {
   type AcaraGPMTeranalisis,
   type ModeUrutanGPM
 } from '../services/JadwalGPMService';
+// // Modul: Layanan Sinkronisasi Data Otomatis Anti-F5 (OOP - Mobile & Android)
+import { sinkronisasiRealtimeService } from '../services/SinkronisasiRealtimeService';
 import { 
   penggunaMobileService, 
   PeranPengguna, 
@@ -6498,8 +6538,9 @@ const userAktif = ref<AkunPengguna | null>(penggunaMobileService.ambilUserSesi()
 // Tab Navigasi Publik ('harga' | 'gpm')
 const tabAktif = ref('harga');
 
-// Konfigurasi Koneksi Server & Website (Sinkronisasi HP <-> Web)
+// Konfigurasi Koneksi Server Dual-Mode (Cloud Supabase <-> PostgreSQL Lokal Realtime SSE)
 const tampilkanModalServer = ref(false);
+const modeServerPilihan = ref<ModeServerMobile>(getServerMode());
 const inputUrlServer = ref(getServerBaseUrl());
 const sedangUjiKoneksi = ref(false);
 const statusKoneksi = ref({
@@ -6514,7 +6555,7 @@ const cekKoneksiServer = async (tampilkanToast = false) => {
   statusKoneksi.value = {
     online: hasil.sukses,
     pesan: hasil.pesan,
-    url: getServerBaseUrl(),
+    url: hasil.mode === 'lokal' ? getServerBaseUrl() : 'Cloud Supabase',
     latency: hasil.latencyMs || 0
   };
   if (tampilkanToast && hasil.sukses) {
@@ -6523,24 +6564,32 @@ const cekKoneksiServer = async (tampilkanToast = false) => {
 };
 
 const bukaModalServer = () => {
+  modeServerPilihan.value = getServerMode();
   inputUrlServer.value = getServerBaseUrl();
   tampilkanModalServer.value = true;
   cekKoneksiServer(false);
 };
 
+const pilihModeServer = (mode: ModeServerMobile) => {
+  modeServerPilihan.value = mode;
+};
+
 const pilihPreset = (url: string) => {
+  modeServerPilihan.value = 'lokal';
   inputUrlServer.value = url;
 };
 
 const lakukanUjiKoneksi = async () => {
-  if (!inputUrlServer.value.trim()) return;
   sedangUjiKoneksi.value = true;
   try {
-    const hasil = await ujiKoneksiBackend(inputUrlServer.value.trim());
+    const hasil = await ujiKoneksiBackend(
+      modeServerPilihan.value === 'lokal' ? inputUrlServer.value.trim() : undefined,
+      modeServerPilihan.value
+    );
     statusKoneksi.value = {
       online: hasil.sukses,
       pesan: hasil.pesan,
-      url: inputUrlServer.value.trim(),
+      url: modeServerPilihan.value === 'lokal' ? inputUrlServer.value.trim() : 'Cloud Supabase',
       latency: hasil.latencyMs || 0
     };
   } finally {
@@ -6549,18 +6598,27 @@ const lakukanUjiKoneksi = async () => {
 };
 
 const simpanKonfigurasiServer = async () => {
-  if (!inputUrlServer.value.trim()) return;
+  if (modeServerPilihan.value === 'lokal' && !inputUrlServer.value.trim()) return;
   sedangUjiKoneksi.value = true;
   try {
-    setServerBaseUrl(inputUrlServer.value.trim());
+    konfigurasiServerMobileService.aturKonfigurasi(
+      modeServerPilihan.value,
+      modeServerPilihan.value === 'lokal' ? inputUrlServer.value.trim() : undefined
+    );
     await cekKoneksiServer(false);
     await muatData();
     await muatStatsDashboard();
     await muatDataGPM();
+    if (userAktif.value) {
+      await muatSemuaPengguna();
+      await muatPenandatanganMobile();
+    }
     tampilkanModalServer.value = false;
-    alert(statusKoneksi.value.online 
-      ? '✅ Berhasil terhubung ke server website! Data kini tersinkronisasi langsung.' 
-      : '⚠️  Alamat server disimpan, namun server belum merespon. Pastikan backend di PC sudah berjalan.');
+    alert(statusKoneksi.value.online
+      ? (modeServerPilihan.value === 'lokal'
+          ? '✅ Berhasil beralih ke PostgreSQL Lokal! Pembaruan realtime SSE kini aktif.'
+          : '✅ Berhasil beralih ke Cloud Supabase! Data kini tersinkronisasi langsung.')
+      : '⚠️ Konfigurasi disimpan, namun server belum merespon. Pastikan layanan basis data & backend aktif.');
   } finally {
     sedangUjiKoneksi.value = false;
   }
@@ -6690,22 +6748,37 @@ const tanggalHariIniIDMobile = computed(() =>
   })
 );
 
-const muatPenandatanganMobile = async () => {
+const penandatanganMobileDirty: Record<KodeJabatanPenandatangan, boolean> = {
+  Kadis: false,
+  Kabid: false
+};
+
+const muatPenandatanganMobile = async (senyap: boolean = false) => {
   const res = await pejabatPenandatanganMobileService.ambilSemua();
   belumMigrasiPenandatanganMobile.value = Boolean(res.belumMigrasi);
-  dataPenandatanganMobile.value = res.data;
-  formPenandatanganMobile.value = {
-    Kadis: {
-      nama_lengkap_gelar: res.data.Kadis?.nama_lengkap_gelar || '',
-      nip: res.data.Kadis?.nip || '',
-      nama_jabatan: res.data.Kadis?.nama_jabatan || 'Kepala Dinas Pangan Kota Manado'
-    },
-    Kabid: {
-      nama_lengkap_gelar: res.data.Kabid?.nama_lengkap_gelar || '',
-      nip: res.data.Kabid?.nip || '',
-      nama_jabatan: res.data.Kabid?.nama_jabatan || 'Kepala Bidang Cadangan dan Distribusi Pangan'
-    }
-  };
+  if (sinkronisasiRealtimeService.apakahDataBerubah(dataPenandatanganMobile.value, res.data)) {
+    dataPenandatanganMobile.value = res.data;
+  }
+  const nextKadis =
+    !senyap || !penandatanganMobileDirty.Kadis
+      ? {
+          nama_lengkap_gelar: res.data.Kadis?.nama_lengkap_gelar || '',
+          nip: res.data.Kadis?.nip || '',
+          nama_jabatan: res.data.Kadis?.nama_jabatan || 'Kepala Dinas Pangan Kota Manado'
+        }
+      : formPenandatanganMobile.value.Kadis;
+  const nextKabid =
+    !senyap || !penandatanganMobileDirty.Kabid
+      ? {
+          nama_lengkap_gelar: res.data.Kabid?.nama_lengkap_gelar || '',
+          nip: res.data.Kabid?.nip || '',
+          nama_jabatan: res.data.Kabid?.nama_jabatan || 'Kepala Bidang Cadangan dan Distribusi Pangan'
+        }
+      : formPenandatanganMobile.value.Kabid;
+  const formBaru = { Kadis: nextKadis, Kabid: nextKabid };
+  if (sinkronisasiRealtimeService.apakahDataBerubah(formPenandatanganMobile.value, formBaru)) {
+    formPenandatanganMobile.value = formBaru;
+  }
 };
 
 const simpanPenandatanganMobile = async (kodeJabatan: KodeJabatanPenandatangan) => {
@@ -6727,6 +6800,7 @@ const simpanPenandatanganMobile = async (kodeJabatan: KodeJabatanPenandatangan) 
       nip: tersimpan.nip || '',
       nama_jabatan: tersimpan.nama_jabatan || formPenandatanganMobile.value[kodeJabatan].nama_jabatan
     };
+    penandatanganMobileDirty[kodeJabatan] = false;
     belumMigrasiPenandatanganMobile.value = false;
     pesanPenandatanganMobile.value = {
       tipe: 'sukses',
@@ -7238,6 +7312,16 @@ const daftarRingkasanPublik = computed(() =>
     petaPasarKecamatan: petaPasarKecamatanPublik.value
   })
 );
+
+// Jaga data modal detail komoditas tetap segar otomatis jika ada pembaruan harga
+const grupDetailAktif = computed<GrupKomoditasAnalisis | null>(() => {
+  if (!grupDetailDipilih.value) return null;
+  const namaDicari = String(grupDetailDipilih.value.nama_komoditas || '').toLowerCase();
+  const segar = daftarRingkasanPublik.value.find(
+    (g) => String(g.nama_komoditas || '').toLowerCase() === namaDicari
+  );
+  return segar || grupDetailDipilih.value;
+});
 
 const matriksPerbandinganPublik = computed(() =>
   analisisHargaMobileService.susunMatriksPerbandinganPasar(dataHargaPublikRiil.value, {
@@ -7879,10 +7963,13 @@ const daftarKategoriList = [
   { key: 'Lainnya', label: 'Lainnya', icon: '' }
 ];
 
-// Lifecycle: Ambil data saat awal dibuka
+// Lifecycle: Ambil data saat awal dibuka & jalankan sinkronisasi otomatis OOP anti-F5
+
+let sidikPetaGpmTerakhir = '';
 
 watch([tabAktif, subTabGPMPublik, tiketGPMHasil], ([tab, sub, tiket]) => {
   if (tab === 'gpm' && sub === 'aktif' && !tiket) {
+    sidikPetaGpmTerakhir = '';
     setTimeout(inisialisasiPetaGpm, 220);
   }
 });
@@ -7892,17 +7979,18 @@ watch(daftarAcaraGPMPublikAktif, (daftarBaru) => {
     acaraGPMDipilih.value = daftarBaru[0];
   }
   if (tabAktif.value === 'gpm' && subTabGPMPublik.value === 'aktif' && !tiketGPMHasil.value) {
-    inisialisasiPetaGpm();
+    const sidikBaru = daftarBaru
+      .map((a) => `${a.id}|${a.latitude}|${a.longitude}|${a.kuota_maksimal}|${a.antrean_terisi}|${a.status}`)
+      .join(';');
+    if (sidikBaru !== sidikPetaGpmTerakhir) {
+      sidikPetaGpmTerakhir = sidikBaru;
+      inisialisasiPetaGpm();
+    }
   }
 });
 
-let timerPollingMobile: ReturnType<typeof setInterval> | null = null;
-const handleWindowFocusMobile = () => {
-  waktuSekarangGPMMs.value = Date.now();
-  muatData(true);
-  muatDataGPM();
-  muatStatsDashboard();
-};
+let berhentiSinkronMobile: (() => void) | null = null;
+let timerJamGpmMobile: ReturnType<typeof setInterval> | null = null;
 
 onMounted(async () => {
   await cekKoneksiServer(false);
@@ -7926,37 +8014,69 @@ onMounted(async () => {
     setTimeout(inisialisasiPetaGpm, 300);
   }
 
-  // Sinkronisasi otomatis saat HP kembali dibuka (Focus) tanpa flicker
-  if (typeof window !== 'undefined') {
-    window.addEventListener('focus', handleWindowFocusMobile);
-  }
+  // // Modul: Sinkronisasi Realtime OOP Anti-F5 (Mutasi Lokal + Lintas-Tab + Resume APK Android + Polling 8 Detik)
+  berhentiSinkronMobile = sinkronisasiRealtimeService.mulaiSinkronisasiOtomatis({
+    id: 'mobile-homepage-utama',
+    topik: ['semua'],
+    intervalMs: 8000,
+    onSinkron: async (meta) => {
+      waktuSekarangGPMMs.value = Date.now();
+      const topik = String(meta?.topik || 'semua').toLowerCase();
+      const tugas: Array<Promise<unknown>> = [];
 
-  // Polling berkala setiap 15 detik: sinkron data harga, auto-close waktu WITA & status kuota GPM
-  timerPollingMobile = setInterval(() => {
+      if (topik === 'semua' || topik === 'harga' || topik === 'master') {
+        tugas.push(muatData(true));
+      }
+      if (topik === 'semua' || topik === 'gpm' || topik === 'master') {
+        tugas.push(muatDataGPM(true));
+      }
+      if (userAktif.value) {
+        if (topik === 'semua' || topik === 'pengguna') {
+          tugas.push(muatSemuaPengguna());
+        }
+        if (topik === 'semua' || topik === 'penandatangan') {
+          tugas.push(muatPenandatanganMobile(true));
+        }
+      }
+
+      await Promise.all(tugas);
+      await muatStatsDashboard();
+      if (userAktif.value) {
+        muatNotifikasiDinamisMobile();
+      }
+    }
+  });
+
+  // Perbarui penanda waktu WITA untuk status auto-close GPM tanpa memicu fetch ganda
+  timerJamGpmMobile = setInterval(() => {
     waktuSekarangGPMMs.value = Date.now();
-    muatData(true);
-    muatDataGPM();
-    muatStatsDashboard();
   }, 15000);
 });
 
 onUnmounted(() => {
-  if (timerPollingMobile) {
-    clearInterval(timerPollingMobile);
-    timerPollingMobile = null;
+  if (berhentiSinkronMobile) {
+    berhentiSinkronMobile();
+    berhentiSinkronMobile = null;
   }
-  if (typeof window !== 'undefined') {
-    window.removeEventListener('focus', handleWindowFocusMobile);
+  if (timerJamGpmMobile) {
+    clearInterval(timerJamGpmMobile);
+    timerJamGpmMobile = null;
   }
   hentikanScanKameraMobile();
 });
 
 // ===================== METHOD GPM MOBILE =====================
-const muatDataGPM = async () => {
-  errorMuatGPMPublik.value = '';
+const muatDataGPM = async (senyap: boolean | Event = false) => {
+  const modeSenyap = senyap === true;
+  if (!modeSenyap) {
+    errorMuatGPMPublik.value = '';
+  }
   try {
     const semuaData = await gpmMobileService.ambilSemuaAcara('Semua');
-    semuaAcaraGPM.value = Array.isArray(semuaData) ? semuaData : [];
+    const listSemua = Array.isArray(semuaData) ? semuaData : [];
+    if (sinkronisasiRealtimeService.apakahDataBerubah(semuaAcaraGPM.value, listSemua)) {
+      semuaAcaraGPM.value = listSemua;
+    }
     waktuSekarangGPMMs.value = Date.now();
 
     const dataAktif = jadwalGPMMobileService.urutkanAcaraAktif(semuaAcaraGPM.value, {
@@ -7970,19 +8090,29 @@ const muatDataGPM = async () => {
       waktuSekarangMs: waktuSekarangGPMMs.value
     });
 
-    daftarAcaraGPM.value = dataAktif;
-    daftarRiwayatGPM.value = dataRiwayat;
+    if (sinkronisasiRealtimeService.apakahDataBerubah(daftarAcaraGPM.value, dataAktif)) {
+      daftarAcaraGPM.value = dataAktif;
+    }
+    if (sinkronisasiRealtimeService.apakahDataBerubah(daftarRiwayatGPM.value, dataRiwayat)) {
+      daftarRiwayatGPM.value = dataRiwayat;
+    }
 
     if (dataAktif.length > 0) {
       const idSebelumnya = acaraGPMDipilih.value?.id;
       const cocok = idSebelumnya ? dataAktif.find(a => String(a.id) === String(idSebelumnya)) : null;
-      acaraGPMDipilih.value = cocok || dataAktif[0];
+      const targetAcara = cocok || dataAktif[0];
+      if (sinkronisasiRealtimeService.apakahDataBerubah(acaraGPMDipilih.value, targetAcara)) {
+        acaraGPMDipilih.value = targetAcara;
+      }
 
-      const res = await gpmMobileService.ambilPendaftarAcara(acaraGPMDipilih.value.id);
-      pendaftarGPMList.value = res.data || [];
+      const res = await gpmMobileService.ambilPendaftarAcara(targetAcara.id);
+      const listPendaftar = Array.isArray(res?.data) ? res.data : [];
+      if (sinkronisasiRealtimeService.apakahDataBerubah(pendaftarGPMList.value, listPendaftar)) {
+        pendaftarGPMList.value = listPendaftar;
+      }
     } else {
       acaraGPMDipilih.value = null;
-      pendaftarGPMList.value = [];
+      if (pendaftarGPMList.value.length > 0) pendaftarGPMList.value = [];
     }
 
     muatStatsDashboard();
@@ -7991,8 +8121,10 @@ const muatDataGPM = async () => {
       muatNotifikasiDinamisMobile();
     }
   } catch (err: any) {
-    console.error('Error muat GPM:', err);
-    errorMuatGPMPublik.value = err?.message || 'Gagal memuat jadwal GPM dari basis data Supabase.';
+    if (!modeSenyap) {
+      console.error('Error muat GPM:', err);
+      errorMuatGPMPublik.value = err?.message || 'Gagal memuat jadwal GPM dari basis data Supabase.';
+    }
   }
 };
 
@@ -8538,8 +8670,8 @@ const muatData = async (diam: boolean | Event = false) => {
   const modeDiam = diam === true;
   if (!modeDiam) {
     sedangMemuatPublik.value = true;
+    errorMuatPublik.value = '';
   }
-  errorMuatPublik.value = '';
   try {
     // 1. Muat data publik TERBIT 100% riil dari basis data (tanpa data dummy) + ringkasan riwayat
     try {
@@ -8547,11 +8679,20 @@ const muatData = async (diam: boolean | Event = false) => {
         hargaPanganMobileService.ambilPublikTerbit(),
         riwayatHargaMobileService.ambilRiwayatPublikTerbaru(400)
       ]);
-      dataHargaPublikRiil.value = Array.isArray(publikTerbit) ? publikTerbit : [];
-      riwayatPublikTerbaru.value = Array.isArray(hasilRiwayat?.data) ? hasilRiwayat.data : [];
+      const listPublik = Array.isArray(publikTerbit) ? publikTerbit : [];
+      const listRiwayat = Array.isArray(hasilRiwayat?.data) ? hasilRiwayat.data : [];
+      if (sinkronisasiRealtimeService.apakahDataBerubah(dataHargaPublikRiil.value, listPublik)) {
+        dataHargaPublikRiil.value = listPublik;
+      }
+      if (sinkronisasiRealtimeService.apakahDataBerubah(riwayatPublikTerbaru.value, listRiwayat)) {
+        riwayatPublikTerbaru.value = listRiwayat;
+      }
+      if (!modeDiam) errorMuatPublik.value = '';
     } catch (errPub: any) {
-      errorMuatPublik.value = errPub?.message || 'Gagal terhubung ke basis data harga pangan.';
-      dataHargaPublikRiil.value = [];
+      if (!modeDiam) {
+        errorMuatPublik.value = errPub?.message || 'Gagal terhubung ke basis data harga pangan.';
+        dataHargaPublikRiil.value = [];
+      }
     }
 
     // 2. Ambil seluruh data komoditas pangan (Terbit + Draft) & dokumen pengajuan harga batch
@@ -8559,8 +8700,14 @@ const muatData = async (diam: boolean | Event = false) => {
       hargaPanganMobileService.ambilSemua(),
       pengajuanHargaMobileService.ambilSemuaPengajuan().catch(() => ({ belumMigrasi: false, data: [] }))
     ]);
-    semuaKomoditas.value = Array.isArray(data) ? data : [];
-    daftarPengajuanHargaMobile.value = Array.isArray(pengajuanRes?.data) ? pengajuanRes.data : [];
+    const listSemua = Array.isArray(data) ? data : [];
+    const listPengajuan = Array.isArray(pengajuanRes?.data) ? pengajuanRes.data : [];
+    if (sinkronisasiRealtimeService.apakahDataBerubah(semuaKomoditas.value, listSemua)) {
+      semuaKomoditas.value = listSemua;
+    }
+    if (sinkronisasiRealtimeService.apakahDataBerubah(daftarPengajuanHargaMobile.value, listPengajuan)) {
+      daftarPengajuanHargaMobile.value = listPengajuan;
+    }
     belumMigrasiPengajuanMobile.value = Boolean(pengajuanRes?.belumMigrasi);
 
     statistik.value = statistikPublikRiil.value;
@@ -8572,13 +8719,29 @@ const muatData = async (diam: boolean | Event = false) => {
       masterDataMobileService.ambilDaftarPasarLengkap().catch(() => []),
       masterDataMobileService.ambilDaftarKecamatan()
     ]);
-    daftarMasterKomoditas.value = Array.isArray(komoditasMaster) ? komoditasMaster : [];
-    daftarIndukKomoditasMobile.value = await masterDataMobileService.ambilDaftarIndukKomoditas(daftarMasterKomoditas.value);
-    daftarSatuan.value = satuanMaster;
-    daftarPasarLengkap.value = Array.isArray(pasarLengkapMaster) ? pasarLengkapMaster : [];
-    const namaPasarMaster = daftarPasarLengkap.value.map((p) => p.nama_pasar);
-    daftarPasar.value = namaPasarMaster.length > 0 ? namaPasarMaster : daftarPasarPublikDB.value;
-    daftarKecamatan.value = kecMaster;
+    const listMasterKom = Array.isArray(komoditasMaster) ? komoditasMaster : [];
+    if (sinkronisasiRealtimeService.apakahDataBerubah(daftarMasterKomoditas.value, listMasterKom)) {
+      daftarMasterKomoditas.value = listMasterKom;
+    }
+    const listInduk = await masterDataMobileService.ambilDaftarIndukKomoditas(daftarMasterKomoditas.value);
+    if (sinkronisasiRealtimeService.apakahDataBerubah(daftarIndukKomoditasMobile.value, listInduk)) {
+      daftarIndukKomoditasMobile.value = listInduk;
+    }
+    if (sinkronisasiRealtimeService.apakahDataBerubah(daftarSatuan.value, satuanMaster)) {
+      daftarSatuan.value = satuanMaster;
+    }
+    const listPasarLengkap = Array.isArray(pasarLengkapMaster) ? pasarLengkapMaster : [];
+    if (sinkronisasiRealtimeService.apakahDataBerubah(daftarPasarLengkap.value, listPasarLengkap)) {
+      daftarPasarLengkap.value = listPasarLengkap;
+    }
+    const namaPasarMaster = listPasarLengkap.map((p) => p.nama_pasar);
+    const listNamaPasar = namaPasarMaster.length > 0 ? namaPasarMaster : daftarPasarPublikDB.value;
+    if (sinkronisasiRealtimeService.apakahDataBerubah(daftarPasar.value, listNamaPasar)) {
+      daftarPasar.value = listNamaPasar;
+    }
+    if (sinkronisasiRealtimeService.apakahDataBerubah(daftarKecamatan.value, kecMaster)) {
+      daftarKecamatan.value = kecMaster;
+    }
     if (satuanMaster.length > 0 && !formPenetapan.value.satuan) {
       formPenetapan.value.satuan = satuanMaster[0];
     }
@@ -8589,9 +8752,9 @@ const muatData = async (diam: boolean | Event = false) => {
       formGPMBaru.value.kecamatan = daftarKecamatan.value[0];
     }
   } catch (error) {
-    console.error('Error saat muat data mobile:', error);
+    if (!modeDiam) console.error('Error saat muat data mobile:', error);
   } finally {
-    sedangMemuatPublik.value = false;
+    if (!modeDiam) sedangMemuatPublik.value = false;
   }
 };
 
@@ -12549,6 +12712,43 @@ const eksekusiGantiFotoProfil = () => {
 }
 
 /* Modal Pengaturan Server */
+.server-mode-switch-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.server-mode-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1.5px solid #e2e8f0;
+  background: #f8fafc;
+  color: #1e293b;
+  text-align: left;
+}
+
+.server-mode-choice.active {
+  border-color: #8b1e1e;
+  background: #fef2f2;
+  box-shadow: 0 0 0 2px rgba(139, 30, 30, 0.12);
+}
+
+.server-mode-choice strong {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.server-mode-choice small {
+  font-size: 0.68rem;
+  color: #64748b;
+}
+
 .server-config-modal-overlay {
   position: fixed;
   top: 0;

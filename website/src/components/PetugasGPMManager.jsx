@@ -16,6 +16,8 @@ import L from 'leaflet';
 import { gpmService } from '../services/GPMService';
 import { jadwalGPMService } from '../services/JadwalGPMService';
 import { masterDataService } from '../services/MasterDataService';
+// // Modul: Sinkronisasi Data Otomatis Anti-F5 (OOP - Manajemen GPM Petugas)
+import { sinkronisasiRealtimeService } from '../services/SinkronisasiRealtimeService';
 import './PetugasGPMManager.css';
 
 // Ikon Pin Peta Petugas Leaflet
@@ -82,7 +84,13 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
   // Data Acara & Pendaftar
   const [daftarAcara, setDaftarAcara] = useState([]);
   const [acaraTerpilihId, setAcaraTerpilihId] = useState('');
+  const acaraTerpilihIdRef = useRef('');
+  const pemuatSinkronGpmRef = useRef(null);
   const [daftarPendaftar, setDaftarPendaftar] = useState([]);
+
+  useEffect(() => {
+    acaraTerpilihIdRef.current = acaraTerpilihId;
+  }, [acaraTerpilihId]);
 
   // State Fitur Scan QR Code
   const [inputQRCode, setInputQRCode] = useState('');
@@ -168,15 +176,30 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
   const daftarModePendaftaran = jadwalGPMService.ambilDaftarModePendaftaran();
 
   // ─────────────────────────────────────────────
-  // 2. LIFECYCLE & LOAD DATA
+  // 2. LIFECYCLE & LOAD DATA (DENGAN AUTO-SYNC ANTI-F5)
   // ─────────────────────────────────────────────
   useEffect(() => {
     const id = setTimeout(() => {
-      muatDataAwal();
+      muatDataAwal(false);
       muatKecamatan();
       muatMasterKomoditas();
     }, 0);
-    return () => clearTimeout(id);
+
+    const berhentiSinkron = sinkronisasiRealtimeService.mulaiSinkronisasiOtomatis({
+      id: 'web-petugas-gpm-manager',
+      topik: ['gpm', 'master'],
+      intervalMs: 8000,
+      onSinkron: async (meta) => {
+        if (typeof pemuatSinkronGpmRef.current === 'function') {
+          await pemuatSinkronGpmRef.current(meta);
+        }
+      }
+    });
+
+    return () => {
+      clearTimeout(id);
+      berhentiSinkron();
+    };
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -200,7 +223,10 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
           });
         }
       });
-      setDaftarKomoditasMaster(Array.from(petaUnik.values()));
+      const daftarBaru = Array.from(petaUnik.values());
+      setDaftarKomoditasMaster((prev) =>
+        sinkronisasiRealtimeService.apakahDataBerubah(prev, daftarBaru) ? daftarBaru : prev
+      );
     } catch (e) {
       console.warn('[PetugasGPM] Gagal memuat master komoditas:', e);
     }
@@ -254,35 +280,53 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
   const muatKecamatan = async () => {
     try {
       const list = await masterDataService.ambilDaftarKecamatan();
-      setDaftarKecamatan(list);
-      if (list.length > 0 && !formGPM.kecamatan) {
-        setFormGPM(prev => ({ ...prev, kecamatan: list[0] }));
+      const daftarBaru = Array.isArray(list) ? list : [];
+      setDaftarKecamatan((prev) =>
+        sinkronisasiRealtimeService.apakahDataBerubah(prev, daftarBaru) ? daftarBaru : prev
+      );
+      if (daftarBaru.length > 0) {
+        setFormGPM((prev) => (prev.kecamatan ? prev : { ...prev, kecamatan: daftarBaru[0] }));
       }
     } catch (e) {
       console.warn('[PetugasGPM] Gagal memuat master kecamatan:', e);
     }
   };
 
-  const muatDataAwal = async () => {
+  const muatDataAwal = async (senyap = false) => {
     try {
       const semuaAcara = await gpmService.ambilSemuaAcara('Semua');
       const acaraAktif = jadwalGPMService.urutkanAcaraAktif(semuaAcara);
       const riwayat = jadwalGPMService.urutkanRiwayatSelesai(semuaAcara);
-      setDaftarAcara(acaraAktif);
-      setDaftarRiwayat(riwayat);
+      setDaftarAcara((prev) =>
+        sinkronisasiRealtimeService.apakahDataBerubah(prev, acaraAktif) ? acaraAktif : prev
+      );
+      setDaftarRiwayat((prev) =>
+        sinkronisasiRealtimeService.apakahDataBerubah(prev, riwayat) ? riwayat : prev
+      );
 
-      const targetId = acaraTerpilihId && acaraAktif.some(a => a.id === acaraTerpilihId)
-        ? acaraTerpilihId
+      const idAktifSaatIni = acaraTerpilihIdRef.current || acaraTerpilihId;
+      const targetId = idAktifSaatIni && acaraAktif.some(a => a.id === idAktifSaatIni)
+        ? idAktifSaatIni
         : (acaraAktif.length > 0 ? acaraAktif[0].id : '');
 
-      setAcaraTerpilihId(targetId);
+      if (targetId !== idAktifSaatIni) {
+        setAcaraTerpilihId(targetId);
+      }
       if (targetId) {
-        muatPendaftar(targetId);
+        await muatPendaftar(targetId);
       } else {
-        setDaftarPendaftar([]);
+        setDaftarPendaftar((prev) => (prev.length === 0 ? prev : []));
       }
     } catch (err) {
-      console.error('[PetugasGPM] Error muat data:', err);
+      if (!senyap) console.error('[PetugasGPM] Error muat data:', err);
+    }
+  };
+
+  pemuatSinkronGpmRef.current = async (meta) => {
+    const topik = String(meta?.topik || 'semua').toLowerCase();
+    await muatDataAwal(true);
+    if (topik === 'semua' || topik === 'master') {
+      await Promise.all([muatKecamatan(), muatMasterKomoditas()]);
     }
   };
 
@@ -416,7 +460,10 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
   const muatPendaftar = async (acaraId) => {
     try {
       const res = await gpmService.ambilPendaftarAcara(acaraId);
-      setDaftarPendaftar(res.data || []);
+      const daftarBaru = Array.isArray(res?.data) ? res.data : [];
+      setDaftarPendaftar((prev) =>
+        sinkronisasiRealtimeService.apakahDataBerubah(prev, daftarBaru) ? daftarBaru : prev
+      );
     } catch (err) {
       console.error('[PetugasGPM] Error muat pendaftar:', err);
     }

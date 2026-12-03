@@ -467,7 +467,26 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.m-amp-panel { margin-top: 16px; }
+/* Modul: Gaya Mandiri Panel Admin Master Pasar Mobile (Tipografi & Form Terisolasi) */
+.m-amp-panel {
+  margin-top: 16px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+.panel-title-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.panel-title-row h3 { font-size: 0.96rem; font-weight: 800; color: #0f172a; letter-spacing: -0.015em; }
+.plus-icon-red { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; background: #fee2e2; color: #991b1b; font-size: 0.9rem; }
+.s-field { display: flex; flex-direction: column; gap: 4px; }
+.s-field label { font-size: 0.74rem; font-weight: 700; color: #334155; }
+.s-field input,
+.s-select-market { width: 100%; border: 1.5px solid #cbd5e1; border-radius: 9px; padding: 9px 10px; font-size: 0.82rem; font-family: inherit; color: #0f172a; background: #ffffff; box-sizing: border-box; }
+.s-row-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.btn-publish-action { width: 100%; background: linear-gradient(135deg, #8b1e1e 0%, #a52424 100%); color: #ffffff; border: none; border-radius: 10px; padding: 11px 14px; font-family: inherit; font-size: 0.84rem; font-weight: 800; box-shadow: 0 4px 10px rgba(139, 30, 30, 0.2); }
+.btn-publish-action:disabled { opacity: 0.65; }
 .m-amp-badge-ok { background: #dcfce7; color: #166534; font-size: 0.7rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
 .m-amp-desc { font-size: 0.74rem; color: #64748b; margin: 4px 0 10px 0; line-height: 1.4; }
 .m-amp-mode-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 0.8rem; margin-bottom: 10px; }

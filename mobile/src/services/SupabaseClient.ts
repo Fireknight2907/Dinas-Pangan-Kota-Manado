@@ -2,7 +2,8 @@
 // Dinas Pangan Kota Manado (Aplikasi Seluler)
 // Mengelola integrasi langsung dengan basis data Cloud Supabase REST API
 
-import { SUPABASE_CONFIG } from './ServerConfig';
+import { ambilKonfigurasiServerAktif } from './ServerConfig';
+import { sinkronisasiRealtimeService } from './SinkronisasiRealtimeService';
 
 export interface SupabaseResponse<T = any> {
   sukses: boolean;
@@ -11,26 +12,34 @@ export interface SupabaseResponse<T = any> {
 }
 
 export class SupabaseRestClient {
-  private baseUrl = `${SUPABASE_CONFIG.url}/rest/v1`;
-  private apikey = SUPABASE_CONFIG.anonKey;
+  private ambilKonfig() {
+    return ambilKonfigurasiServerAktif();
+  }
 
   private getHeaders(): Record<string, string> {
-    return {
-      'apikey': this.apikey,
-      'Authorization': `Bearer ${this.apikey}`,
+    const konfig = this.ambilKonfig();
+    const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       'Prefer': 'return=representation'
     };
+    if (konfig.mode === 'supabase') {
+      headers['apikey'] = konfig.apikey;
+      headers['Authorization'] = `Bearer ${konfig.apikey}`;
+    }
+    return headers;
   }
 
-  // Request generic dengan AbortController timeout 4 detik
+  // Request generic dengan AbortController timeout 6,5 detik + Dual-Mode Cloud/Lokal + anti-cache & auto-broadcast OOP
   async request<T = any>(endpoint: string, method: string = 'GET', body?: any): Promise<T> {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 4500);
+    const timeout = setTimeout(() => controller.abort(), 6500);
+    const konfig = this.ambilKonfig();
 
+    // // Modul: Anti-Cache Fetch, Dual-Mode Server & Auto-Broadcast Sinkronisasi Realtime (OOP - Mobile)
     const options: RequestInit = {
       method,
       headers: this.getHeaders(),
+      cache: 'no-store',
       signal: controller.signal
     };
 
@@ -39,7 +48,7 @@ export class SupabaseRestClient {
     }
 
     try {
-      const url = `${this.baseUrl}/${endpoint.replace(/^\/+/, '')}`;
+      const url = `${konfig.baseUrlRest}/${endpoint.replace(/^\/+/, '')}`;
       const res = await fetch(url, options);
       clearTimeout(timeout);
 
@@ -49,11 +58,15 @@ export class SupabaseRestClient {
           const errJson = await res.json();
           errDetail = errJson.message || errJson.error || errDetail;
         } catch { /* abaikan */ }
-        throw new Error(`Supabase Error: ${errDetail}`);
+        throw new Error(`${konfig.mode === 'lokal' ? 'Server Lokal Error' : 'Supabase Error'}: ${errDetail}`);
       }
 
-      if (res.status === 204) return [] as unknown as T;
+      if (res.status === 204) {
+        sinkronisasiRealtimeService.catatMutasiEndpoint(endpoint, method);
+        return [] as unknown as T;
+      }
       const data = await res.json();
+      sinkronisasiRealtimeService.catatMutasiEndpoint(endpoint, method);
       return data as T;
     } catch (err: any) {
       clearTimeout(timeout);
@@ -179,13 +192,11 @@ export class SupabaseRestClient {
   async tambahJumlahDilihat(namaKomoditas: string): Promise<boolean> {
     if (!namaKomoditas || !namaKomoditas.trim()) return false;
     try {
-      await fetch(`${SUPABASE_CONFIG.url}/rest/v1/rpc/rpc_tambah_lihat_komoditas`, {
+      const konfig = this.ambilKonfig();
+      await fetch(`${konfig.baseUrlRest}/rpc/rpc_tambah_lihat_komoditas`, {
         method: 'POST',
-        headers: {
-          'apikey': this.apikey,
-          'Authorization': `Bearer ${this.apikey}`,
-          'Content-Type': 'application/json'
-        },
+        cache: 'no-store',
+        headers: this.getHeaders(),
         body: JSON.stringify({ p_nama_komoditas: namaKomoditas.trim() })
       });
       return true;
@@ -399,6 +410,9 @@ export class SupabaseRestClient {
   async sinkronStatusGPMOtomatis(): Promise<{ jumlah_ditutup?: number; waktu_server_wita?: string } | null> {
     try {
       const res = await this.request<any>('rpc/rpc_sinkron_status_gpm_otomatis', 'POST', {});
+      if (Number(res?.jumlah_ditutup || 0) > 0) {
+        sinkronisasiRealtimeService.pancarkanPerubahan('gpm');
+      }
       return res || null;
     } catch (_) {
       return null;
@@ -893,13 +907,11 @@ export class SupabaseRestClient {
     const idClean = identifier.toLowerCase().trim();
     const hashInput = await this.hitungHashSandi(kata_sandi);
 
-    const res = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/rpc/rpc_login_pengguna`, {
+    const konfig = this.ambilKonfig();
+    const res = await fetch(`${konfig.baseUrlRest}/rpc/rpc_login_pengguna`, {
       method: 'POST',
-      headers: {
-        'apikey': this.apikey,
-        'Authorization': `Bearer ${this.apikey}`,
-        'Content-Type': 'application/json'
-      },
+      cache: 'no-store',
+      headers: this.getHeaders(),
       body: JSON.stringify({
         p_identifier: idClean,
         p_hash_sandi: hashInput

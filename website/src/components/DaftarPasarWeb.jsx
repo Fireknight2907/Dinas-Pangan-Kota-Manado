@@ -7,12 +7,14 @@
 //         Maps, serta pintasan langsung melihat daftar harga komoditas di pasar tsb.
 // ===================================================================================
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { masterDataService } from '../services/MasterDataService';
 import { geocodingService } from '../services/GeocodingService';
+// // Modul: Sinkronisasi Data Otomatis Anti-F5 (OOP - Publik Daftar Pasar)
+import { sinkronisasiRealtimeService } from '../services/SinkronisasiRealtimeService';
 import './DaftarPasarWeb.css';
 
 const ikonPasarAktif = new L.Icon({
@@ -56,24 +58,42 @@ export default function DaftarPasarWeb({ daftarHargaTerbit = [], onLihatHargaPas
   const [pasarTerpilihId, setPasarTerpilihId] = useState(null);
   const [targetPeta, setTargetPeta] = useState(null);
 
-  const muatDaftarPasar = async () => {
-    setSedangMemuat(true);
-    setErrorMuat('');
+  // // Modul: Pemuatan Daftar Pasar Senyap & Auto-Sync Anti-F5
+  const muatDaftarPasar = useCallback(async (senyap = false) => {
+    if (!senyap) {
+      setSedangMemuat(true);
+      setErrorMuat('');
+    }
     try {
       const data = await masterDataService.ambilDaftarPasarLengkap();
-      setDaftarPasar(Array.isArray(data) ? data : []);
+      const list = Array.isArray(data) ? data : [];
+      setDaftarPasar((prev) =>
+        sinkronisasiRealtimeService.apakahDataBerubah(prev, list) ? list : prev
+      );
+      if (!senyap) setErrorMuat('');
     } catch (err) {
-      setErrorMuat(err?.message || 'Gagal memuat daftar pasar resmi dari basis data Supabase.');
-      setDaftarPasar([]);
+      if (!senyap) {
+        setErrorMuat(err?.message || 'Gagal memuat daftar pasar resmi dari basis data Supabase.');
+        setDaftarPasar([]);
+      }
     } finally {
-      setSedangMemuat(false);
+      if (!senyap) setSedangMemuat(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    const id = setTimeout(() => { muatDaftarPasar(); }, 0);
-    return () => clearTimeout(id);
-  }, []);
+    const id = setTimeout(() => { muatDaftarPasar(false); }, 0);
+    const berhentiSinkron = sinkronisasiRealtimeService.mulaiSinkronisasiOtomatis({
+      id: 'web-publik-daftar-pasar',
+      topik: ['master', 'harga'],
+      intervalMs: 10000,
+      onSinkron: () => muatDaftarPasar(true)
+    });
+    return () => {
+      clearTimeout(id);
+      berhentiSinkron();
+    };
+  }, [muatDaftarPasar]);
 
   // Hitung jumlah komoditas terbit riil per pasar dari daftarHargaTerbit
   const petaJumlahKomoditas = useMemo(() => {

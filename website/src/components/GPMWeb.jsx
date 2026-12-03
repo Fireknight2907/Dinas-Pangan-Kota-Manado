@@ -7,7 +7,7 @@
 //         tiket QR tanpa login, serta tab Riwayat GPM Terlaksana (agregat anonim UU PDP).
 // ===================================================================================
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
@@ -15,6 +15,8 @@ import QRCodeComponent from './QRCodeComponent';
 import { tiketGPMService } from '../services/TiketGPMService';
 import { gpmService } from '../services/GPMService';
 import { jadwalGPMService } from '../services/JadwalGPMService';
+// // Modul: Sinkronisasi Data Otomatis Anti-F5 (OOP - Publik GPM)
+import { sinkronisasiRealtimeService } from '../services/SinkronisasiRealtimeService';
 import './GPMWeb.css';
 
 // Konfigurasi icon default Leaflet
@@ -67,33 +69,48 @@ export default function GPMWeb({ onKembaliKeHarga: _onKembaliKeHarga, onBukaLogi
   const [pesanError, setPesanError] = useState('');
   const [tiketHasil, setTiketHasil] = useState(null);
 
-  // 2. PEMUATAN DATA RIIL DB & TIMER AUTO-CLOSE REALTIME
-  const muatDaftarAcaraGPM = async (senyap = false) => {
-    if (!senyap) setSedangMemuat(true);
-    setErrorMuat('');
+  // 2. PEMUATAN DATA RIIL DB & SINKRONISASI REALTIME ANTI-F5
+  // // Modul: Auto-Sync Jadwal & Kuota GPM Publik (Tanpa Perlu Refresh F5)
+  const muatDaftarAcaraGPM = useCallback(async (senyap = false) => {
+    if (!senyap) {
+      setSedangMemuat(true);
+      setErrorMuat('');
+    }
     try {
       const data = await gpmService.ambilSemuaAcara('Semua');
       const list = Array.isArray(data) ? data : [];
-      setSemuaAcara(list);
+      setSemuaAcara((prev) =>
+        sinkronisasiRealtimeService.apakahDataBerubah(prev, list) ? list : prev
+      );
       setWaktuSekarangMs(Date.now());
+      if (!senyap) setErrorMuat('');
     } catch (err) {
-      setErrorMuat(err?.message || 'Gagal terhubung ke basis data jadwal GPM.');
-      setSemuaAcara([]);
+      if (!senyap) {
+        setErrorMuat(err?.message || 'Gagal terhubung ke basis data jadwal GPM.');
+        setSemuaAcara([]);
+      }
     } finally {
       if (!senyap) setSedangMemuat(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    const initId = setTimeout(() => { muatDaftarAcaraGPM(); }, 0);
-    const timer = setInterval(() => {
+    const initId = setTimeout(() => { muatDaftarAcaraGPM(false); }, 0);
+    const timerJam = setInterval(() => {
       setWaktuSekarangMs(Date.now());
     }, 15000);
+    const berhentiSinkron = sinkronisasiRealtimeService.mulaiSinkronisasiOtomatis({
+      id: 'web-publik-gpm',
+      topik: ['gpm', 'master'],
+      intervalMs: 8000,
+      onSinkron: () => muatDaftarAcaraGPM(true)
+    });
     return () => {
       clearTimeout(initId);
-      clearInterval(timer);
+      clearInterval(timerJam);
+      berhentiSinkron();
     };
-  }, []);
+  }, [muatDaftarAcaraGPM]);
 
   // 3. KALKULASI OOP: JADWAL AKTIF TERURUT & RIWAYAT TERLAKSANA
   const semuaAktifTanpaFilter = useMemo(

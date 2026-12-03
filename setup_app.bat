@@ -131,16 +131,22 @@ echo ===========================================================================
 cd backend
 if not exist .env (
     echo [*] Membuat berkas konfigurasi .env otomatis...
+    set /p INPUT_PASS="Masukkan password PostgreSQL [kosongkan jika tidak ada]: "
     (
-        echo PORT=5000
+        echo PORT=3000
         echo JWT_SECRET=sipatokaan_kunci_rahasia_kedinasan_pemerintah_kota_manado_2026
         echo DB_HOST=localhost
         echo DB_PORT=5432
         echo DB_USER=postgres
+        echo DB_PASSWORD=%INPUT_PASS%
         echo DB_NAME=sipatokaan_db
+        echo DB_SSL=false
     ) > .env
 )
-echo [*] Server berjalan pada: http://localhost:5000
+echo [*] Server Dual-Mode PostgreSQL Lokal berjalan pada: http://localhost:3000
+echo [*] Adapter REST/RPC Lokal  : http://localhost:3000/rest/v1
+echo [*] Stream Realtime SSE     : http://localhost:3000/api/realtime/stream
+echo [*] Cek Kesehatan Database  : http://localhost:3000/api/kesehatan
 echo [*] Tekan Ctrl+C untuk menghentikan server.
 echo.
 call npm start

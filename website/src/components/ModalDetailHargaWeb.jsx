@@ -8,6 +8,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { analisisHargaService } from '../services/AnalisisHargaService';
 import { riwayatHargaService } from '../services/RiwayatHargaService';
+// // Modul: Sinkronisasi Otomatis Modal Riwayat Harga (OOP)
+import { sinkronisasiRealtimeService } from '../services/SinkronisasiRealtimeService';
 import './ModalDetailHargaWeb.css';
 
 const PILIHAN_RENTANG = [
@@ -38,13 +40,15 @@ export default function ModalDetailHargaWeb({ grupKomoditas, pasarTerpilihAwal =
     }
   }, [grupKomoditas?.nama_komoditas, sudahCatatLihat]);
 
-  // Muat riwayat harga riil dari basis data setiap rentang atau filter pasar berubah
+  // Muat riwayat harga riil dari basis data setiap rentang, filter pasar, atau mutasi harga berubah
   useEffect(() => {
     let aktif = true;
-    const muat = async () => {
+    const muat = async (senyap = false) => {
       if (!grupKomoditas?.nama_komoditas) return;
-      setSedangMemuatRiwayat(true);
-      setErrorRiwayat('');
+      if (!senyap) {
+        setSedangMemuatRiwayat(true);
+        setErrorRiwayat('');
+      }
       try {
         const filterPasar = pasarFilterRiwayat !== 'Semua'
           ? [pasarFilterRiwayat]
@@ -55,21 +59,34 @@ export default function ModalDetailHargaWeb({ grupKomoditas, pasarTerpilihAwal =
           { pasarTerpilih: filterPasar, rentangHari }
         );
         if (aktif) {
-          setDataRiwayat(hasil);
-          setIndeksTitikAktif(
-            hasil.riwayatKronologis.length > 0 ? hasil.riwayatKronologis.length - 1 : null
+          setDataRiwayat((prev) =>
+            sinkronisasiRealtimeService.apakahDataBerubah(prev, hasil) ? hasil : prev
           );
+          if (!senyap) {
+            setIndeksTitikAktif(
+              hasil.riwayatKronologis.length > 0 ? hasil.riwayatKronologis.length - 1 : null
+            );
+          }
         }
       } catch (err) {
-        if (aktif) {
+        if (aktif && !senyap) {
           setErrorRiwayat(err?.message || 'Gagal memuat riwayat harga dari basis data.');
         }
       } finally {
-        if (aktif) setSedangMemuatRiwayat(false);
+        if (aktif && !senyap) setSedangMemuatRiwayat(false);
       }
     };
-    muat();
-    return () => { aktif = false; };
+    muat(false);
+    const berhentiSinkron = sinkronisasiRealtimeService.mulaiSinkronisasiOtomatis({
+      id: 'web-modal-riwayat-harga',
+      topik: ['harga'],
+      intervalMs: 12000,
+      onSinkron: () => muat(true)
+    });
+    return () => {
+      aktif = false;
+      berhentiSinkron();
+    };
   }, [grupKomoditas?.nama_komoditas, rentangHari, pasarFilterRiwayat, pasarTerpilihAwal]);
 
   // Tutup modal saat tombol Escape ditekan

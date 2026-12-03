@@ -293,9 +293,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { analisisHargaMobileService, type GrupKomoditasAnalisis } from '../services/AnalisisHargaService';
 import { riwayatHargaMobileService, type HasilRiwayatKomoditas } from '../services/RiwayatHargaService';
+// // Modul: Sinkronisasi Otomatis Modal Detail Riwayat Harga (OOP - Mobile)
+import { sinkronisasiRealtimeService } from '../services/SinkronisasiRealtimeService';
 
 const props = defineProps<{
   grupKomoditas: GrupKomoditasAnalisis | null;
@@ -341,10 +343,12 @@ const selisihPasar = computed(() => {
   return Math.max(0, (props.grupKomoditas.hargaStandarMax || 0) - (props.grupKomoditas.hargaStandarMin || 0));
 });
 
-const muatRiwayat = async () => {
+const muatRiwayat = async (senyap: boolean = false) => {
   if (!props.grupKomoditas?.nama_komoditas) return;
-  sedangMemuatRiwayat.value = true;
-  errorRiwayat.value = '';
+  if (!senyap) {
+    sedangMemuatRiwayat.value = true;
+    errorRiwayat.value = '';
+  }
   try {
     const filterPasar = pasarFilterRiwayat.value !== 'Semua'
       ? [pasarFilterRiwayat.value]
@@ -353,33 +357,60 @@ const muatRiwayat = async () => {
       props.grupKomoditas.nama_komoditas,
       { pasarTerpilih: filterPasar, rentangHari: rentangHari.value }
     );
-    dataRiwayat.value = hasil;
-    indeksTitikAktif.value = hasil.riwayatKronologis.length > 0 ? hasil.riwayatKronologis.length - 1 : null;
+    if (sinkronisasiRealtimeService.apakahDataBerubah(dataRiwayat.value, hasil)) {
+      dataRiwayat.value = hasil;
+    }
+    if (!senyap) {
+      indeksTitikAktif.value = hasil.riwayatKronologis.length > 0 ? hasil.riwayatKronologis.length - 1 : null;
+    }
   } catch (err: any) {
-    errorRiwayat.value = err?.message || 'Gagal memuat riwayat harga dari basis data.';
+    if (!senyap) {
+      errorRiwayat.value = err?.message || 'Gagal memuat riwayat harga dari basis data.';
+    }
   } finally {
-    sedangMemuatRiwayat.value = false;
+    if (!senyap) sedangMemuatRiwayat.value = false;
   }
 };
 
 watch(
-  () => props.grupKomoditas,
-  (baru) => {
-    if (baru) {
+  () => props.grupKomoditas?.nama_komoditas || '',
+  (namaBaru) => {
+    if (namaBaru && props.grupKomoditas) {
       tabAktif.value = 'perbandingan';
       pasarFilterRiwayat.value = 'Semua';
       rentangHari.value = 30;
       if (!props.sudahCatatLihat) {
-        riwayatHargaMobileService.catatLihatKomoditas(baru.nama_komoditas);
+        riwayatHargaMobileService.catatLihatKomoditas(namaBaru);
       }
-      muatRiwayat();
+      muatRiwayat(false);
     }
   },
   { immediate: true }
 );
 
 watch([rentangHari, pasarFilterRiwayat], () => {
-  if (props.grupKomoditas) muatRiwayat();
+  if (props.grupKomoditas) muatRiwayat(false);
+});
+
+let berhentiSinkronRiwayat: (() => void) | null = null;
+onMounted(() => {
+  berhentiSinkronRiwayat = sinkronisasiRealtimeService.mulaiSinkronisasiOtomatis({
+    id: 'mobile-modal-riwayat-harga',
+    topik: ['harga'],
+    intervalMs: 12000,
+    onSinkron: async () => {
+      if (props.grupKomoditas) {
+        await muatRiwayat(true);
+      }
+    }
+  });
+});
+
+onUnmounted(() => {
+  if (berhentiSinkronRiwayat) {
+    berhentiSinkronRiwayat();
+    berhentiSinkronRiwayat = null;
+  }
 });
 
 const titikTerpilih = computed(() => {
