@@ -1,0 +1,361 @@
+/* ===================================================================================
+   // Modul: Efek Glassmorphism Elegan Website (SIPATOKAAN Kota Manado)
+   Menambahkan kedalaman frosted-glass modern secara menyeluruh pada portal publik,
+   login, dan dashboard petugas TANPA mengubah struktur tata letak, warna identitas
+   maroon Pemkot Manado, ataupun keterbacaan kontras teks.
+   =================================================================================== */
+
+:root {
+  --glass-bg-strong: rgba(255, 255, 255, 0.86);
+  --glass-bg-card: rgba(255, 255, 255, 0.78);
+  --glass-bg-soft: rgba(255, 255, 255, 0.66);
+  --glass-border-light: rgba(255, 255, 255, 0.82);
+  --glass-border-subtle: rgba(226, 232, 240, 0.78);
+  --glass-shadow-card: 0 10px 28px -8px rgba(15, 23, 42, 0.07), 0 2px 6px rgba(15, 23, 42, 0.03), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --glass-shadow-hover: 0 18px 36px -10px rgba(139, 30, 30, 0.13), 0 4px 12px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  --glass-shadow-bar: 0 8px 28px -6px rgba(15, 23, 42, 0.07), inset 0 -1px 0 rgba(226, 232, 240, 0.72);
+  --glass-blur-md: blur(14px) saturate(165%);
+  --glass-blur-lg: blur(20px) saturate(180%);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────────
+   1. KANVAS LATAR AMBIENT HALUS (MEMBERI KEDALAMAN NYATA DI BALIK KACA)
+   Catatan: Tidak memasang backdrop-filter pada wrapper halaman agar modal fixed aman.
+   ───────────────────────────────────────────────────────────────────────────────── */
+.sipatokaan-page-wrapper,
+.gpm-page-wrapper,
+.petugas-app-layout {
+  background-color: #f5f7fb;
+  background-image:
+    radial-gradient(circle at 8% 12%, rgba(153, 27, 27, 0.065) 0%, transparent 42%),
+    radial-gradient(circle at 92% 16%, rgba(37, 99, 235, 0.048) 0%, transparent 40%),
+    radial-gradient(circle at 52% 88%, rgba(217, 119, 6, 0.04) 0%, transparent 46%),
+    linear-gradient(180deg, #f8fafc 0%, #f3f5f9 100%);
+  background-attachment: fixed;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────────
+   2. NAVBAR & TOPBAR FROSTED GLASS (STICKY)
+   ───────────────────────────────────────────────────────────────────────────────── */
+.sipatokaan-navbar,
+.petugas-top-bar {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: var(--glass-blur-lg);
+  -webkit-backdrop-filter: var(--glass-blur-lg);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow: var(--glass-shadow-bar);
+}
+
+.nav-tab.active {
+  background: rgba(139, 30, 30, 0.14);
+  color: #7f1d1d;
+  border: 1px solid rgba(139, 30, 30, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.nav-tab:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.btn-kelola-data,
+.mms-trigger-pill {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(203, 213, 225, 0.85);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.btn-login-petugas {
+  background: linear-gradient(135deg, #9b2222 0%, #7a1717 100%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 6px 16px rgba(139, 30, 30, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.btn-login-petugas:hover {
+  box-shadow: 0 10px 22px rgba(139, 30, 30, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transform: translateY(-1px);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────────
+   3. HERO BANNER MAROON DENGAN KILAU KACA & PILL TRANSLUSEN
+   ───────────────────────────────────────────────────────────────────────────────── */
+.hero-banner-maroon {
+  background:
+    radial-gradient(circle at 86% 20%, rgba(255, 255, 255, 0.14) 0%, transparent 45%),
+    radial-gradient(circle at 12% 85%, rgba(251, 191, 36, 0.11) 0%, transparent 42%),
+    linear-gradient(135deg, #741616 0%, #912222 52%, #681313 100%);
+  box-shadow: 0 12px 30px -12px rgba(90, 16, 16, 0.36);
+}
+
+.gpm-hero-section {
+  background:
+    radial-gradient(circle at 88% 18%, rgba(255, 255, 255, 0.14) 0%, transparent 44%),
+    radial-gradient(circle at 10% 82%, rgba(245, 158, 11, 0.13) 0%, transparent 44%),
+    linear-gradient(135deg, #741616 0%, #8b1e1e 50%, #5a1010 100%);
+}
+
+.hero-tag-badge,
+.gpm-hero-pill,
+.gpm-meta-item,
+.staf-hero-date-pill,
+.detail-badge-kat,
+.detail-badge-unit,
+.detail-badge-market {
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.hero-date-badge {
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 5px 13px;
+  border-radius: 999px;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────────
+   4. TOOLBAR FILTER, CHIPS & POPOVER FROSTED GLASS
+   ───────────────────────────────────────────────────────────────────────────────── */
+.search-filter-card,
+.enhanced-filter-card,
+.dp-filter-bar,
+.gpm-public-tabs-bar,
+.gpm-officer-subnav,
+.pengajuan-subnav-bar,
+.verif-filter-bar,
+.staf-terbit-filter-bar,
+.parent-commodity-bar,
+.subvariant-chip-panel,
+.laporan-cascade-card,
+.fast-entry-toolbar,
+.table-filter-bar {
+  background: var(--glass-bg-card);
+  backdrop-filter: var(--glass-blur-md);
+  -webkit-backdrop-filter: var(--glass-blur-md);
+  border-color: rgba(255, 255, 255, 0.88);
+  box-shadow: var(--glass-shadow-card);
+}
+
+/* Pastikan dropdown popover tetap berada di lapisan tertinggi di atas grid kartu */
+.enhanced-filter-card,
+.laporan-cascade-card {
+  position: relative;
+  z-index: 45;
+}
+
+.multi-market-popover,
+.laporan-market-popover {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: var(--glass-blur-lg);
+  -webkit-backdrop-filter: var(--glass-blur-lg);
+  border-color: rgba(226, 232, 240, 0.9);
+  box-shadow: 0 20px 44px -10px rgba(15, 23, 42, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+.filter-chip-btn,
+.parent-pill-btn,
+.subvariant-chip-btn {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-color: rgba(203, 213, 225, 0.85);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.filter-chip-btn:hover,
+.parent-pill-btn:hover,
+.subvariant-chip-btn:hover {
+  background: rgba(255, 255, 255, 0.95);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.07);
+}
+
+.filter-chip-btn.active,
+.parent-pill-btn.active,
+.subvariant-chip-btn.active {
+  background: linear-gradient(135deg, #9a2020 0%, #7d1717 100%);
+  border-color: #7d1717;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(139, 30, 30, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────────
+   5. KARTU KOMODITAS, PASAR, GPM, DAN PANEL DASHBOARD PETUGAS (GLASS SURFACE)
+   ───────────────────────────────────────────────────────────────────────────────── */
+.commodity-card-item,
+.smart-commodity-card,
+.matrix-comparison-card,
+.dp-market-card,
+.gpm-card-box,
+.gpm-detail-box,
+.gpm-pub-history-card,
+.gpm-hs-card,
+.gpm-empty-card,
+.gpm-mini-stat-card,
+.scan-panel-card,
+.gpm-table-panel,
+.gpm-history-panel,
+.gpm-active-event-card,
+.tetapkan-form-card,
+.tetapkan-list-card,
+.staf-ops-card,
+.verif-section-card,
+.verif-batch-card,
+.verif-item-card,
+.penandatangan-card,
+.amp-panel-card,
+.laporan-empty-prompt-card,
+.detail-kpi-box,
+.h-sum-item,
+.kabid-summary-strip {
+  background: var(--glass-bg-card);
+  backdrop-filter: var(--glass-blur-md);
+  -webkit-backdrop-filter: var(--glass-blur-md);
+  border-color: var(--glass-border-subtle);
+  box-shadow: var(--glass-shadow-card);
+}
+
+.commodity-card-item:hover,
+.smart-commodity-card:hover,
+.dp-market-card:hover,
+.gpm-mini-stat-card:hover,
+.gpm-active-event-card:hover,
+.gpm-pub-history-card:hover,
+.staf-ops-card:hover {
+  background: rgba(255, 255, 255, 0.91);
+  box-shadow: var(--glass-shadow-hover);
+}
+
+/* Pertahankan aksen semantik kartu khusus */
+.smart-commodity-card.card-border-cheapest {
+  border-color: rgba(134, 239, 172, 0.92);
+}
+
+.smart-commodity-card.card-border-expensive {
+  border-color: rgba(252, 165, 165, 0.92);
+}
+
+.dp-market-card.active {
+  background: rgba(240, 253, 244, 0.88);
+  border-color: #16a34a;
+}
+
+/* Panel Peta: kaca pada header saja agar layer tile & popup Leaflet tetap tajam */
+.dp-map-panel {
+  background: rgba(255, 255, 255, 0.86);
+  border-color: var(--glass-border-subtle);
+  box-shadow: var(--glass-shadow-card);
+}
+
+.dp-map-header {
+  background: rgba(248, 250, 252, 0.82);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.card-market-compare-box,
+.laporan-cascade-box,
+.gpm-event-select-item {
+  background: rgba(248, 250, 252, 0.72);
+  border-color: rgba(226, 232, 240, 0.85);
+}
+
+.gpm-event-select-item.is-selected {
+  background: rgba(255, 245, 245, 0.88);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────────
+   6. SIDEBAR PETUGAS & LOGIN PORTAL (DARK MAROON GLASS)
+   ───────────────────────────────────────────────────────────────────────────────── */
+.petugas-sidebar {
+  background:
+    radial-gradient(circle at 18% 8%, rgba(185, 28, 28, 0.32) 0%, transparent 48%),
+    linear-gradient(180deg, #430c0c 0%, #320808 62%, #240505 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 6px 0 28px rgba(24, 5, 5, 0.16);
+}
+
+.sidebar-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+  backdrop-filter: blur(8px);
+}
+
+.sidebar-nav-btn.active {
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22), inset 0 1px 0 #ffffff;
+}
+
+.login-portal-card {
+  background: linear-gradient(145deg, rgba(163, 29, 29, 0.78) 0%, rgba(108, 12, 12, 0.88) 100%);
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow:
+    0 28px 65px -12px rgba(0, 0, 0, 0.56),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.btn-kembali-publik {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(14px) saturate(170%);
+  -webkit-backdrop-filter: blur(14px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────────
+   7. OVERLAY & MODAL FROSTED GLASS + FOOTER
+   ───────────────────────────────────────────────────────────────────────────────── */
+.modal-overlay-backdrop,
+.detail-modal-overlay,
+.mms-overlay,
+.modal-overlay {
+  background: rgba(15, 23, 42, 0.54);
+  backdrop-filter: blur(10px) saturate(145%);
+  -webkit-backdrop-filter: blur(10px) saturate(145%);
+}
+
+.modal-container-card,
+.detail-modal-card,
+.mms-card,
+.modal-kotak {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: var(--glass-blur-lg);
+  -webkit-backdrop-filter: var(--glass-blur-lg);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow: 0 28px 65px -12px rgba(15, 23, 42, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.detail-kpi-strip {
+  background: rgba(248, 250, 252, 0.78);
+}
+
+.sipatokaan-footer {
+  background: rgba(255, 255, 255, 0.76);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border-top: 1px solid rgba(226, 232, 240, 0.85);
+}
+
+/* Hormati pengguna yang mengaktifkan mode transparansi rendah di OS */
+@media (prefers-reduced-transparency: reduce) {
+  .sipatokaan-navbar,
+  .petugas-top-bar,
+  .commodity-card-item,
+  .smart-commodity-card,
+  .search-filter-card,
+  .dp-filter-bar,
+  .gpm-card-box,
+  .gpm-detail-box,
+  .modal-container-card,
+  .detail-modal-card {
+    background: #ffffff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

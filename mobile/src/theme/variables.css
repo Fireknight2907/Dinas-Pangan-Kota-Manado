@@ -1,11 +1,35 @@
-/* Modul: Tema & Tipografi Global Aplikasi Mobile SIPATOKAAN Manado */
+/* Modul: Sistem Desain, Token Glassmorphism & Tipografi Global Aplikasi Mobile SIPATOKAAN Manado */
 :root {
   --ion-font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --m-maroon: #8b1e1e;
+  --m-maroon-dark: #681313;
+  --m-maroon-bright: #b42626;
+  --m-maroon-soft: #fef2f2;
+  --m-maroon-grad: linear-gradient(135deg, #6e1414 0%, #8f1d1d 52%, #b52a2a 100%);
+  --m-canvas-bg: #f3f5fa;
+  --m-surface: rgba(255, 255, 255, 0.9);
+  --m-surface-glass: rgba(255, 255, 255, 0.84);
+  --m-border: rgba(226, 232, 240, 0.9);
+  --m-text: #0f172a;
+  --m-text-muted: #64748b;
+  --m-radius-card: 18px;
+  --m-radius-control: 12px;
+  --m-shadow-card: 0 8px 24px -8px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --m-shadow-float: 0 14px 36px -6px rgba(15, 23, 42, 0.2), 0 2px 6px rgba(15, 23, 42, 0.06);
 }
 
 body {
   font-family: var(--ion-font-family);
+  color: var(--m-text);
+  background: var(--m-canvas-bg);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }

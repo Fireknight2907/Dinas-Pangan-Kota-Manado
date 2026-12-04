@@ -518,6 +518,26 @@ onUnmounted(() => {
 .m-amp-pin-warn { background: #fef3c7; color: #92400e; font-size: 0.66rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
 .m-amp-card-sub { font-size: 0.72rem; color: #475569; margin: 4px 0 8px 0; line-height: 1.35; }
 .m-amp-card-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.m-amp-edit-btn { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 6px; padding: 6px; font-size: 0.74rem; font-weight: 700; }
-.m-amp-del-btn { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 6px; padding: 6px; font-size: 0.74rem; font-weight: 700; }
+.m-amp-edit-btn { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 10px; padding: 9px; font-size: 0.76rem; font-weight: 800; }
+.m-amp-del-btn { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 10px; padding: 9px; font-size: 0.76rem; font-weight: 800; }
+
+/* Modul: Penyelarasan Desain Modern Master Pasar Mobile */
+.m-amp-card {
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 15px;
+  padding: 12px;
+  box-shadow: 0 6px 18px -8px rgba(15, 23, 42, 0.08);
+}
+
+.m-amp-search-row input,
+.m-amp-textarea {
+  border-radius: 12px;
+  min-height: 42px;
+}
+
+.m-amp-search-row button,
+.m-amp-tool {
+  border-radius: 11px;
+  min-height: 40px;
+}
 </style>

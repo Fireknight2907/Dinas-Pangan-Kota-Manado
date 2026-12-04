@@ -1055,4 +1055,17 @@ defineExpose({ muatData });
     grid-template-columns: 1fr;
   }
 }
+
+/* Modul: Penyelarasan Ruang Navigasi Bawah & Glassmorphism Daftar Pasar Mobile */
+.m-dp-wrap {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+.m-dp-filter-card,
+.m-dp-map-card,
+.m-dp-card {
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 18px;
+  box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.09), 0 1px 3px rgba(15, 23, 42, 0.04);
+}
 </style>

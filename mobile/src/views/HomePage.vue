@@ -150,16 +150,22 @@
           </div>
         </div>
 
-        <!-- Dynamic Role-Based Segmented Bar -->
-        <div class="staff-segmented-bar">
-          <button 
-            v-for="menu in daftarMenuTersedia"
-            :key="menu.id"
-            :class="['staff-segment-btn', menuPetugas === menu.id ? 'active' : '']"
-            @click="gantiMenuPetugas(menu.id)"
+        <!-- // Modul: Bar Konteks Menu Aktif Mobile (Menggantikan strip scroll sempit + akses cepat Drawer Menu) -->
+        <div class="m-staff-context-bar">
+          <div class="m-staff-context-current">
+            <span class="m-staff-ctx-ico">{{ menuPetugasAktifMeta.icon }}</span>
+            <div class="m-staff-ctx-copy">
+              <span class="m-staff-ctx-eyebrow">{{ sapaanWaktuWITA }} · {{ formatPeranLengkap(peranAktif) }}</span>
+              <strong class="m-staff-ctx-title">{{ menuPetugasAktifMeta.label }}</strong>
+            </div>
+          </div>
+          <button
+            v-if="tataLetakNavBawahPetugas.punyaMenuLainnya"
+            type="button"
+            class="m-staff-ctx-drawer-btn"
+            @click="drawerMenuPetugasBuka = true"
           >
-            <span class="segment-icon">{{ menu.icon }}</span>
-            <span class="segment-text">{{ menu.label }}</span>
+            ☰ Semua Menu ({{ daftarMenuTersedia.length }})
           </button>
         </div>
       </ion-header>
@@ -1670,27 +1676,36 @@
                     ></div>
                   </div>
 
-                  <!-- // Modul: Chip Komoditas Ringkas & Expandable pada Kartu GPM Aktif Mobile -->
-                  <div v-if="jadwalGPMMobileService.uraiDaftarKomoditas(acara.komoditas_tersedia).length > 0" class="m-gpm-ac-kom-chips">
-                    <span
-                      v-for="(km, idxKm) in (komoditasAcaraTerbukaMobile[acara.id]
-                        ? jadwalGPMMobileService.uraiDaftarKomoditas(acara.komoditas_tersedia)
-                        : jadwalGPMMobileService.uraiDaftarKomoditas(acara.komoditas_tersedia).slice(0, 5))"
-                      :key="idxKm"
-                      class="m-gpm-ac-kom-tag"
-                    >
-                      {{ km.nama }}<template v-if="km.satuan"> ({{ km.satuan }})</template>
-                    </span>
-                    <button
-                      v-if="jadwalGPMMobileService.uraiDaftarKomoditas(acara.komoditas_tersedia).length > 5"
-                      type="button"
-                      class="m-gpm-ac-kom-more"
-                      @click="toggleKomoditasAcaraMobile(acara.id)"
-                    >
-                      {{ komoditasAcaraTerbukaMobile[acara.id]
-                        ? '▲ Ringkas'
-                        : `+${jadwalGPMMobileService.uraiDaftarKomoditas(acara.komoditas_tersedia).length - 5} lainnya ▾` }}
-                    </button>
+                  <!-- // Modul: Kartu Chip Komoditas Rapi & Expandable pada Kelola GPM Mobile (OOP) -->
+                  <div
+                    v-if="formatTampilanMobileService.ringkasKomoditasGPM(acara.komoditas_tersedia, Boolean(komoditasAcaraTerbukaMobile[acara.id]), 4).total > 0"
+                    class="m-gpm-ac-kom-box"
+                  >
+                    <div class="m-gpm-ac-kom-head">
+                      <span class="m-gpm-ac-kom-title">
+                        🌾 Komoditas Tersedia
+                        <span class="m-gpm-ac-kom-count">
+                          {{ formatTampilanMobileService.ringkasKomoditasGPM(acara.komoditas_tersedia, Boolean(komoditasAcaraTerbukaMobile[acara.id]), 4).total }}
+                        </span>
+                      </span>
+                      <button
+                        v-if="formatTampilanMobileService.ringkasKomoditasGPM(acara.komoditas_tersedia, Boolean(komoditasAcaraTerbukaMobile[acara.id]), 4).perluToggle"
+                        type="button"
+                        class="m-gpm-ac-kom-more"
+                        @click="toggleKomoditasAcaraMobile(acara.id)"
+                      >
+                        {{ formatTampilanMobileService.ringkasKomoditasGPM(acara.komoditas_tersedia, Boolean(komoditasAcaraTerbukaMobile[acara.id]), 4).labelToggle }}
+                      </button>
+                    </div>
+                    <div :class="['m-gpm-ac-kom-chips', komoditasAcaraTerbukaMobile[acara.id] ? 'is-expanded' : '']">
+                      <span
+                        v-for="(km, idxKm) in formatTampilanMobileService.ringkasKomoditasGPM(acara.komoditas_tersedia, Boolean(komoditasAcaraTerbukaMobile[acara.id]), 4).daftarTampil"
+                        :key="idxKm"
+                        class="m-gpm-ac-kom-tag"
+                      >
+                        {{ km.nama }}<small v-if="km.satuan" class="m-gpm-ac-kom-unit"> ({{ km.satuan }})</small>
+                      </span>
+                    </div>
                   </div>
 
                   <button
@@ -2338,8 +2353,8 @@
                     Sampai Selesai ({{ jadwalGPMMobileService.normalisasiJam(formGPMBaru.jam_selesai, '15:00') }})
                   </button>
                 </div>
-                <small style="display: block; margin-top: 5px; font-size: 0.72rem; color: #78350f; line-height: 1.4;">
-                  Sistem <strong>100% mengikuti jam manual yang Anda atur di atas</strong> (tidak dipotong otomatis 2 jam). Lewat jam tersebut, pendaftaran daring ditutup &amp; tiket daring yang belum hadir dialihkan ke lokasi.
+                <small style="display: block; margin-top: 5px; font-size: 0.72rem; color: #78350f; line-height: 1.45;">
+                  Sistem <strong>100% mengikuti jam manual yang Anda atur di atas</strong>; lewat jam tersebut, pendaftaran daring ditutup &amp; tiket daring yang belum hadir dialihkan ke lokasi.
                 </small>
               </div>
               <div class="m-autoclose-hint">
@@ -4013,7 +4028,7 @@
                       {{ komoditasRekapKadisTerbukaMobile[rekap.id] ? 'Ringkas ▴' : `+${jadwalGPMMobileService.uraiDaftarKomoditas(rekap.komoditas_tersedia).length - 5} lainnya ▾` }}
                     </button>
                   </div>
-                  <div class="m-pub-comm-chips">
+                  <div :class="['m-pub-comm-chips', komoditasRekapKadisTerbukaMobile[rekap.id] ? 'is-expanded' : '']">
                     <span
                       v-for="(itemK, idxK) in (komoditasRekapKadisTerbukaMobile[rekap.id]
                         ? jadwalGPMMobileService.uraiDaftarKomoditas(rekap.komoditas_tersedia)
@@ -4198,6 +4213,77 @@
         </div>
 
       </ion-content>
+
+      <!-- // Modul: Navigasi Bawah Mengambang Ramah Jempol Petugas (Berbasis OOP 5 Peran RBAC) -->
+      <nav class="m-floating-bottom-nav is-staff" aria-label="Navigasi Utama Petugas">
+        <button
+          v-for="menu in tataLetakNavBawahPetugas.tabUtama"
+          :key="menu.id"
+          type="button"
+          :class="['m-bnav-item', menuPetugas === menu.id ? 'active' : '']"
+          @click="gantiMenuPetugas(menu.id)"
+        >
+          <span class="m-bnav-icon">{{ menu.icon }}</span>
+          <span class="m-bnav-label">{{ formatTampilanMobileService.ringkasLabelTab(menu.label) }}</span>
+        </button>
+        <button
+          v-if="tataLetakNavBawahPetugas.punyaMenuLainnya"
+          type="button"
+          :class="['m-bnav-item', (adaMenuLainnyaAktif || drawerMenuPetugasBuka) ? 'active' : '']"
+          @click="drawerMenuPetugasBuka = !drawerMenuPetugasBuka"
+        >
+          <span class="m-bnav-icon">☰</span>
+          <span class="m-bnav-label">Menu</span>
+          <span v-if="adaMenuLainnyaAktif" class="m-bnav-active-dot"></span>
+        </button>
+      </nav>
+
+      <!-- // Modul: Bottom-Sheet Drawer Semua Menu Petugas (Admin & Superadmin — 100% Menu Terjangkau 1 Sentuhan) -->
+      <div
+        v-if="drawerMenuPetugasBuka"
+        class="m-menu-drawer-overlay"
+        @click.self="drawerMenuPetugasBuka = false"
+      >
+        <div class="m-menu-drawer-sheet">
+          <div class="m-drawer-handle"></div>
+          <div class="m-drawer-header">
+            <div class="m-drawer-user">
+              <div class="m-drawer-avatar">
+                <img v-if="userAktif?.foto_profil" :src="userAktif.foto_profil" class="avatar-img-fit" alt="Avatar" />
+                <span v-else>{{ (userAktif?.nama ? userAktif.nama.charAt(0) : 'P').toUpperCase() }}</span>
+              </div>
+              <div class="m-drawer-user-info">
+                <strong>{{ userAktif?.nama || 'Petugas' }}</strong>
+                <span>{{ formatPeranLengkap(peranAktif) }} · {{ daftarMenuTersedia.length }} Modul Resmi</span>
+              </div>
+            </div>
+            <button type="button" class="m-drawer-close" @click="drawerMenuPetugasBuka = false" aria-label="Tutup Menu">✕</button>
+          </div>
+          <div class="m-drawer-grid">
+            <button
+              v-for="menu in daftarMenuTersedia"
+              :key="menu.id"
+              type="button"
+              :class="['m-drawer-menu-card', menuPetugas === menu.id ? 'active' : '']"
+              @click="pilihMenuDariDrawer(menu.id)"
+            >
+              <span class="m-drawer-card-ico">{{ menu.icon }}</span>
+              <span class="m-drawer-card-lbl">{{ menu.label }}</span>
+            </button>
+          </div>
+          <div class="m-drawer-footer-actions">
+            <button type="button" class="m-drawer-foot-btn" @click="drawerMenuPetugasBuka = false; bukaModalProfil()">
+              👤 Profil Akun
+            </button>
+            <button type="button" class="m-drawer-foot-btn" @click="drawerMenuPetugasBuka = false; bukaModalServer()">
+              🌐 Mode Server
+            </button>
+            <button type="button" class="m-drawer-foot-btn is-danger" @click="eksekusiLogout">
+              🚪 Keluar
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
 
 
@@ -4241,27 +4327,7 @@
           </div>
         </div>
 
-        <!-- 2. Tab Navigasi Mobile (3 Menu Publik: Harga Pangan, GPM, Daftar Pasar) -->
-        <div class="mobile-tab-navigation">
-          <button 
-            :class="['mobile-tab-item', tabAktif === 'harga' ? 'active' : '']"
-            @click="tabAktif = 'harga'"
-          >
-            Harga Pangan
-          </button>
-          <button 
-            :class="['mobile-tab-item', tabAktif === 'gpm' ? 'active' : '']"
-            @click="tabAktif = 'gpm'"
-          >
-            GPM
-          </button>
-          <button 
-            :class="['mobile-tab-item', tabAktif === 'pasar' ? 'active' : '']"
-            @click="tabAktif = 'pasar'"
-          >
-            Daftar Pasar
-          </button>
-        </div>
+        <!-- // Modul: Header Tunggal Frosted Glass Publik (Tab pindah ke Floating Bottom Navigation Bar) -->
       </ion-header>
 
       <!-- 3. Konten Utama Beranda Publik -->
@@ -4297,107 +4363,137 @@
             </div>
           </div>
 
-          <!-- 4. Panel Pencarian, Filter 3-Level Kategori, 2-Level Wilayah (Kecamatan -> Pasar), Urutkan & Mode Tampilan -->
+          <!-- 4. Panel Pencarian Cepat, Chip Kategori Instan, Filter Lengkap Lipat, Urutkan & Mode Tampilan -->
           <div class="mobile-search-section m-enhanced-controls">
-            <div class="mobile-search-box">
-              <input
-                type="text"
-                v-model="kataKunciPencarian"
-                placeholder="Cari komoditas/varian/sinonim: beras, rica, goroho..."
-                class="mobile-search-input"
-              />
-              <button v-if="kataKunciPencarian" class="btn-clear-mobile" @click="resetPencarian">✕</button>
+            <div class="m-pub-search-row">
+              <div class="mobile-search-box">
+                <span class="m-search-ico">🔍</span>
+                <input
+                  type="text"
+                  v-model="kataKunciPencarian"
+                  placeholder="Cari beras, cabai, rica, ikan, goroho..."
+                  class="mobile-search-input"
+                />
+                <button v-if="kataKunciPencarian" type="button" class="btn-clear-mobile" @click="resetPencarian">✕</button>
+              </div>
+              <button
+                type="button"
+                :class="['m-filter-toggle-btn', (filterLengkapPublikTerbuka || jumlahFilterLanjutanAktif > 0) ? 'is-active' : '']"
+                @click="filterLengkapPublikTerbuka = !filterLengkapPublikTerbuka"
+              >
+                <span>🎛️</span>
+                <span>Filter</span>
+                <span v-if="jumlahFilterLanjutanAktif > 0" class="m-filter-count-badge">{{ jumlahFilterLanjutanAktif }}</span>
+              </button>
             </div>
 
-            <!-- Filter 3-Level Cascading Kategori: Kategori -> Kelompok -> Jenis/Varian -->
-            <div class="m-cascade-box">
-              <div class="m-cascade-head">🌾 Filter Komoditas Bertingkat (Kategori → Kelompok → Jenis)</div>
-              <div class="m-cascade-stack">
-                <div class="m-cascade-field">
-                  <label>1. Kategori</label>
+            <!-- // Modul: Bar Chip Kategori Instan 1 Sentuhan (Langsung Tampilkan Harga Tanpa Scroll Panjang) -->
+            <div class="m-quick-cat-strip" role="tablist" aria-label="Kategori cepat komoditas">
+              <button
+                v-for="kat in daftarKategoriList"
+                :key="kat.key"
+                type="button"
+                :class="['m-quick-cat-pill', kategoriAktif === kat.key ? 'active' : '']"
+                @click="pilihKategori(kat.key)"
+              >
+                <span>{{ formatTampilanMobileService.ikonKategori(kat.key) }}</span>
+                <span>{{ kat.label }}</span>
+                <span class="m-quick-cat-num">{{ statistikPublikRiil[kat.key] ?? 0 }}</span>
+              </button>
+            </div>
+
+            <!-- Panel Filter Lengkap Bertingkat (Lipat / Buka 1 Sentuhan — 100% Fitur Filter Tetap Utuh) -->
+            <div v-if="filterLengkapPublikTerbuka" class="m-advanced-filter-drawer">
+              <!-- Filter 3-Level Cascading Kategori: Kategori -> Kelompok -> Jenis/Varian -->
+              <div class="m-cascade-box">
+                <div class="m-cascade-head">🌾 Filter Komoditas Bertingkat (Kategori → Kelompok → Jenis)</div>
+                <div class="m-cascade-stack">
+                  <div class="m-cascade-field">
+                    <label>1. Kategori</label>
+                    <select
+                      :value="kategoriAktif"
+                      @change="pilihKategori(($event.target as HTMLSelectElement).value)"
+                      class="m-sort-select"
+                      aria-label="Filter kategori pangan"
+                    >
+                      <option v-for="kat in daftarKategoriList" :key="kat.key" :value="kat.key">
+                        {{ kat.key === 'Semua' ? 'Semua Kategori' : kat.label }} ({{ statistikPublikRiil[kat.key] ?? 0 }})
+                      </option>
+                    </select>
+                  </div>
+
+                  <div class="m-cascade-row2">
+                    <div class="m-cascade-field">
+                      <label>2. Kelompok</label>
+                      <select
+                        :value="kelompokAktifPublik"
+                        @change="pilihKelompokIndukPublik(($event.target as HTMLSelectElement).value)"
+                        class="m-sort-select"
+                        :disabled="daftarKelompokIndukPublik.length === 0"
+                        aria-label="Filter kelompok pangan"
+                      >
+                        <option value="Semua">Semua Kelompok ({{ daftarKelompokIndukPublik.length }})</option>
+                        <option v-for="k in daftarKelompokIndukPublik" :key="k.kelompok" :value="k.kelompok">
+                          {{ k.kelompok }} ({{ k.jumlahVarian }})
+                        </option>
+                      </select>
+                    </div>
+
+                    <div class="m-cascade-field">
+                      <label>3. Jenis / Varian</label>
+                      <select
+                        :value="varianAktifPublik"
+                        @change="pilihVarianPublik(($event.target as HTMLSelectElement).value)"
+                        class="m-sort-select"
+                        :disabled="daftarSubVarianPublik.length === 0"
+                        aria-label="Filter jenis varian komoditas"
+                      >
+                        <option value="Semua">Semua Jenis ({{ daftarSubVarianPublik.length }})</option>
+                        <option v-for="v in daftarSubVarianPublik" :key="v.kunci" :value="v.kunci">
+                          {{ v.nama_komoditas }} ({{ formatRupiah(v.hargaMin) }})
+                        </option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Filter 2-Level Wilayah: Kecamatan DULU -> Pasar di Kecamatan Tsb. -->
+              <div class="m-cascade-box" style="margin-top: 8px;">
+                <div class="m-cascade-head">📍 Wilayah (Kecamatan → Pasar) &amp; Urutan</div>
+                <div class="m-filter-row-2">
                   <select
-                    :value="kategoriAktif"
-                    @change="pilihKategori(($event.target as HTMLSelectElement).value)"
+                    :value="kecamatanAktifPublik"
+                    @change="pilihKecamatanPublik(($event.target as HTMLSelectElement).value)"
                     class="m-sort-select"
-                    aria-label="Filter kategori pangan"
+                    aria-label="Filter kecamatan pasar"
                   >
-                    <option v-for="kat in daftarKategoriList" :key="kat.key" :value="kat.key">
-                      {{ kat.key === 'Semua' ? 'Semua Kategori' : kat.label }} ({{ statistikPublikRiil[kat.key] ?? 0 }})
+                    <option value="Semua">🏘️ Semua Kecamatan ({{ daftarKecamatanAktifPublik.length }})</option>
+                    <option v-for="k in daftarKecamatanAktifPublik" :key="k.kecamatan" :value="k.kecamatan">
+                      Kec. {{ k.kecamatan }} ({{ k.jumlahPasar }})
                     </option>
                   </select>
+
+                  <!-- Tombol Multi-Select Pasar (Hanya Pasar di Kecamatan Terpilih!) -->
+                  <button
+                    type="button"
+                    :class="['m-multi-market-btn', pasarTerpilihPublik.length > 0 ? 'has-pick' : '']"
+                    @click="modalPilihPasarBuka = true"
+                  >
+                    <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">🏪 {{ labelTombolPasarPublik }}</span>
+                    <span class="m-chev">▼</span>
+                  </button>
                 </div>
 
-                <div class="m-cascade-row2">
-                  <div class="m-cascade-field">
-                    <label>2. Kelompok</label>
-                    <select
-                      :value="kelompokAktifPublik"
-                      @change="pilihKelompokIndukPublik(($event.target as HTMLSelectElement).value)"
-                      class="m-sort-select"
-                      :disabled="daftarKelompokIndukPublik.length === 0"
-                      aria-label="Filter kelompok pangan"
-                    >
-                      <option value="Semua">Semua Kelompok ({{ daftarKelompokIndukPublik.length }})</option>
-                      <option v-for="k in daftarKelompokIndukPublik" :key="k.kelompok" :value="k.kelompok">
-                        {{ k.kelompok }} ({{ k.jumlahVarian }})
-                      </option>
-                    </select>
-                  </div>
-
-                  <div class="m-cascade-field">
-                    <label>3. Jenis / Varian</label>
-                    <select
-                      :value="varianAktifPublik"
-                      @change="pilihVarianPublik(($event.target as HTMLSelectElement).value)"
-                      class="m-sort-select"
-                      :disabled="daftarSubVarianPublik.length === 0"
-                      aria-label="Filter jenis varian komoditas"
-                    >
-                      <option value="Semua">Semua Jenis ({{ daftarSubVarianPublik.length }})</option>
-                      <option v-for="v in daftarSubVarianPublik" :key="v.kunci" :value="v.kunci">
-                        {{ v.nama_komoditas }} ({{ formatRupiah(v.hargaMin) }})
-                      </option>
-                    </select>
-                  </div>
+                <!-- Dropdown Urutkan (DEFAULT: Termurah -> Termahal) -->
+                <div style="margin-top: 8px;">
+                  <select v-model="urutanPublik" class="m-sort-select" style="width: 100%;" aria-label="Urutkan harga">
+                    <option value="termurah">⬇️ Harga Termurah → Termahal</option>
+                    <option value="termahal">⬆️ Harga Termahal → Termurah</option>
+                    <option value="terpopuler">🔥 Paling Banyak Dicari</option>
+                    <option value="abjad">🔤 Nama Komoditas (A–Z)</option>
+                  </select>
                 </div>
-              </div>
-            </div>
-
-            <!-- Filter 2-Level Wilayah: Kecamatan DULU -> Pasar di Kecamatan Tsb. -->
-            <div class="m-cascade-box" style="margin-top: 6px;">
-              <div class="m-cascade-head">📍 Wilayah (Kecamatan → Pasar) &amp; Urutan</div>
-              <div class="m-filter-row-2">
-                <select
-                  :value="kecamatanAktifPublik"
-                  @change="pilihKecamatanPublik(($event.target as HTMLSelectElement).value)"
-                  class="m-sort-select"
-                  aria-label="Filter kecamatan pasar"
-                >
-                  <option value="Semua">🏘️ Semua Kecamatan ({{ daftarKecamatanAktifPublik.length }})</option>
-                  <option v-for="k in daftarKecamatanAktifPublik" :key="k.kecamatan" :value="k.kecamatan">
-                    Kec. {{ k.kecamatan }} ({{ k.jumlahPasar }})
-                  </option>
-                </select>
-
-                <!-- Tombol Multi-Select Pasar (Hanya Pasar di Kecamatan Terpilih!) -->
-                <button
-                  type="button"
-                  :class="['m-multi-market-btn', pasarTerpilihPublik.length > 0 ? 'has-pick' : '']"
-                  @click="modalPilihPasarBuka = true"
-                >
-                  <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">🏪 {{ labelTombolPasarPublik }}</span>
-                  <span class="m-chev">▼</span>
-                </button>
-              </div>
-
-              <!-- Dropdown Urutkan (DEFAULT: Termurah -> Termahal, tanpa Prioritas Masyarakat) -->
-              <div style="margin-top: 6px;">
-                <select v-model="urutanPublik" class="m-sort-select" style="width: 100%;" aria-label="Urutkan harga">
-                  <option value="termurah">⬇️ Harga Termurah → Termahal</option>
-                  <option value="termahal">⬆️ Harga Termahal → Termurah</option>
-                  <option value="terpopuler">🔥 Paling Banyak Dicari</option>
-                  <option value="abjad">🔤 Nama Komoditas (A–Z)</option>
-                </select>
               </div>
             </div>
 
@@ -4406,8 +4502,19 @@
               🔥 <strong>Paling Banyak Dicari:</strong> Diurutkan otomatis berdasarkan jumlah klik/detail dibuka, pilihan varian &amp; pencarian masyarakat secara langsung.
             </div>
 
-            <!-- Pill Filter Wilayah Aktif (jika ada) -->
-            <div v-if="kecamatanAktifPublik !== 'Semua' || pasarTerpilihPublik.length > 0" class="m-picked-markets-bar">
+            <!-- Pill Filter Aktif (Kelompok, Varian, Wilayah, Urutan) -->
+            <div
+              v-if="kelompokAktifPublik !== 'Semua' || varianAktifPublik !== 'Semua' || kecamatanAktifPublik !== 'Semua' || pasarTerpilihPublik.length > 0 || urutanPublik !== 'termurah'"
+              class="m-picked-markets-bar"
+            >
+              <span v-if="kelompokAktifPublik !== 'Semua'" class="m-picked-chip">
+                🌾 {{ kelompokAktifPublik }}
+                <button type="button" @click="pilihKelompokIndukPublik('Semua')">✕</button>
+              </span>
+              <span v-if="varianAktifPublik !== 'Semua'" class="m-picked-chip">
+                🏷️ Varian terpilih
+                <button type="button" @click="pilihVarianPublik('Semua')">✕</button>
+              </span>
               <span v-if="kecamatanAktifPublik !== 'Semua'" class="m-picked-chip">
                 🏘️ Kec. {{ kecamatanAktifPublik }}
                 <button type="button" @click="pilihKecamatanPublik('Semua')">✕</button>
@@ -4416,8 +4523,12 @@
                 📍 {{ p }}
                 <button type="button" @click="togglePasarPublik(p)">✕</button>
               </span>
-              <button type="button" class="m-clear-picked-btn" @click="pilihKecamatanPublik('Semua')">
-                Atur Ulang Wilayah
+              <span v-if="urutanPublik !== 'termurah'" class="m-picked-chip">
+                ↕️ {{ urutanPublik === 'termahal' ? 'Termahal' : urutanPublik === 'terpopuler' ? 'Terpopuler' : 'Abjad A–Z' }}
+                <button type="button" @click="urutanPublik = 'termurah'">✕</button>
+              </span>
+              <button type="button" class="m-clear-picked-btn" @click="resetFilterPublik">
+                Atur Ulang
               </button>
             </div>
 
@@ -4899,7 +5010,7 @@
                       <strong>🌾 Komoditas Pangan Murah Tersedia</strong>
                       <span class="m-pub-comm-badge">{{ daftarKomoditasAcaraDipilihPublik.length }} Item</span>
                     </div>
-                    <div class="m-pub-comm-chips">
+                    <div :class="['m-pub-comm-chips', komoditasPublikTerbukaMobile ? 'is-expanded' : '']">
                       <span
                         v-for="(item, idxC) in (komoditasPublikTerbukaMobile ? daftarKomoditasAcaraDipilihPublik : daftarKomoditasAcaraDipilihPublik.slice(0, 6))"
                         :key="idxC"
@@ -5153,7 +5264,7 @@
                       {{ riwayatKomoditasTerbukaMobile[acara.id] ? 'Ringkas ▴' : `+${jadwalGPMMobileService.uraiDaftarKomoditas(acara.komoditas_tersedia).length - 5} lainnya ▾` }}
                     </button>
                   </div>
-                  <div class="m-pub-comm-chips">
+                  <div :class="['m-pub-comm-chips', riwayatKomoditasTerbukaMobile[acara.id] ? 'is-expanded' : '']">
                     <span
                       v-for="(item, idxR) in (riwayatKomoditasTerbukaMobile[acara.id]
                         ? jadwalGPMMobileService.uraiDaftarKomoditas(acara.komoditas_tersedia)
@@ -5180,9 +5291,45 @@
 
         <!-- 8. Footer Mobile -->
         <div class="mobile-source-footer">
-          <p>Sumber: Dinas Pangan Kota Manado</p>
+          <p>Sumber Resmi: Dinas Pangan Pemerintah Kota Manado</p>
         </div>
       </ion-content>
+
+      <!-- // Modul: Navigasi Bawah Mengambang Frosted Glass Publik (Ramah Jempol — Harga, GPM, Pasar, Masuk) -->
+      <nav class="m-floating-bottom-nav is-public" aria-label="Navigasi Utama Publik">
+        <button
+          type="button"
+          :class="['m-bnav-item', tabAktif === 'harga' ? 'active' : '']"
+          @click="tabAktif = 'harga'"
+        >
+          <span class="m-bnav-icon">🏷️</span>
+          <span class="m-bnav-label">Harga</span>
+        </button>
+        <button
+          type="button"
+          :class="['m-bnav-item', tabAktif === 'gpm' ? 'active' : '']"
+          @click="tabAktif = 'gpm'"
+        >
+          <span class="m-bnav-icon">🎪</span>
+          <span class="m-bnav-label">GPM</span>
+        </button>
+        <button
+          type="button"
+          :class="['m-bnav-item', tabAktif === 'pasar' ? 'active' : '']"
+          @click="tabAktif = 'pasar'"
+        >
+          <span class="m-bnav-icon">🏪</span>
+          <span class="m-bnav-label">Pasar</span>
+        </button>
+        <button
+          type="button"
+          class="m-bnav-item is-login-tab"
+          @click="bukaLoginMobile"
+        >
+          <span class="m-bnav-icon">🔐</span>
+          <span class="m-bnav-label">Masuk</span>
+        </button>
+      </nav>
     </div>
 
     <!-- ===============================================================================
@@ -6395,6 +6542,8 @@ import {
 } from '../services/JadwalGPMService';
 // // Modul: Layanan Sinkronisasi Data Otomatis Anti-F5 (OOP - Mobile & Android)
 import { sinkronisasiRealtimeService } from '../services/SinkronisasiRealtimeService';
+// // Modul: Layanan Format Tampilan & Navigasi UX Modern Mobile (OOP)
+import { formatTampilanMobileService } from '../services/FormatTampilanMobileService';
 import { 
   penggunaMobileService, 
   PeranPengguna, 
@@ -7442,7 +7591,37 @@ const daftarMenuTersedia = computed<MenuItemResmi[]>(() => {
 // Menu Petugas yang sedang aktif (default: 'dashboard')
 const menuPetugas = ref<string>('dashboard');
 
+// // Modul: State Navigasi Bawah Modern, Drawer Menu Petugas & Panel Filter Lipat Publik (OOP)
+const drawerMenuPetugasBuka = ref(false);
+const filterLengkapPublikTerbuka = ref(false);
+const sapaanWaktuWITA = computed(() => formatTampilanMobileService.ambilSapaanWaktuWITA());
+const tataLetakNavBawahPetugas = computed(() =>
+  formatTampilanMobileService.susunNavigasiBawahPetugas(daftarMenuTersedia.value)
+);
+const menuPetugasAktifMeta = computed(() =>
+  daftarMenuTersedia.value.find((m) => m.id === menuPetugas.value) ||
+  daftarMenuTersedia.value[0] || { id: 'dashboard', label: 'Beranda', icon: '📊' }
+);
+const adaMenuLainnyaAktif = computed(() =>
+  tataLetakNavBawahPetugas.value.menuLainnya.some((m) => m.id === menuPetugas.value)
+);
+const jumlahFilterLanjutanAktif = computed(() =>
+  formatTampilanMobileService.hitungFilterPublikAktif({
+    kelompok: kelompokAktifPublik.value,
+    varian: varianAktifPublik.value,
+    kecamatan: kecamatanAktifPublik.value,
+    jumlahPasar: pasarTerpilihPublik.value.length,
+    urutan: urutanPublik.value
+  })
+);
+
+const pilihMenuDariDrawer = (idMenu: string) => {
+  drawerMenuPetugasBuka.value = false;
+  gantiMenuPetugas(idMenu);
+};
+
 const gantiMenuPetugas = (idMenu: string) => {
+  drawerMenuPetugasBuka.value = false;
   menuPetugas.value = idMenu;
   if (idMenu === 'kelola-user' || idMenu === 'master-komoditas' || idMenu === 'master-wilayah') {
     muatSemuaPengguna();
@@ -8891,6 +9070,7 @@ const eksekusiLogin = async () => {
 };
 
 const eksekusiLogout = () => {
+  drawerMenuPetugasBuka.value = false;
   hentikanScanKameraMobile();
   keranjangPengajuanMobile.value = [];
   dokumenPengajuanDieditMobile.value = null;
@@ -17601,6 +17781,1041 @@ const eksekusiGantiFotoProfil = () => {
 .m-staf-terbit-count {
   font-size: 0.74rem;
   color: #64748b;
+}
+
+/* ===================================================================================
+   // Modul: Rombak Total Desain Modern Mobile App (Glassmorphism + Ergonomi Jempol)
+   Meningkatkan estetika, keterbacaan, dan kenyamanan layar sentuh di seluruh tampilan
+   Publik, Login, dan 5 Peran Petugas TANPA mengurangi satu pun fitur yang sudah ada.
+   =================================================================================== */
+
+.mobile-page-container {
+  font-family: var(--ion-font-family);
+  background: #f3f5fa;
+  color: #0f172a;
+}
+
+.mobile-public-screen,
+.mobile-staff-module {
+  height: 100%;
+  height: 100dvh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+.mobile-content-area,
+.mobile-staff-content {
+  flex: 1;
+  min-height: 0;
+  --background: linear-gradient(180deg, #edf1f8 0%, #f5f7fc 26%, #f3f5fa 100%);
+  --padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+}
+
+.staff-view-container {
+  padding: 14px 14px calc(112px + env(safe-area-inset-bottom, 0px)) 14px;
+}
+
+.mobile-source-footer {
+  padding: 16px 14px calc(106px + env(safe-area-inset-bottom, 0px)) 14px;
+  text-align: center;
+  color: #64748b;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+/* 1. LOGIN SCREEN MOBILE — GLASSMORPHISM MAROON MEWAH */
+.mobile-login-screen {
+  min-height: 100dvh;
+  background:
+    radial-gradient(circle at 18% 14%, rgba(220, 38, 38, 0.34) 0%, transparent 48%),
+    radial-gradient(circle at 86% 82%, rgba(245, 158, 11, 0.22) 0%, transparent 44%),
+    linear-gradient(155deg, rgba(24, 9, 9, 0.72) 0%, rgba(74, 12, 12, 0.78) 55%, rgba(15, 23, 42, 0.82) 100%),
+    url('/login-bg.jpg') center/cover no-repeat;
+  padding: max(28px, env(safe-area-inset-top, 32px) + 20px) 18px max(28px, env(safe-area-inset-bottom, 24px)) 18px;
+}
+
+.btn-back-to-public {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(14px) saturate(170%);
+  -webkit-backdrop-filter: blur(14px) saturate(170%);
+  color: #7f1d1d;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+  padding: 9px 16px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
+}
+
+.mobile-login-card {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  background: linear-gradient(150deg, rgba(163, 29, 29, 0.78) 0%, rgba(96, 12, 12, 0.88) 100%);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border-radius: 24px;
+  padding: 30px 22px 26px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 26px 56px -12px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+.mobile-login-logo {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  padding: 4px;
+}
+
+.m-input-icon-box {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 13px;
+  padding: 2px 12px;
+  min-height: 48px;
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.m-input-icon-box:focus-within {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.22);
+}
+
+.m-input-icon-box input {
+  font-size: 0.9rem;
+  padding: 12px 8px;
+}
+
+.btn-m-submit {
+  min-height: 48px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow: 0 10px 24px rgba(80, 10, 10, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  font-size: 0.94rem;
+  letter-spacing: 0.01em;
+}
+
+/* 2. HEADER FROSTED GLASS PUBLIK & PETUGAS */
+.mobile-main-header,
+.mobile-staff-header {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(20px) saturate(185%);
+  -webkit-backdrop-filter: blur(20px) saturate(185%);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.85);
+  box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.09);
+  padding-top: max(8px, env(safe-area-inset-top, 24px));
+  z-index: 9995;
+}
+
+.mobile-top-bar {
+  padding: 10px 14px 10px 14px;
+}
+
+.logo-box-maroon,
+.staff-logo-box {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid rgba(139, 30, 30, 0.16);
+  box-shadow: 0 4px 12px rgba(139, 30, 30, 0.12);
+  padding: 3px;
+}
+
+.brand-name,
+.staff-header-name {
+  font-size: 0.98rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #0f172a;
+}
+
+.brand-agency {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.header-actions-right {
+  gap: 8px;
+}
+
+.btn-server-status,
+.btn-server-status-pill {
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 0.69rem;
+  font-weight: 800;
+  backdrop-filter: blur(8px);
+}
+
+.btn-login-mobile {
+  background: linear-gradient(135deg, #9a2020 0%, #7a1616 100%);
+  border-radius: 11px;
+  padding: 8px 13px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  box-shadow: 0 6px 16px rgba(139, 30, 30, 0.25);
+}
+
+.btn-logout-mini {
+  border-radius: 10px;
+  padding: 7px 11px;
+  font-weight: 800;
+  font-size: 0.74rem;
+}
+
+/* Bar Konteks Menu Aktif Petugas (Menggantikan strip scroll sempit) */
+.m-staff-context-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px 10px 14px;
+  background: linear-gradient(180deg, rgba(248, 250, 252, 0.75) 0%, rgba(255, 255, 255, 0.92) 100%);
+  border-top: 1px solid rgba(226, 232, 240, 0.7);
+}
+
+.m-staff-context-current {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.m-staff-ctx-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+  border: 1px solid rgba(185, 28, 28, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.m-staff-ctx-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.m-staff-ctx-eyebrow {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.m-staff-ctx-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.m-staff-ctx-drawer-btn {
+  flex-shrink: 0;
+  background: linear-gradient(135deg, #8b1e1e 0%, #a82424 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  box-shadow: 0 5px 14px rgba(139, 30, 30, 0.24);
+  cursor: pointer;
+}
+
+/* 3. FLOATING FROSTED GLASS BOTTOM NAVIGATION BAR (RAMAH JEMPOL) */
+.m-floating-bottom-nav {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  z-index: 9990;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 6px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(22px) saturate(195%);
+  -webkit-backdrop-filter: blur(22px) saturate(195%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 14px 36px -6px rgba(15, 23, 42, 0.22), 0 2px 6px rgba(15, 23, 42, 0.06), inset 0 1px 0 #ffffff;
+}
+
+.m-bnav-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 6px 4px;
+  border-radius: 16px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.15s ease;
+}
+
+.m-bnav-item:active {
+  transform: scale(0.95);
+}
+
+.m-bnav-icon {
+  font-size: 1.15rem;
+  line-height: 1.1;
+}
+
+.m-bnav-label {
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.m-bnav-item.active {
+  background: linear-gradient(135deg, rgba(139, 30, 30, 0.13) 0%, rgba(185, 28, 28, 0.18) 100%);
+  color: #8b1e1e;
+  box-shadow: inset 0 0 0 1px rgba(139, 30, 30, 0.18);
+}
+
+.m-bnav-item.active .m-bnav-label {
+  font-weight: 800;
+}
+
+.m-bnav-item.is-login-tab {
+  color: #7f1d1d;
+}
+
+.m-bnav-active-dot {
+  position: absolute;
+  top: 6px;
+  right: 16px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #dc2626;
+  box-shadow: 0 0 0 2px #ffffff;
+}
+
+/* 4. BOTTOM-SHEET DRAWER MENU PETUGAS (ADMIN & SUPERADMIN) */
+.m-menu-drawer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 14500;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.m-menu-drawer-sheet {
+  width: 100%;
+  max-width: 520px;
+  max-height: 82dvh;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  border-radius: 26px 26px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 -16px 46px rgba(15, 23, 42, 0.28);
+  padding: 10px 16px calc(18px + env(safe-area-inset-bottom, 0px)) 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: mSheetSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes mSheetSlideUp {
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.m-drawer-handle {
+  width: 42px;
+  height: 5px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  margin: 0 auto;
+}
+
+.m-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.m-drawer-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.m-drawer-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #8b1e1e 0%, #b91c1c 100%);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.m-drawer-user-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.m-drawer-user-info strong {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.m-drawer-user-info span {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.m-drawer-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: #f1f5f9;
+  color: #475569;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.m-drawer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.m-drawer-menu-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 12px;
+  border-radius: 15px;
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  color: #1e293b;
+  text-align: left;
+  cursor: pointer;
+  min-height: 54px;
+  transition: all 0.16s ease;
+}
+
+.m-drawer-menu-card:active {
+  transform: scale(0.97);
+}
+
+.m-drawer-menu-card.active {
+  background: linear-gradient(135deg, #8b1e1e 0%, #a92323 100%);
+  border-color: #7f1d1d;
+  color: #ffffff;
+  box-shadow: 0 8px 18px rgba(139, 30, 30, 0.28);
+}
+
+.m-drawer-card-ico {
+  font-size: 1.2rem;
+  flex-shrink: 0;
+}
+
+.m-drawer-card-lbl {
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.m-drawer-footer-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.m-drawer-foot-btn {
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.m-drawer-foot-btn.is-danger {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+/* 5. HERO BANNER MAROON MODERN BERLAPIS + KILAU AMBIENT */
+.mobile-hero-card,
+.m-staf-hero-box {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #6e1414 0%, #8f1d1d 54%, #b42626 100%);
+  border-radius: 20px;
+  padding: 18px 16px;
+  box-shadow: 0 14px 30px -10px rgba(124, 22, 22, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.mobile-hero-card::after,
+.m-staf-hero-box::after {
+  content: '';
+  position: absolute;
+  top: -48px;
+  right: -40px;
+  width: 155px;
+  height: 155px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 70%);
+  pointer-events: none;
+}
+
+.hero-badge-tag {
+  background: rgba(255, 255, 255, 0.17);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.69rem;
+  font-weight: 700;
+}
+
+.hero-title-text {
+  font-size: 1.32rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.22;
+}
+
+.hero-desc-text {
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: rgba(255, 241, 242, 0.92);
+}
+
+.hero-update-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+/* 6. PENCARIAN CEPAT, CHIP KATEGORI INSTAN & FILTER LENGKAP LIPAT */
+.m-enhanced-controls {
+  margin: 0 14px 12px 14px;
+  padding: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.m-pub-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.m-pub-search-row .mobile-search-box {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1.5px solid rgba(203, 213, 225, 0.85);
+  border-radius: 14px;
+  padding: 0 12px;
+  min-height: 46px;
+  box-shadow: 0 6px 18px -8px rgba(15, 23, 42, 0.08);
+}
+
+.m-pub-search-row .mobile-search-box:focus-within {
+  border-color: #8b1e1e;
+  box-shadow: 0 0 0 3px rgba(139, 30, 30, 0.12);
+}
+
+.m-search-ico {
+  font-size: 0.95rem;
+  opacity: 0.72;
+  flex-shrink: 0;
+}
+
+.m-pub-search-row .mobile-search-input {
+  border: none;
+  background: transparent;
+  padding: 10px 0;
+  font-size: 0.84rem;
+  color: #0f172a;
+}
+
+.m-filter-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 46px;
+  padding: 0 13px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(203, 213, 225, 0.9);
+  background: rgba(255, 255, 255, 0.92);
+  color: #334155;
+  font-size: 0.79rem;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 6px 18px -8px rgba(15, 23, 42, 0.08);
+  transition: all 0.16s ease;
+}
+
+.m-filter-toggle-btn.is-active {
+  background: linear-gradient(135deg, #8b1e1e 0%, #a92323 100%);
+  border-color: #7f1d1d;
+  color: #ffffff;
+  box-shadow: 0 8px 18px rgba(139, 30, 30, 0.25);
+}
+
+.m-filter-count-badge {
+  background: #ffffff;
+  color: #8b1e1e;
+  font-size: 0.68rem;
+  font-weight: 800;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+}
+
+.m-quick-cat-strip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+  padding: 2px 1px 4px 1px;
+  scrollbar-width: none;
+}
+
+.m-quick-cat-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.m-quick-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(203, 213, 225, 0.9);
+  background: rgba(255, 255, 255, 0.88);
+  color: #334155;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 3px 10px -4px rgba(15, 23, 42, 0.07);
+  transition: all 0.16s ease;
+}
+
+.m-quick-cat-pill.active {
+  background: linear-gradient(135deg, #8b1e1e 0%, #aa2323 100%);
+  border-color: #7f1d1d;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(139, 30, 30, 0.26);
+}
+
+.m-quick-cat-num {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.07);
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+
+.m-quick-cat-pill.active .m-quick-cat-num {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.m-advanced-filter-drawer {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1.5px solid rgba(226, 232, 240, 0.95);
+  border-radius: 18px;
+  padding: 12px;
+  box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.12);
+}
+
+.m-mode-toggle-row {
+  background: rgba(226, 232, 240, 0.65);
+  padding: 4px;
+  border-radius: 14px;
+  gap: 4px;
+}
+
+.m-mode-btn {
+  border-radius: 10px;
+  min-height: 38px;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.m-mode-btn.active {
+  background: #ffffff;
+  color: #8b1e1e;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+}
+
+/* 7. KARTU KOMODITAS, GPM & PANEL PETUGAS — ELEVASI KACA MODERN + TABULAR NUMS */
+.m-smart-card,
+.mobile-item-card,
+.m-matrix-card,
+.m-gpm-card,
+.m-selected-event-card,
+.m-pub-hist-card,
+.m-gpm-active-card,
+.m-history-event-card,
+.staff-form-panel,
+.staff-list-panel,
+.stat-box-card,
+.m-qa-card,
+.m-verif-card,
+.m-verif-batch-card,
+.m-staf-market-card,
+.m-fast-single-box,
+.m-fast-row-card,
+.m-fast-submit-panel,
+.m-user-card,
+.m-ttd-card,
+.m-supervisi-card,
+.m-report-table-card,
+.m-export-box,
+.m-mk-group-card,
+.m-kom-picker-card,
+.m-lap-cascade-box,
+.m-gpm-empty-card {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(226, 232, 240, 0.92);
+  border-radius: 18px;
+  box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.09), 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.m-smart-card {
+  padding: 15px 15px;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.m-smart-card:active,
+.m-qa-card:active {
+  transform: scale(0.985);
+}
+
+.m-sc-price,
+.price-val,
+.m-mx-val,
+.m-mx-avg-val,
+.stat-box-card strong,
+.m-rep-price strong {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.m-sc-compare-box {
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+/* 8. KOTAK KOMODITAS GPM RINGKAS & RAPI ANTI-PANJANG (KABID / STAF / SUPERADMIN / KADIS / PUBLIK) */
+.m-gpm-ac-kom-box {
+  margin-top: 10px;
+  background: linear-gradient(180deg, #fffdf8 0%, #fff8eb 100%);
+  border: 1px solid #fed7aa;
+  border-radius: 14px;
+  padding: 10px 11px;
+}
+
+.m-gpm-ac-kom-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.m-gpm-ac-kom-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #9a3412;
+}
+
+.m-gpm-ac-kom-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #ffedd5;
+  border: 1px solid #fdba74;
+  color: #9a3412;
+  font-size: 0.68rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.m-gpm-ac-kom-toggle-btn {
+  border: 1px solid #fdba74;
+  background: #ffffff;
+  color: #9a3412;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.m-gpm-ac-kom-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.m-gpm-ac-kom-chips.is-expanded,
+.m-pub-comm-chips.is-expanded {
+  max-height: 170px;
+  overflow-y: auto;
+  padding-right: 4px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.m-gpm-ac-kom-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #fed7aa;
+  color: #431407;
+  font-size: 0.71rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.m-gpm-ac-kom-chip em {
+  font-style: normal;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #9a3412;
+  background: #fff7ed;
+  padding: 1px 5px;
+  border-radius: 999px;
+}
+
+/* 9. KONTROL FORM, TOMBOL AKSI & MODAL BOTTOM-SHEET KACA */
+.s-field input,
+.s-field select,
+.s-field textarea,
+.m-sort-select,
+.m-input-text {
+  border-radius: 12px;
+  border: 1.5px solid #cbd5e1;
+  min-height: 42px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.s-field input:focus,
+.s-field select:focus,
+.s-field textarea:focus,
+.m-sort-select:focus,
+.m-input-text:focus {
+  border-color: #8b1e1e;
+  box-shadow: 0 0 0 3px rgba(139, 30, 30, 0.12);
+}
+
+.server-config-modal-overlay,
+.m-market-picker-overlay {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 22000;
+}
+
+.server-config-modal-card,
+.m-market-picker-sheet {
+  border-radius: 22px;
+  box-shadow: 0 24px 56px rgba(15, 23, 42, 0.34);
+}
+
+.m-market-picker-sheet {
+  border-radius: 24px 24px 0 0;
+}
+
+/* 10. RESPONSIF MULTI-LAYAR (PONSEL KECIL <=370PX HINGGA TABLET >=600PX) */
+.m-floating-bottom-nav {
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+@media (max-width: 375px) {
+  .mobile-top-bar,
+  .staff-header-top {
+    padding: 8px 10px;
+  }
+
+  .brand-name,
+  .staff-header-name {
+    font-size: 0.88rem;
+  }
+
+  .brand-agency {
+    font-size: 0.64rem;
+  }
+
+  .m-staff-context-bar {
+    padding: 7px 10px 9px 10px;
+    gap: 6px;
+  }
+
+  .m-staff-ctx-drawer-btn {
+    padding: 6px 9px;
+    font-size: 0.67rem;
+  }
+
+  .m-pub-search-row {
+    gap: 6px;
+  }
+
+  .m-filter-toggle-btn {
+    padding: 0 10px;
+    font-size: 0.74rem;
+  }
+
+  .m-floating-bottom-nav {
+    left: 8px;
+    right: 8px;
+    padding: 5px;
+    border-radius: 19px;
+  }
+
+  .m-bnav-item {
+    min-height: 48px;
+    padding: 5px 2px;
+  }
+
+  .m-bnav-icon {
+    font-size: 1.05rem;
+  }
+
+  .m-bnav-label {
+    font-size: 0.62rem;
+  }
+
+  .m-drawer-menu-card {
+    padding: 10px 9px;
+    gap: 7px;
+  }
+
+  .m-drawer-card-lbl {
+    font-size: 0.72rem;
+  }
+
+  .m-drawer-footer-actions {
+    gap: 6px;
+  }
+
+  .m-drawer-foot-btn {
+    font-size: 0.68rem;
+    padding: 9px 5px;
+  }
+}
+
+@media (min-width: 640px) {
+  .mobile-hero-card,
+  .m-enhanced-controls,
+  .mobile-info-summary-row,
+  .m-smart-cards-stack,
+  .m-matrix-wrap,
+  .staff-view-container {
+    max-width: 720px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .m-drawer-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 </style>

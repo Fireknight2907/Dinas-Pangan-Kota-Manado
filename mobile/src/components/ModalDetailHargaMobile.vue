@@ -282,7 +282,6 @@
                           : '• Tetap' }}
                   </span>
                 </div>
-                <div v-if="row.keterangan" class="m-log-note">{{ row.keterangan }}</div>
               </div>
             </div>
           </template>
@@ -871,9 +870,57 @@ const grafikSVG = computed(() => {
 .m-log-delta.down { background: #dcfce7; color: #15803d; }
 .m-log-delta.flat { background: #f1f5f9; color: #475569; }
 
-.m-log-note {
-  font-size: 0.7rem;
-  color: #64748b;
-  margin-top: 4px;
+/* Modul: Pembaruan Desain Glassmorphism Bottom-Sheet Modal Detail Harga Mobile */
+.m-detail-overlay {
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(10px) saturate(145%);
+  -webkit-backdrop-filter: blur(10px) saturate(145%);
+  z-index: 25000;
+}
+
+.m-detail-sheet {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border-radius: 26px 26px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 -18px 48px rgba(15, 23, 42, 0.34);
+}
+
+.m-detail-header {
+  background:
+    radial-gradient(circle at 86% 20%, rgba(255, 255, 255, 0.16) 0%, transparent 45%),
+    linear-gradient(135deg, #6e1414 0%, #8f1d1d 54%, #b42626 100%);
+  padding: 18px 18px 16px 18px;
+}
+
+.m-detail-badges span {
+  background: rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.m-detail-kpi-grid {
+  background: rgba(248, 250, 252, 0.88);
+  gap: 9px;
+}
+
+.m-kpi-box {
+  border-radius: 13px;
+  box-shadow: 0 4px 12px -6px rgba(15, 23, 42, 0.08);
+}
+
+.m-kpi-box strong,
+.m-mc-price,
+.m-log-old,
+.m-log-new {
+  font-variant-numeric: tabular-nums;
+}
+
+.m-market-compare-card,
+.m-log-card {
+  border-radius: 14px;
+  box-shadow: 0 4px 14px -8px rgba(15, 23, 42, 0.08);
 }
 </style>

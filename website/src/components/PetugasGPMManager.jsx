@@ -1824,7 +1824,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                       ⏱️ Batas Hadir &amp; Tutup Pendaftaran Daring (WITA)
                     </label>
                     <p className="gpm-batas-config-desc">
-                      Sistem <strong>100% mengikuti jam yang Anda tentukan di sini</strong> (bukan potong otomatis 2 jam). Sebelum jam ini, warga bebas mendaftar daring &amp; tiket QR dilindungi. Lewat jam ini, pendaftaran daring ditutup dan tiket yang belum datang dialihkan ke warga lokal di lokasi.
+                      Sistem <strong>100% mengikuti jam manual yang Anda atur di sini</strong>; sebelum jam ini, warga bebas mendaftar daring &amp; tiket QR dilindungi, dan lewat jam ini pendaftaran daring ditutup serta tiket yang belum hadir dialihkan ke warga lokal di lokasi.
                     </p>
                   </div>
                   <div className="gpm-batas-config-input-wrap">

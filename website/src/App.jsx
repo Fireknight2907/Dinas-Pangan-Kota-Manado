@@ -11,6 +11,7 @@ import PetugasDashboard from './components/PetugasDashboard';
 import SplashScreenWeb from './components/SplashScreenWeb';
 import { hargaPanganService } from './services/HargaPanganService';
 import './index.css';
+import './styles/GlassmorphismTheme.css';
 
 function App() {
   const [activeView, setActiveView] = useState('harga-pangan'); // 'harga-pangan' | 'login' | 'petugas'

@@ -518,7 +518,6 @@ export default function ModalDetailHargaWeb({ grupKomoditas, pasarTerpilihAwal =
                             <th>Harga Sebelumnya</th>
                             <th>Harga Baru</th>
                             <th>Selisih</th>
-                            <th>Keterangan</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -546,7 +545,6 @@ export default function ModalDetailHargaWeb({ grupKomoditas, pasarTerpilihAwal =
                                     <span className="delta-mini delta-flat">• Awal / Tetap</span>
                                   )}
                                 </td>
-                                <td className="note-cell">{row.keterangan || '-'}</td>
                               </tr>
                             );
                           })}
