@@ -193,7 +193,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
   const [filterCekGpm, setFilterCekGpm] = useState({
     pencarian: '',
     kecamatan: 'Semua',
-    status: 'Semua',
+    status: 'Aktif',
     urutan: 'terbaru'
   });
   const [halamanCekGpm, setHalamanCekGpm] = useState(1);
@@ -4871,7 +4871,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
             });
 
           const ringkasTerfilter = paginasiAdminService.ringkasAgendaGPM(daftarCekGpmTerfilter);
-          const pagCekGpm = paginasiAdminService.paginasi(daftarCekGpmTerfilter, halamanCekGpm, 6);
+          const pagCekGpm = paginasiAdminService.paginasi(daftarCekGpmTerfilter, halamanCekGpm, 3);
           const nomorHalCekGpm = paginasiAdminService.buatNomorHalaman(pagCekGpm.halamanAman, pagCekGpm.totalHalaman);
 
           return (
@@ -4881,16 +4881,8 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 Pantau agenda Gerakan Pangan Murah yang sedang aktif dan arsip kegiatan selesai secara terpisah, lengkap dengan realisasi kehadiran warga dan ekspor Excel resmi.
               </p>
 
-              {/* TAB PEMISAH JELAS: SEMUA | AKTIF | ARSIP SELESAI */}
+              {/* TAB PEMISAH JELAS: AKTIF (BAWAAN) | ARSIP SELESAI */}
               <div className="cek-gpm-tabs-bar">
-                <button
-                  type="button"
-                  className={`cek-gpm-tab-btn ${filterCekGpm.status === 'Semua' ? 'active' : ''}`}
-                  onClick={() => { setFilterCekGpm(prev => ({ ...prev, status: 'Semua' })); setHalamanCekGpm(1); }}
-                >
-                  <span>📋 Semua Agenda</span>
-                  <span className="cek-gpm-tab-count">{ringkasGlobal.totalSemua}</span>
-                </button>
                 <button
                   type="button"
                   className={`cek-gpm-tab-btn ${filterCekGpm.status === 'Aktif' ? 'active' : ''}`}
@@ -4951,11 +4943,11 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 </div>
                 <div className="kabid-summary-chip" style={{ borderLeftColor: '#1d4ed8' }}>
                   <span>Agenda Aktif</span>
-                  <strong>{ringkasTerfilter.jumlahAktif} Kegiatan</strong>
+                  <strong>{ringkasGlobal.jumlahAktif} Kegiatan</strong>
                 </div>
                 <div className="kabid-summary-chip" style={{ borderLeftColor: '#166534' }}>
                   <span>Arsip Selesai</span>
-                  <strong>{ringkasTerfilter.jumlahArsip} Kegiatan</strong>
+                  <strong>{ringkasGlobal.jumlahArsip} Kegiatan</strong>
                 </div>
                 <div className="kabid-summary-chip" style={{ borderLeftColor: '#b45309' }}>
                   <span>Realisasi Hadir / Kuota</span>
@@ -4965,23 +4957,24 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 </div>
               </div>
 
-              {(filterCekGpm.status === 'Selesai' || (filterCekGpm.status === 'Semua' && ringkasTerfilter.jumlahAktif === 0 && ringkasTerfilter.jumlahArsip > 0)) && (
-                <div className="cek-gpm-archive-banner">
-                  <div>
-                    <strong>📦 Arsip Riwayat GPM Selesai:</strong> Seluruh kegiatan yang telah ditutup atau melewati jam operasional WITA tersimpan permanen di sini beserta data warga &amp; laporan Excel (.xlsx).
-                  </div>
-                  <span>
-                    Total hadir tercatat: <strong>{ringkasTerfilter.totalHadir} dari {ringkasTerfilter.totalDaftar} pendaftar ({ringkasTerfilter.labelPersenDaftar})</strong>
-                  </span>
-                </div>
-              )}
-
               <div className="gpm-supervisi-cards-grid" style={{ marginTop: '14px' }}>
                 {pagCekGpm.items.length === 0 ? (
                   <div style={{ gridColumn: '1 / -1', padding: '32px', textAlign: 'center', color: '#64748b', background: 'rgba(255,255,255,0.88)', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
-                    {filterCekGpm.status === 'Aktif'
-                      ? 'Tidak ada agenda GPM yang sedang aktif saat ini. Klik tab "📦 Arsip Selesai" untuk meninjau riwayat kegiatan sebelumnya.'
-                      : 'Tidak ada agenda Gerakan Pangan Murah yang sesuai dengan filter.'}
+                    <p style={{ margin: 0 }}>
+                      {filterCekGpm.status === 'Aktif'
+                        ? 'Tidak ada agenda GPM yang sedang aktif saat ini.'
+                        : 'Tidak ada arsip Gerakan Pangan Murah yang sesuai dengan filter.'}
+                    </p>
+                    {filterCekGpm.status === 'Aktif' && ringkasGlobal.jumlahArsip > 0 && (
+                      <button
+                        type="button"
+                        className="kabid-btn-pdf"
+                        style={{ marginTop: '12px', padding: '8px 16px', fontSize: '0.82rem' }}
+                        onClick={() => { setFilterCekGpm(prev => ({ ...prev, status: 'Selesai' })); setHalamanCekGpm(1); }}
+                      >
+                        📦 Lihat Arsip Selesai ({ringkasGlobal.jumlahArsip})
+                      </button>
+                    )}
                   </div>
                 ) : (
                   pagCekGpm.items.map((gpm) => {

@@ -3175,28 +3175,21 @@
             <p class="staff-view-desc">Pantau agenda GPM aktif dan arsip kegiatan selesai secara terpisah beserta data warga &amp; Excel (.xlsx)</p>
           </div>
 
-          <!-- TAB PEMISAH AKTIF VS ARSIP -->
+          <!-- TAB PEMISAH AKTIF (BAWAAN) VS ARSIP -->
           <div class="m-verif-tabs" style="margin-bottom: 10px;">
-            <button
-              type="button"
-              :class="['m-verif-tab', filterCekGpmMobile.status === 'Semua' ? 'active' : '']"
-              @click="filterCekGpmMobile.status = 'Semua'; halamanCekGpmMobile = 1"
-            >
-              📋 Semua ({{ ringkasanGlobalCekGpmMobile.totalSemua }})
-            </button>
             <button
               type="button"
               :class="['m-verif-tab', filterCekGpmMobile.status === 'Aktif' ? 'active' : '']"
               @click="filterCekGpmMobile.status = 'Aktif'; halamanCekGpmMobile = 1"
             >
-              🟢 Aktif ({{ ringkasanGlobalCekGpmMobile.jumlahAktif }})
+              🟢 Sedang Aktif ({{ ringkasanGlobalCekGpmMobile.jumlahAktif }})
             </button>
             <button
               type="button"
               :class="['m-verif-tab', filterCekGpmMobile.status === 'Selesai' ? 'active' : '']"
               @click="filterCekGpmMobile.status = 'Selesai'; halamanCekGpmMobile = 1"
             >
-              📦 Arsip ({{ ringkasanGlobalCekGpmMobile.jumlahArsip }})
+              📦 Arsip Selesai ({{ ringkasanGlobalCekGpmMobile.jumlahArsip }})
             </button>
           </div>
 
@@ -3229,17 +3222,21 @@
             </div>
           </div>
 
-          <div
-            v-if="filterCekGpmMobile.status === 'Selesai' || (filterCekGpmMobile.status === 'Semua' && ringkasanCekGpmMobile.jumlahAktif === 0 && ringkasanCekGpmMobile.jumlahArsip > 0)"
-            class="m-cek-gpm-archive-note"
-          >
-            📦 <strong>Arsip Riwayat GPM Selesai:</strong> Kegiatan yang telah berakhir otomatis terarsip permanen di sini beserta data warga &amp; laporan Excel.
-          </div>
-
           <div v-if="daftarCekGpmTerfilterMobile.length === 0" class="m-empty-box">
-            {{ filterCekGpmMobile.status === 'Aktif'
-              ? 'Tidak ada kegiatan GPM aktif saat ini. Ketuk tab "📦 Arsip" untuk meninjau riwayat selesai.'
-              : 'Tidak ada kegiatan GPM yang sesuai filter.' }}
+            <div>
+              {{ filterCekGpmMobile.status === 'Aktif'
+                ? 'Tidak ada kegiatan GPM aktif saat ini.'
+                : 'Tidak ada arsip kegiatan GPM yang sesuai filter.' }}
+            </div>
+            <button
+              v-if="filterCekGpmMobile.status === 'Aktif' && ringkasanGlobalCekGpmMobile.jumlahArsip > 0"
+              type="button"
+              class="btn-m-super-csv"
+              style="margin-top: 10px; background: #8b1e1e; width: auto; padding: 8px 16px;"
+              @click="filterCekGpmMobile.status = 'Selesai'; halamanCekGpmMobile = 1"
+            >
+              📦 Lihat Arsip Selesai ({{ ringkasanGlobalCekGpmMobile.jumlahArsip }})
+            </button>
           </div>
 
           <div v-else class="m-supervisi-cards">
@@ -7906,7 +7903,7 @@ const cariMasterKomoditasMobile = ref('');
 const filterCekGpmMobile = ref({
   pencarian: '',
   kecamatan: 'Semua',
-  status: 'Semua'
+  status: 'Aktif'
 });
 
 const formKomoditasMasterMobile = ref({
@@ -10879,7 +10876,7 @@ const daftarCekGpmTerfilterMobile = computed(() => {
 });
 
 const hasilPaginasiCekGpmMobile = computed(() =>
-  paginasiAdminMobileService.paginasi(daftarCekGpmTerfilterMobile.value, halamanCekGpmMobile.value, 5)
+  paginasiAdminMobileService.paginasi(daftarCekGpmTerfilterMobile.value, halamanCekGpmMobile.value, 3)
 );
 
 const ringkasanCekGpmMobile = computed(() =>

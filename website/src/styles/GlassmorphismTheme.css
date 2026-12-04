@@ -730,21 +730,6 @@
   }
 }
 
-.cek-gpm-archive-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 12px;
-  padding: 12px 16px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, rgba(240, 253, 244, 0.92) 0%, rgba(236, 253, 245, 0.85) 100%);
-  border: 1px solid #bbf7d0;
-  color: #14532d;
-  font-size: 0.83rem;
-}
-
 .cek-gpm-card {
   background: rgba(255, 255, 255, 0.9);
   border: 1px solid #e2e8f0;
