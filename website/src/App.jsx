@@ -74,7 +74,9 @@ function App() {
   return (
     <>
       <SplashScreenWeb />
-      {renderKontenUtama()}
+      <div key={activeView} className="sipatokaan-route-stage">
+        {renderKontenUtama()}
+      </div>
     </>
   );
 }

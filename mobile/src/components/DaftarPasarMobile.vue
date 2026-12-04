@@ -126,7 +126,7 @@
 
       <div v-else class="m-dp-cards-stack">
         <article
-          v-for="pasar in daftarPasarTampil"
+          v-for="pasar in hasilPaginasiPasar.items"
           :key="pasar.id || pasar.nama_pasar"
           :class="['m-dp-card', pasarTerpilihId === (pasar.id || pasar.nama_pasar) ? 'active' : '']"
           @click="pilihPasar(pasar)"
@@ -188,6 +188,12 @@
             </button>
           </div>
         </article>
+
+        <BarPaginasiMobile
+          :hasil-paginasi="hasilPaginasiPasar"
+          label-satuan="pasar"
+          @ganti-halaman="halamanPasarPublik = $event"
+        />
       </div>
     </template>
   </div>
@@ -202,9 +208,11 @@ import L from 'leaflet';
 import { masterDataMobileService, type ItemMasterPasar } from '../services/MasterDataService';
 import { geocodingMobileService } from '../services/GeocodingService';
 import type { ItemHargaPangan } from '../services/HargaPanganService';
-// // Modul: Layanan Sinkronisasi Realtime Anti-F5 & Format Direktori Pasar (OOP - Mobile)
+// // Modul: Layanan Sinkronisasi Realtime Anti-F5, Format Direktori & Paginasi Pasar (OOP - Mobile)
 import { sinkronisasiRealtimeService } from '../services/SinkronisasiRealtimeService';
 import { formatDaftarPasarService } from '../services/FormatDaftarPasarService';
+import { paginasiAdminMobileService } from '../services/PaginasiAdminService';
+import BarPaginasiMobile from './BarPaginasiMobile.vue';
 
 const props = defineProps<{
   daftarHargaTerbit: ItemHargaPangan[];
@@ -222,6 +230,7 @@ const kecamatanFilter = ref('Semua');
 const posisiUser = ref<{ lat: number; lng: number } | null>(null);
 const sedangCariGPS = ref(false);
 const pasarTerpilihId = ref<string | null>(null);
+const halamanPasarPublik = ref(1);
 
 let mapPasar: L.Map | null = null;
 let sidikPetaTerakhir = '';
@@ -242,7 +251,7 @@ const muatData = async (senyap: boolean = false) => {
     if (!senyap) errorMuat.value = '';
   } catch (err: any) {
     if (!senyap) {
-      errorMuat.value = err?.message || 'Gagal memuat daftar pasar dari Supabase.';
+      errorMuat.value = err?.message || 'Gagal memuat daftar pasar dari basis data.';
       daftarPasar.value = [];
     }
   } finally {
@@ -314,6 +323,14 @@ const daftarPasarTampil = computed(() => {
 });
 
 const pasarBertitikPeta = computed(() => daftarPasarTampil.value.filter((p) => p.punyaKoordinat));
+
+const hasilPaginasiPasar = computed(() =>
+  paginasiAdminMobileService.paginasi(daftarPasarTampil.value, halamanPasarPublik.value, 6)
+);
+
+watch([pencarian, kecamatanFilter], () => {
+  halamanPasarPublik.value = 1;
+});
 
 const renderPetaPasar = (paksaRender: boolean = false) => {
   const sidikBaru = formatDaftarPasarService.buatSidikPeta(pasarBertitikPeta.value, pasarTerpilihId.value);

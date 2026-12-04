@@ -488,17 +488,21 @@ export default function HargaPanganWeb({ onBukaLogin }) {
       </header>
 
       {tabNavAktif === 'gpm' ? (
-        <GPMWeb
-          onKembaliKeHarga={() => setTabNavAktif('harga')}
-          onBukaLogin={onBukaLogin}
-        />
+        <div key="tab-gpm" className="sipatokaan-route-stage">
+          <GPMWeb
+            onKembaliKeHarga={() => setTabNavAktif('harga')}
+            onBukaLogin={onBukaLogin}
+          />
+        </div>
       ) : tabNavAktif === 'pasar' ? (
-        <DaftarPasarWeb
-          daftarHargaTerbit={daftarHargaTerbit}
-          onLihatHargaPasar={lihatHargaDariDaftarPasar}
-        />
+        <div key="tab-pasar" className="sipatokaan-route-stage">
+          <DaftarPasarWeb
+            daftarHargaTerbit={daftarHargaTerbit}
+            onLihatHargaPasar={lihatHargaDariDaftarPasar}
+          />
+        </div>
       ) : (
-        <>
+        <div key="tab-harga" className="sipatokaan-route-stage">
           {/* HERO SECTION */}
           <section className="hero-banner-maroon">
             <div className="hero-content">
@@ -1203,17 +1207,17 @@ export default function HargaPanganWeb({ onBukaLogin }) {
               );
             })()}
           </main>
+        </div>
+      )}
 
-          {/* MODAL DETAIL KOMODITAS: PERBANDINGAN ANTAR PASAR & GRAFIK RIWAYAT RIIL */}
-          {grupDetailAktif && (
-            <ModalDetailHargaWeb
-              grupKomoditas={grupDetailAktif}
-              pasarTerpilihAwal={pasarTerpilih}
-              sudahCatatLihat={true}
-              onTutup={() => setGrupDetailDipilih(null)}
-            />
-          )}
-        </>
+      {/* MODAL DETAIL KOMODITAS: PERBANDINGAN ANTAR PASAR & GRAFIK RIWAYAT RIIL */}
+      {grupDetailAktif && (
+        <ModalDetailHargaWeb
+          grupKomoditas={grupDetailAktif}
+          pasarTerpilihAwal={pasarTerpilih}
+          sudahCatatLihat={true}
+          onTutup={() => setGrupDetailDipilih(null)}
+        />
       )}
     </div>
   );

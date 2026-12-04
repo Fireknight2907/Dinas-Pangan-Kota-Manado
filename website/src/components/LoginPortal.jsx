@@ -6,9 +6,6 @@
 import React, { useState, useEffect } from 'react';
 import { penggunaService } from '../services/PenggunaService';
 import { hargaPanganService } from '../services/HargaPanganService';
-// // Modul: Pengaturan Dual-Mode Server (Cloud Supabase <-> PostgreSQL Lokal)
-import { konfigurasiServerService } from '../services/KonfigurasiServerService';
-import ModalModeServerWeb from './ModalModeServerWeb';
 import './LoginPortal.css';
 
 // [CEK-06 FIX] Brute-force protection — maks 5 percobaan, lockout 5 menit
@@ -33,10 +30,9 @@ export default function LoginPortal({ onLoginSukses, onKembaliKePublik }) {
   const [ingatSaya, setIngatSaya] = useState(false); // Default: Centang MATI sesuai instruksi pimpinan
   const [lihatPassword, setLihatPassword] = useState(false);
   const [sedangMemuat, setSedangMemuat] = useState(false);
+  const [berhasilMasuk, setBerhasilMasuk] = useState(false);
   const [pesanError, setPesanError] = useState('');
   const [sisaWaktuLockout, setSisaWaktuLockout] = useState(0);
-  const [modalServerBuka, setModalServerBuka] = useState(false);
-  const [modeServerAktif, setModeServerAktif] = useState(() => konfigurasiServerService.ambilMode());
 
   // Countdown timer saat lockout aktif
   useEffect(() => {
@@ -77,8 +73,11 @@ export default function LoginPortal({ onLoginSukses, onKembaliKePublik }) {
       // Reset lockout counter saat berhasil login
       simpanStatusLockout({ percobaan: 0, lockoutSampai: null });
       hargaPanganService.simpanSesi(hasil.token, hasil.pengguna, ingatSaya);
+      setBerhasilMasuk(true);
       if (onLoginSukses) {
-        onLoginSukses(hasil.pengguna);
+        setTimeout(() => {
+          onLoginSukses(hasil.pengguna);
+        }, 420);
       }
     } catch (err) {
       // [CEK-06] Tambah hitungan percobaan gagal
@@ -111,26 +110,8 @@ export default function LoginPortal({ onLoginSukses, onKembaliKePublik }) {
         ← Kembali ke Beranda
       </button>
 
-      {/* Tombol Pengalih Dual-Mode Basis Data (Cloud Supabase <-> PostgreSQL Lokal) */}
-      <button
-        type="button"
-        className={`mms-trigger-pill ${modeServerAktif === 'lokal' ? 'is-local' : ''}`}
-        style={{ position: 'fixed', top: '18px', right: '18px', zIndex: 20 }}
-        onClick={() => setModalServerBuka(true)}
-        title="Beralih antara Cloud Supabase dan Server PostgreSQL Lokal"
-      >
-        <span className="mms-trigger-dot" />
-        <span>{modeServerAktif === 'lokal' ? '🏠 PG Lokal (SSE)' : '☁️ Cloud Supabase'}</span>
-      </button>
-
-      <ModalModeServerWeb
-        terbuka={modalServerBuka}
-        onTutup={() => setModalServerBuka(false)}
-        onBerubah={(konfig) => setModeServerAktif(konfig.mode)}
-      />
-
       {/* Kartu Login di Tengah */}
-      <div className="login-portal-card">
+      <div className={`login-portal-card ${berhasilMasuk ? 'is-login-success' : ''}`}>
         {/* Logo Bibit & Judul SI PATOKAAN */}
         <div className="login-header-section">
           <div className="login-logo-box">
@@ -147,6 +128,13 @@ export default function LoginPortal({ onLoginSukses, onKembaliKePublik }) {
           <h3>Selamat Datang</h3>
           <p>Masuk ke akun Anda untuk melanjutkan</p>
         </div>
+
+        {/* Alert Sukses Animasi saat berhasil login */}
+        {berhasilMasuk && (
+          <div className="login-success-banner">
+            ✓ Masuk berhasil! Membuka dasbor...
+          </div>
+        )}
 
         {/* Alert Error jika gagal login */}
         {pesanError && (
@@ -233,9 +221,15 @@ export default function LoginPortal({ onLoginSukses, onKembaliKePublik }) {
           <button 
             type="submit" 
             className="btn-login-submit"
-            disabled={sedangMemuat || sisaWaktuLockout > 0}
+            disabled={sedangMemuat || berhasilMasuk || sisaWaktuLockout > 0}
           >
-            {sedangMemuat ? 'Memproses Masuk...' : (sisaWaktuLockout > 0 ? '🔒 Dikunci' : 'Masuk Sekarang')}
+            {berhasilMasuk ? (
+              <>✓ Berhasil Masuk</>
+            ) : sedangMemuat ? (
+              <><span className="login-btn-spinner" /> Memproses Masuk...</>
+            ) : (
+              sisaWaktuLockout > 0 ? '🔒 Dikunci' : 'Masuk Sekarang'
+            )}
           </button>
         </form>
       </div>

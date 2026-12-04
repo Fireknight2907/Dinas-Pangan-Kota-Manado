@@ -15,6 +15,9 @@ import { masterDataService } from '../services/MasterDataService';
 import { geocodingService } from '../services/GeocodingService';
 // // Modul: Sinkronisasi Data Otomatis Anti-F5 (OOP - Publik Daftar Pasar)
 import { sinkronisasiRealtimeService } from '../services/SinkronisasiRealtimeService';
+// // Modul: Paginasi Ringkas Daftar Pasar Publik (OOP)
+import { paginasiAdminService } from '../services/PaginasiAdminService';
+import BarPaginasiRingkas from './BarPaginasiRingkas';
 import './DaftarPasarWeb.css';
 
 const ikonPasarAktif = new L.Icon({
@@ -57,6 +60,7 @@ export default function DaftarPasarWeb({ daftarHargaTerbit = [], onLihatHargaPas
 
   const [pasarTerpilihId, setPasarTerpilihId] = useState(null);
   const [targetPeta, setTargetPeta] = useState(null);
+  const [halamanPasarPublik, setHalamanPasarPublik] = useState(1);
 
   // // Modul: Pemuatan Daftar Pasar Senyap & Auto-Sync Anti-F5
   const muatDaftarPasar = useCallback(async (senyap = false) => {
@@ -73,7 +77,7 @@ export default function DaftarPasarWeb({ daftarHargaTerbit = [], onLihatHargaPas
       if (!senyap) setErrorMuat('');
     } catch (err) {
       if (!senyap) {
-        setErrorMuat(err?.message || 'Gagal memuat daftar pasar resmi dari basis data Supabase.');
+        setErrorMuat(err?.message || 'Gagal memuat daftar pasar resmi dari basis data.');
         setDaftarPasar([]);
       }
     } finally {
@@ -382,9 +386,12 @@ export default function DaftarPasarWeb({ daftarHargaTerbit = [], onLihatHargaPas
                 <div className="dp-no-match">
                   Tidak ada pasar yang cocok dengan pencarian "{pencarian}".
                 </div>
-              ) : (
-                <div className="dp-cards-stack">
-                  {daftarPasarTampil.map((pasar) => {
+              ) : (() => {
+                const pagPasarPub = paginasiAdminService.paginasi(daftarPasarTampil, halamanPasarPublik, 6);
+                return (
+                  <>
+                    <div className="dp-cards-stack">
+                      {pagPasarPub.items.map((pasar) => {
                     const keyId = pasar.id || pasar.nama_pasar;
                     const terpilih = pasarTerpilihId === keyId;
                     return (
@@ -443,8 +450,16 @@ export default function DaftarPasarWeb({ daftarHargaTerbit = [], onLihatHargaPas
                       </article>
                     );
                   })}
-                </div>
-              )}
+                    </div>
+                    <BarPaginasiRingkas
+                      hasilPaginasi={pagPasarPub}
+                      onGantiHalaman={setHalamanPasarPublik}
+                      labelSatuan="pasar"
+                      ringkas
+                    />
+                  </>
+                );
+              })()}
             </div>
           </div>
         )}

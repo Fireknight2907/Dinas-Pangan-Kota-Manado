@@ -17,6 +17,9 @@ import { gpmService } from '../services/GPMService';
 import { jadwalGPMService } from '../services/JadwalGPMService';
 // // Modul: Sinkronisasi Data Otomatis Anti-F5 (OOP - Publik GPM)
 import { sinkronisasiRealtimeService } from '../services/SinkronisasiRealtimeService';
+// // Modul: Paginasi Ringkas Riwayat GPM Publik (OOP)
+import { paginasiAdminService } from '../services/PaginasiAdminService';
+import BarPaginasiRingkas from './BarPaginasiRingkas';
 import './GPMWeb.css';
 
 // Konfigurasi icon default Leaflet
@@ -58,6 +61,7 @@ export default function GPMWeb({ onKembaliKeHarga: _onKembaliKeHarga, onBukaLogi
   // // Modul: State Expand/Collapse Chip Komoditas GPM Publik (Tampilan Rapi & Cantik)
   const [komoditasDetailTerbukaId, setKomoditasDetailTerbukaId] = useState(null);
   const [riwayatKomoditasTerbukaMap, setRiwayatKomoditasTerbukaMap] = useState({});
+  const [halamanRiwayatPublik, setHalamanRiwayatPublik] = useState(1);
 
   // Form Input Pendaftaran Antrean Masyarakat (Tanpa Login)
   const [nik, setNik] = useState('');
@@ -988,9 +992,12 @@ export default function GPMWeb({ onKembaliKeHarga: _onKembaliKeHarga, onBukaLogi
               <div className="gpm-empty-card">
                 <p>Belum ada riwayat kegiatan Gerakan Pangan Murah yang selesai tercatat.</p>
               </div>
-            ) : (
-              <div className="gpm-pub-history-grid">
-                {daftarRiwayatPublik.map((acara) => {
+            ) : (() => {
+              const pagRiwayatPub = paginasiAdminService.paginasi(daftarRiwayatPublik, halamanRiwayatPublik, 6);
+              return (
+                <>
+                  <div className="gpm-pub-history-grid">
+                    {pagRiwayatPub.items.map((acara) => {
                   const st = acara.statusOperasional;
                   return (
                     <article key={acara.id} className="gpm-pub-history-card">
@@ -1065,8 +1072,15 @@ export default function GPMWeb({ onKembaliKeHarga: _onKembaliKeHarga, onBukaLogi
                     </article>
                   );
                 })}
-              </div>
-            )}
+                  </div>
+                  <BarPaginasiRingkas
+                    hasilPaginasi={pagRiwayatPub}
+                    onGantiHalaman={setHalamanRiwayatPublik}
+                    labelSatuan="riwayat GPM"
+                  />
+                </>
+              );
+            })()}
           </div>
         )}
       </main>

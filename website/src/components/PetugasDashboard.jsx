@@ -26,9 +26,9 @@ import { berandaAdminService } from '../services/BerandaAdminService';
 import { pejabatPenandatanganService } from '../services/PejabatPenandatanganService';
 // // Modul: Sinkronisasi Data Otomatis Anti-F5 (OOP - Dashboard Petugas Lintas Peran)
 import { sinkronisasiRealtimeService } from '../services/SinkronisasiRealtimeService';
-// // Modul: Pengaturan Dual-Mode Server (Cloud Supabase <-> PostgreSQL Lokal)
-import { konfigurasiServerService } from '../services/KonfigurasiServerService';
-import ModalModeServerWeb from './ModalModeServerWeb';
+// // Modul: Layanan Paginasi, Filter Ringkas & Ringkasan Arsip Admin (OOP)
+import { paginasiAdminService } from '../services/PaginasiAdminService';
+import BarPaginasiRingkas from './BarPaginasiRingkas';
 import PetugasGPMManager from './PetugasGPMManager';
 import AdminMasterPasarPanel from './AdminMasterPasarPanel';
 import './PetugasDashboard.css';
@@ -188,11 +188,19 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
   const [filterCariPengguna, setFilterCariPengguna] = useState('');
   const [filterPeranPengguna, setFilterPeranPengguna] = useState('Semua');
   const [cariMasterKomoditas, setCariMasterKomoditas] = useState('');
+  const [filterKategoriMasterKom, setFilterKategoriMasterKom] = useState('Semua');
+  const [halamanMasterKom, setHalamanMasterKom] = useState(1);
   const [filterCekGpm, setFilterCekGpm] = useState({
     pencarian: '',
     kecamatan: 'Semua',
-    status: 'Semua'
+    status: 'Semua',
+    urutan: 'terbaru'
   });
+  const [halamanCekGpm, setHalamanCekGpm] = useState(1);
+  // // Modul: Pengelola Halaman Terpusat untuk Semua Daftar Panjang di Dashboard (Anti-Memanjang)
+  const [petaHalamanList, setPetaHalamanList] = useState({});
+  const ambilHal = (kunci) => petaHalamanList[kunci] || 1;
+  const aturHal = (kunci, hal) => setPetaHalamanList((prev) => ({ ...prev, [kunci]: hal }));
 
   // // Modul: State Menu Penandatangan Laporan Resmi (Admin & Superadmin — Sinkron Laporan Kabid & Kadis)
   const [dataPenandatangan, setDataPenandatangan] = useState(() => pejabatPenandatanganService.buatPetaKosong());
@@ -315,8 +323,6 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
   // // Modul: Pengunci Form Penandatangan & Referensi Auto-Sync Anti-F5
   const penandatanganDirtyRef = useRef({ Kadis: false, Kabid: false });
   const pemuatSinkronDashboardRef = useRef(null);
-  const [modalServerBuka, setModalServerBuka] = useState(false);
-  const [modeServerAktif, setModeServerAktif] = useState(() => konfigurasiServerService.ambilMode());
 
   // ─────────────────────────────────────────────
   useEffect(() => {
@@ -2114,8 +2120,13 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                           if (n.target) {
                             let targetTujuan = n.target;
                             if (targetTujuan === 'input-harga-daftar') {
-                              setSubTabPengajuanStaf('daftar');
-                              targetTujuan = 'input-harga';
+                              if (isSuperadmin) {
+                                setSubTabVerifKabid('antrean');
+                                targetTujuan = 'verif-harga';
+                              } else {
+                                setSubTabPengajuanStaf('daftar');
+                                targetTujuan = 'input-harga';
+                              }
                             } else if (targetTujuan === 'gpm-petugas') {
                               targetTujuan = (isKabid || isStaf) ? 'kelola-gpm' : 'cek-gpm';
                             }
@@ -2145,19 +2156,6 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                   )}
                 </div>
               </div>
-            )}
-
-            {/* Pengalih Dual-Mode Server (Khusus Admin & Superadmin) */}
-            {isAdmin && (
-              <button
-                type="button"
-                className={`mms-trigger-pill ${modeServerAktif === 'lokal' ? 'is-local' : ''}`}
-                onClick={() => setModalServerBuka(true)}
-                title="Beralih antara Cloud Supabase dan Server PostgreSQL Lokal"
-              >
-                <span className="mms-trigger-dot" />
-                <span>{modeServerAktif === 'lokal' ? '🏠 PG Lokal' : '☁️ Supabase'}</span>
-              </button>
             )}
 
             {/* Avatar Pill & Pengaturan Akun */}
@@ -2202,16 +2200,6 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
             {pesanNotifikasi}
           </div>
         )}
-
-        <ModalModeServerWeb
-          terbuka={modalServerBuka}
-          onTutup={() => setModalServerBuka(false)}
-          onBerubah={(konfig) => {
-            setModeServerAktif(konfig.mode);
-            muatDataDashboard({ senyap: false });
-            muatMasterData({ senyap: false });
-          }}
-        />
 
         {/* ─────────────────────────────────────────────
             9. VIEW 1: DASHBOARD (BERANDA OPERASIONAL STAF & ROLE LAINNYA)
@@ -2428,60 +2416,78 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                       ? 'Tabel pengajuan_harga belum aktif di basis data. Ajukan harga melalui menu Masukan Data Pangan.'
                       : 'Belum ada dokumen pengajuan harga. Pilih salah satu pasar di atas untuk mulai membuat pengajuan harga.'}
                   </div>
-                ) : (
-                  <div className="staf-submission-list">
-                    {ringkasanBerandaStaf.pengajuanTerbaru.map((p) => (
-                      <div key={p.id} className="staf-submission-item">
-                        <div className="staf-sub-info">
-                          <div className="staf-sub-title-row">
-                            <strong>📍 {p.nama_pasar}</strong>
-                            <span className={`staf-batch-pill is-${String(p.status || 'Diajukan').toLowerCase()}`}>
-                              {pengajuanHargaService.formatLabelStatus(p.status)}
-                            </span>
-                          </div>
-                          <div className="staf-sub-meta">
-                            📅 {p.tanggal_tampil} · {p.items?.length || 0} komoditas · oleh {p.nama_petugas}
-                          </div>
-                          {p.catatan_verifikasi && (
-                            <div className={`staf-sub-note ${p.status === 'Ditolak' ? 'is-reject' : ''}`}>
-                              💬 {p.catatan_verifikasi}
+                ) : (() => {
+                  const pagSubStaf = paginasiAdminService.paginasi(
+                    ringkasanBerandaStaf.pengajuanTerbaru,
+                    ambilHal('beranda-staf-sub'),
+                    3
+                  );
+                  return (
+                    <>
+                      <div className="staf-submission-list">
+                        {pagSubStaf.items.map((p) => (
+                          <div key={p.id} className="staf-submission-item">
+                            <div className="staf-sub-info">
+                              <div className="staf-sub-title-row">
+                                <strong>📍 {p.nama_pasar}</strong>
+                                <span className={`staf-batch-pill is-${String(p.status || 'Diajukan').toLowerCase()}`}>
+                                  {pengajuanHargaService.formatLabelStatus(p.status)}
+                                </span>
+                              </div>
+                              <div className="staf-sub-meta">
+                                📅 {p.tanggal_tampil} · {p.items?.length || 0} komoditas · oleh {p.nama_petugas}
+                              </div>
+                              {p.catatan_verifikasi && (
+                                <div
+                                  className={`staf-sub-note is-clamped ${p.status === 'Ditolak' ? 'is-reject' : ''}`}
+                                  title={p.catatan_verifikasi}
+                                >
+                                  💬 {p.catatan_verifikasi}
+                                </div>
+                              )}
                             </div>
-                          )}
-                        </div>
-                        <div className="staf-sub-actions">
-                          {p.status !== 'Diverifikasi' ? (
-                            <button
-                              type="button"
-                              className={`staf-mini-btn ${p.status === 'Ditolak' ? 'is-revisi' : ''}`}
-                              onClick={() => handleBukaDokumenUntukUbah(p)}
-                            >
-                              {p.status === 'Ditolak' ? '🔄 Revisi' : '✏️ Lihat / Ubah'}
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              className="staf-mini-btn"
-                              onClick={() => setDetailPengajuanBatch(p)}
-                            >
-                              👁️ Lihat
-                            </button>
-                          )}
-                          {(p.status === 'Diajukan' || p.status === 'Draft') && (
-                            <button
-                              type="button"
-                              className="staf-mini-btn"
-                              style={{ color: '#b91c1c', borderColor: '#fca5a5' }}
-                              disabled={sedangMenyimpan}
-                              onClick={() => handleBatalkanPengajuanBatch(p)}
-                            >
-                              {p.status === 'Draft' ? '🗑️ Hapus' : '🗑️ Batalkan'}
-                            </button>
-                          )}
-                        </div>
+                            <div className="staf-sub-actions">
+                              {p.status !== 'Diverifikasi' ? (
+                                <button
+                                  type="button"
+                                  className={`staf-mini-btn ${p.status === 'Ditolak' ? 'is-revisi' : ''}`}
+                                  onClick={() => handleBukaDokumenUntukUbah(p)}
+                                >
+                                  {p.status === 'Ditolak' ? '🔄 Revisi' : '✏️ Lihat / Ubah'}
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="staf-mini-btn"
+                                  onClick={() => setDetailPengajuanBatch(p)}
+                                >
+                                  👁️ Lihat
+                                </button>
+                              )}
+                              {(p.status === 'Diajukan' || p.status === 'Draft') && (
+                                <button
+                                  type="button"
+                                  className="staf-mini-btn"
+                                  style={{ color: '#b91c1c', borderColor: '#fca5a5' }}
+                                  disabled={sedangMenyimpan}
+                                  onClick={() => handleBatalkanPengajuanBatch(p)}
+                                >
+                                  {p.status === 'Draft' ? '🗑️ Hapus' : '🗑️ Batalkan'}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                )}
+                      <BarPaginasiRingkas
+                        hasilPaginasi={pagSubStaf}
+                        onGantiHalaman={(h) => aturHal('beranda-staf-sub', h)}
+                        labelSatuan="pengajuan"
+                        ringkas
+                      />
+                    </>
+                  );
+                })()}
               </section>
 
               {/* Kanan: Agenda Tugas GPM Terdekat */}
@@ -2507,42 +2513,57 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                   <div className="staf-empty-box">
                     Tidak ada jadwal GPM aktif saat ini. Anda dapat membuat jadwal baru melalui menu Kelola GPM.
                   </div>
-                ) : (
-                  <div className="staf-gpm-list">
-                    {ringkasanBerandaStaf.agendaGPMTerdekat.map((acara) => {
-                      const st = acara.statusOperasional;
-                      return (
-                        <div key={acara.id} className="staf-gpm-item">
-                          <div className="staf-gpm-top">
-                            <span className={`staf-gpm-status is-${st.kode.toLowerCase().replace(/\s+/g, '-')}`}>
-                              {st.label}
-                            </span>
-                            <span className="staf-gpm-time">⏳ {st.keteranganWaktu}</span>
-                          </div>
-                          <strong className="staf-gpm-title">{acara.nama_acara}</strong>
-                          <div className="staf-sub-meta">
-                            📍 {acara.lokasi} (Kec. {acara.kecamatan}) · 📅 {acara.tanggal} ({acara.jam_mulai}–{acara.jam_selesai} WITA)
-                          </div>
-                          <div className="staf-gpm-footer">
-                            <span className="staf-gpm-quota">
-                              Terdaftar: <strong>{st.terisi}/{st.kuotaMaks}</strong> · Hadir: <strong>{st.totalHadir}</strong>
-                            </span>
-                            <button
-                              type="button"
-                              className="staf-mini-btn is-scan"
-                              onClick={() => {
-                                setSubTabGpmTarget('scan');
-                                setMenuAktif('kelola-gpm');
-                              }}
-                            >
-                              📷 Pindai QR
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                ) : (() => {
+                  const pagGpmStaf = paginasiAdminService.paginasi(
+                    ringkasanBerandaStaf.agendaGPMTerdekat,
+                    ambilHal('beranda-staf-gpm'),
+                    3
+                  );
+                  return (
+                    <>
+                      <div className="staf-gpm-list">
+                        {pagGpmStaf.items.map((acara) => {
+                          const st = acara.statusOperasional;
+                          return (
+                            <div key={acara.id} className="staf-gpm-item">
+                              <div className="staf-gpm-top">
+                                <span className={`staf-gpm-status is-${st.kode.toLowerCase().replace(/\s+/g, '-')}`}>
+                                  {st.label}
+                                </span>
+                                <span className="staf-gpm-time">⏳ {st.keteranganWaktu}</span>
+                              </div>
+                              <strong className="staf-gpm-title">{acara.nama_acara}</strong>
+                              <div className="staf-sub-meta">
+                                📍 {acara.lokasi} (Kec. {acara.kecamatan}) · 📅 {acara.tanggal} ({acara.jam_mulai}–{acara.jam_selesai} WITA)
+                              </div>
+                              <div className="staf-gpm-footer">
+                                <span className="staf-gpm-quota">
+                                  Terdaftar: <strong>{st.terisi}/{st.kuotaMaks}</strong> · Hadir: <strong>{st.totalHadir}</strong>
+                                </span>
+                                <button
+                                  type="button"
+                                  className="staf-mini-btn is-scan"
+                                  onClick={() => {
+                                    setSubTabGpmTarget('scan');
+                                    setMenuAktif('kelola-gpm');
+                                  }}
+                                >
+                                  📷 Pindai QR
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <BarPaginasiRingkas
+                        hasilPaginasi={pagGpmStaf}
+                        onGantiHalaman={(h) => aturHal('beranda-staf-gpm', h)}
+                        labelSatuan="agenda"
+                        ringkas
+                      />
+                    </>
+                  );
+                })()}
               </section>
             </div>
           </div>
@@ -2689,40 +2710,55 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                   <div className="staf-empty-box">
                     Semua pengajuan harga dari staf sudah selesai diverifikasi. Tidak ada antrean tertunda saat ini.
                   </div>
-                ) : (
-                  <div className="staf-submission-list">
-                    {ringkasanBerandaKabid.antreanPengajuanTerbaru.map((p) => (
-                      <div key={p.id} className="staf-submission-item">
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div className="staf-sub-title-row">
-                            <strong style={{ color: '#0f172a', fontSize: '0.92rem' }}>📍 {p.nama_pasar}</strong>
-                            <span className="staf-batch-pill is-pending">{p.items?.length || 0} komoditas</span>
+                ) : (() => {
+                  const pagAntreKabid = paginasiAdminService.paginasi(
+                    ringkasanBerandaKabid.antreanPengajuanTerbaru,
+                    ambilHal('beranda-kabid-antre'),
+                    3
+                  );
+                  return (
+                    <>
+                      <div className="staf-submission-list">
+                        {pagAntreKabid.items.map((p) => (
+                          <div key={p.id} className="staf-submission-item">
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div className="staf-sub-title-row">
+                                <strong style={{ color: '#0f172a', fontSize: '0.92rem' }}>📍 {p.nama_pasar}</strong>
+                                <span className="staf-batch-pill is-pending">{p.items?.length || 0} komoditas</span>
+                              </div>
+                              <div className="staf-sub-meta">
+                                📅 {p.tanggal_tampil} · 👤 {p.nama_petugas}
+                              </div>
+                            </div>
+                            <div className="kabid-row-actions">
+                              <button
+                                type="button"
+                                className="kabid-btn-outline"
+                                onClick={() => setDetailPengajuanBatch(p)}
+                              >
+                                👁️ Tinjau
+                              </button>
+                              <button
+                                type="button"
+                                className="kabid-btn-approve-sm"
+                                disabled={sedangMenyimpan}
+                                onClick={() => handleSetujuiPengajuanBatch(p)}
+                              >
+                                ✓ Setujui
+                              </button>
+                            </div>
                           </div>
-                          <div className="staf-sub-meta">
-                            📅 {p.tanggal_tampil} · 👤 {p.nama_petugas}
-                          </div>
-                        </div>
-                        <div className="kabid-row-actions">
-                          <button
-                            type="button"
-                            className="kabid-btn-outline"
-                            onClick={() => setDetailPengajuanBatch(p)}
-                          >
-                            👁️ Tinjau
-                          </button>
-                          <button
-                            type="button"
-                            className="kabid-btn-approve-sm"
-                            disabled={sedangMenyimpan}
-                            onClick={() => handleSetujuiPengajuanBatch(p)}
-                          >
-                            ✓ Setujui
-                          </button>
-                        </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                )}
+                      <BarPaginasiRingkas
+                        hasilPaginasi={pagAntreKabid}
+                        onGantiHalaman={(h) => aturHal('beranda-kabid-antre', h)}
+                        labelSatuan="antrean"
+                        ringkas
+                      />
+                    </>
+                  );
+                })()}
               </section>
 
               {/* Kanan: Ringkasan Status Pembaruan Pasar Hari Ini + Tombol Buka Menu */}
@@ -2812,33 +2848,47 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                   <div className="staf-empty-box">
                     Belum ada kegiatan Gerakan Pangan Murah tercatat pada periode {ringkasanBerandaKabid.labelPeriode}.
                   </div>
-                ) : (
-                  <div className="staf-gpm-list">
-                    {ringkasanBerandaKabid.gpmPeriodeList.map((a) => (
-                      <div key={a.id} className="staf-gpm-item kabid-gpm-row">
-                        <div style={{ flex: 1, minWidth: '200px' }}>
-                          <div className="staf-sub-title-row" style={{ justifyContent: 'flex-start' }}>
-                            <strong style={{ color: '#0f172a', fontSize: '0.94rem' }}>{a.nama_acara}</strong>
-                            <span className={`staf-batch-pill ${a.statusOperasional.sudahBerakhir ? 'is-ok' : 'is-pending'}`}>
-                              {a.statusOperasional.sudahBerakhir ? 'Selesai' : 'Aktif'}
-                            </span>
+                ) : (() => {
+                  const pagGpmKabid = paginasiAdminService.paginasi(
+                    ringkasanBerandaKabid.gpmPeriodeList,
+                    ambilHal('beranda-kabid-gpm'),
+                    4
+                  );
+                  return (
+                    <>
+                      <div className="staf-gpm-list">
+                        {pagGpmKabid.items.map((a) => (
+                          <div key={a.id} className="staf-gpm-item kabid-gpm-row">
+                            <div style={{ flex: 1, minWidth: '200px' }}>
+                              <div className="staf-sub-title-row" style={{ justifyContent: 'flex-start' }}>
+                                <strong style={{ color: '#0f172a', fontSize: '0.94rem' }}>{a.nama_acara}</strong>
+                                <span className={`staf-batch-pill ${a.statusOperasional.sudahBerakhir ? 'is-ok' : 'is-pending'}`}>
+                                  {a.statusOperasional.sudahBerakhir ? 'Selesai' : 'Aktif'}
+                                </span>
+                              </div>
+                              <div className="staf-sub-meta">
+                                📍 {a.lokasi} (Kec. {a.kecamatan || '-'}) · 📅 {a.tanggal} ({a.jam_mulai}–{a.jam_selesai} WITA)
+                              </div>
+                            </div>
+                            <div className="kabid-gpm-serapan-box">
+                              <div className="kabid-gpm-serapan-text">
+                                Hadir <strong>{a.hadirRiil}</strong> / {a.kuotaRiil} kuota ({paginasiAdminService.formatPersenRealisasi(a.hadirRiil, a.kuotaRiil)}) · Daftar: {a.terdaftarRiil}
+                              </div>
+                              <div className="kabid-gpm-mini-bar">
+                                <div className="kabid-gpm-mini-fill" style={{ width: `${a.hadirRiil > 0 ? Math.max(4, a.persenSerapan) : 0}%` }} />
+                              </div>
+                            </div>
                           </div>
-                          <div className="staf-sub-meta">
-                            📍 {a.lokasi} (Kec. {a.kecamatan || '-'}) · 📅 {a.tanggal} ({a.jam_mulai}–{a.jam_selesai} WITA)
-                          </div>
-                        </div>
-                        <div className="kabid-gpm-serapan-box">
-                          <div className="kabid-gpm-serapan-text">
-                            Hadir <strong>{a.hadirRiil}</strong> / {a.kuotaRiil} kuota ({a.persenSerapan}%) · Daftar: {a.terdaftarRiil}
-                          </div>
-                          <div className="kabid-gpm-mini-bar">
-                            <div className="kabid-gpm-mini-fill" style={{ width: `${a.persenSerapan}%` }} />
-                          </div>
-                        </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                )}
+                      <BarPaginasiRingkas
+                        hasilPaginasi={pagGpmKabid}
+                        onGantiHalaman={(h) => aturHal('beranda-kabid-gpm', h)}
+                        labelSatuan="kegiatan GPM"
+                      />
+                    </>
+                  );
+                })()}
               </section>
             </div>
           </div>
@@ -3145,7 +3195,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 <div className="staf-ops-card-head">
                   <div>
                     <h3>👥 Distribusi Akun per Peran</h3>
-                    <small>Komposisi hak akses aktif di basis data Supabase</small>
+                    <small>Komposisi hak akses aktif di basis data</small>
                   </div>
                   <button type="button" className="staf-link-btn" onClick={() => setMenuAktif('kelola-user')}>
                     Kelola →
@@ -3251,27 +3301,25 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
 
             <div style={{ marginTop: '20px' }}>
               <h3 style={{ fontSize: '1rem', color: '#1e293b', margin: '0 0 14px 0' }}>
-                🧭 Akses Cepat Seluruh 10 Modul Kedinasan (Fitur Lengkap):
+                🧭 Akses Cepat Modul Terpadu Superadmin (Tanpa Menu Duplikat):
               </h3>
               <div className="superadmin-quick-grid">
-                <div className="stat-card-white" style={{ cursor: 'pointer' }} onClick={() => setMenuAktif('input-harga')}>
-                  <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>📝 Masukan Data Pangan (Staf)</h4>
-                  <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>Isi &amp; ajukan paket harga komoditas per pasar.</p>
-                </div>
                 <div className="stat-card-white" style={{ cursor: 'pointer' }} onClick={() => setMenuAktif('verif-harga')}>
-                  <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>✅ Verifikasi &amp; Catat Langsung (Kabid)</h4>
-                  <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>{ringkasanBerandaAdmin.kpi.pengajuanMenunggu} paket antrean + mode terbit langsung.</p>
+                  <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>✅ Kelola &amp; Verifikasi Harga</h4>
+                  <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>
+                    {ringkasanBerandaAdmin.kpi.pengajuanMenunggu} paket antrean staf + mode catat &amp; terbit langsung dalam 1 layar.
+                  </p>
                 </div>
                 <div className="stat-card-white" style={{ cursor: 'pointer' }} onClick={() => setMenuAktif('kelola-gpm')}>
-                  <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>🎟️ Kelola &amp; Pindai GPM</h4>
-                  <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>Buat jadwal GPM, pindai QR, atur kuota, &amp; selesaikan acara.</p>
+                  <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>🎟️ Kelola &amp; Arsip GPM</h4>
+                  <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>Buat jadwal, pindai QR, atur kuota, inspeksi arsip selesai &amp; ekspor Excel.</p>
                 </div>
                 <div className="stat-card-white" style={{ cursor: 'pointer' }} onClick={() => setMenuAktif('laporan')}>
-                  <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>📑 Laporan Bidang Pangan (Kabid)</h4>
+                  <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>📑 Laporan Bidang Pangan</h4>
                   <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>Ekspor Excel (.xlsx) 2 lembar &amp; cetak PDF A4 harga dan GPM.</p>
                 </div>
                 <div className="stat-card-white" style={{ cursor: 'pointer' }} onClick={() => setMenuAktif('grafik-pangan')}>
-                  <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>📈 Grafik Tren Pangan (Kadis)</h4>
+                  <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>📈 Grafik Tren Pangan</h4>
                   <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>Analisis tren fluktuasi harga &amp; ekspor Excel/PDF tren.</p>
                 </div>
                 <div className="stat-card-white" style={{ cursor: 'pointer' }} onClick={() => setMenuAktif('laporan-gpm')}>
@@ -3282,6 +3330,10 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                   <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>👥 Kelola Pengguna &amp; Hak Akses</h4>
                   <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>Kelola semua {ringkasanBerandaAdmin.kpi.totalPengguna} akun termasuk peran Superadmin.</p>
                 </div>
+                <div className="stat-card-white" style={{ cursor: 'pointer' }} onClick={() => setMenuAktif('penandatangan')}>
+                  <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>🖋️ Pejabat Penandatangan</h4>
+                  <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>Atur nama, gelar, dan NIP resmi Kadis &amp; Kabid untuk dokumen laporan.</p>
+                </div>
                 <div className="stat-card-white" style={{ cursor: 'pointer' }} onClick={() => setMenuAktif('master-komoditas')}>
                   <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>🌾 Master Komoditas &amp; Satuan</h4>
                   <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>Tambah/ubah komoditas induk &amp; varian, urutan tampil publik, dan satuan.</p>
@@ -3289,10 +3341,6 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 <div className="stat-card-white" style={{ cursor: 'pointer' }} onClick={() => setMenuAktif('master-wilayah')}>
                   <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>🗺️ Master Pasar &amp; Wilayah</h4>
                   <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>Kelola titik peta pasar tradisional &amp; daftar kecamatan Kota Manado.</p>
-                </div>
-                <div className="stat-card-white" style={{ cursor: 'pointer' }} onClick={() => setMenuAktif('cek-gpm')}>
-                  <h4 style={{ margin: '0 0 6px 0', color: '#8b1e1e' }}>🔍 Supervisi Menu Cek GPM</h4>
-                  <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>Inspeksi seluruh titik GPM aktif/selesai, warga &amp; Excel.</p>
                 </div>
               </div>
             </div>
@@ -3913,7 +3961,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                           </tr>
                         </thead>
                         <tbody>
-                          {daftarPengajuanTerfilter.map((p) => {
+                          {paginasiAdminService.paginasi(daftarPengajuanTerfilter, ambilHal('staf-daftar-pengajuan'), 6).items.map((p) => {
                             const labelStatus = pengajuanHargaService.formatLabelStatus(p.status);
                             const isDisetujui = p.status === 'Diverifikasi';
                             return (
@@ -3922,7 +3970,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                                   <strong>📍 {p.nama_pasar}</strong>
                                   <div className="fast-row-sub">oleh {p.nama_petugas}</div>
                                   {p.catatan_verifikasi && (
-                                    <div className={`staf-sub-note ${p.status === 'Ditolak' ? 'is-reject' : ''}`} style={{ marginTop: '6px' }}>
+                                    <div className={`staf-sub-note is-clamped ${p.status === 'Ditolak' ? 'is-reject' : ''}`} style={{ marginTop: '6px' }} title={p.catatan_verifikasi}>
                                       💬 {p.catatan_verifikasi}
                                     </div>
                                   )}
@@ -3989,6 +4037,11 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                           })}
                         </tbody>
                       </table>
+                      <BarPaginasiRingkas
+                        hasilPaginasi={paginasiAdminService.paginasi(daftarPengajuanTerfilter, ambilHal('staf-daftar-pengajuan'), 6)}
+                        onGantiHalaman={(h) => aturHal('staf-daftar-pengajuan', h)}
+                        labelSatuan="pengajuan"
+                      />
                     </div>
                   )}
 
@@ -4097,7 +4150,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                             </tr>
                           </thead>
                           <tbody>
-                            {hargaAktifTerfilter.map((item) => (
+                            {paginasiAdminService.paginasi(hargaAktifTerfilter, ambilHal('staf-harga-terbit'), 10).items.map((item) => (
                               <tr key={item.id}>
                                 <td><strong>{item.nama_komoditas}</strong></td>
                                 <td>{item.kategori || 'Bahan Pokok'}</td>
@@ -4128,6 +4181,11 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                             ))}
                           </tbody>
                         </table>
+                        <BarPaginasiRingkas
+                          hasilPaginasi={paginasiAdminService.paginasi(hargaAktifTerfilter, ambilHal('staf-harga-terbit'), 10)}
+                          onGantiHalaman={(h) => aturHal('staf-harga-terbit', h)}
+                          labelSatuan="komoditas"
+                        />
                       </div>
                     )}
                   </div>
@@ -4183,9 +4241,13 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
           return (
             <div className="dashboard-page-container">
               <div className="dashboard-hero-title-box">
-                <h1 className="dashboard-main-heading">Verifikasi &amp; Penetapan Harga Pangan</h1>
+                <h1 className="dashboard-main-heading">
+                  {isSuperadmin ? 'Kelola & Verifikasi Harga Pangan' : 'Verifikasi & Penetapan Harga Pangan'}
+                </h1>
                 <p className="dashboard-main-subheading">
-                  Tinjau dan setujui paket pengajuan harga per pasar dari staf (bisa 1 klik sekaligus), atau gunakan tab <strong>Catat &amp; Terbitkan Langsung</strong> bila staf berhalangan.
+                  {isSuperadmin
+                    ? 'Pusat kendali harga terpadu: setujui/tolak pengajuan harga staf, catat & terbitkan harga langsung per pasar tanpa antre, dan pantau seluruh harga terbit beserta riwayat verifikasi.'
+                    : <>Tinjau dan setujui paket pengajuan harga per pasar dari staf (bisa 1 klik sekaligus), atau gunakan tab <strong>Catat &amp; Terbitkan Langsung</strong> bila staf berhalangan.</>}
                 </p>
               </div>
 
@@ -4281,7 +4343,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                             </tr>
                           </thead>
                           <tbody>
-                            {daftarPengajuanDiajukan.map((pengajuan) => (
+                            {paginasiAdminService.paginasi(daftarPengajuanDiajukan, ambilHal('kabid-antrean-verif'), 5).items.map((pengajuan) => (
                               <tr key={pengajuan.id}>
                                 <td><strong>📍 {pengajuan.nama_pasar}</strong></td>
                                 <td>{pengajuan.tanggal_tampil}</td>
@@ -4323,6 +4385,11 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                             ))}
                           </tbody>
                         </table>
+                        <BarPaginasiRingkas
+                          hasilPaginasi={paginasiAdminService.paginasi(daftarPengajuanDiajukan, ambilHal('kabid-antrean-verif'), 5)}
+                          onGantiHalaman={(h) => aturHal('kabid-antrean-verif', h)}
+                          labelSatuan="paket antrean"
+                        />
                       </div>
                     )}
                   </div>
@@ -4654,7 +4721,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                             </tr>
                           </thead>
                           <tbody>
-                            {hargaTerbitTerfilter.map((h) => (
+                            {paginasiAdminService.paginasi(hargaTerbitTerfilter, ambilHal('kabid-harga-terbit'), 10).items.map((h) => (
                               <tr key={h.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                                 <td style={{ padding: '10px', fontWeight: 700 }}>{h.nama_komoditas}</td>
                                 <td style={{ padding: '10px' }}>{h.kategori}</td>
@@ -4686,6 +4753,11 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                             ))}
                           </tbody>
                         </table>
+                        <BarPaginasiRingkas
+                          hasilPaginasi={paginasiAdminService.paginasi(hargaTerbitTerfilter, ambilHal('kabid-harga-terbit'), 10)}
+                          onGantiHalaman={(h) => aturHal('kabid-harga-terbit', h)}
+                          labelSatuan="harga terbit"
+                        />
                       </div>
                     )}
                   </div>
@@ -4701,36 +4773,50 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                       <div className="staf-empty-box">
                         Belum ada riwayat keputusan persetujuan atau penolakan paket pengajuan harga.
                       </div>
-                    ) : (
-                      <div className="staf-submission-list">
-                        {riwayatKeputusanKabid.slice(0, 12).map((p) => {
-                          const isOk = p.status === 'Diverifikasi';
-                          return (
-                            <div key={p.id} className="staf-submission-item">
-                              <div style={{ flex: 1, minWidth: 0 }}>
-                                <div className="staf-sub-title-row" style={{ justifyContent: 'flex-start' }}>
-                                  <strong style={{ color: '#0f172a' }}>📍 {p.nama_pasar}</strong>
-                                  <span className={`staf-batch-pill ${isOk ? 'is-ok' : 'is-rej'}`}>
-                                    {isOk ? 'Disetujui' : 'Ditolak'}
-                                  </span>
+                    ) : (() => {
+                      const pagRiwayatKabid = paginasiAdminService.paginasi(
+                        riwayatKeputusanKabid,
+                        ambilHal('kabid-riwayat-verif'),
+                        5
+                      );
+                      return (
+                        <>
+                          <div className="staf-submission-list">
+                            {pagRiwayatKabid.items.map((p) => {
+                              const isOk = p.status === 'Diverifikasi';
+                              return (
+                                <div key={p.id} className="staf-submission-item">
+                                  <div style={{ flex: 1, minWidth: 0 }}>
+                                    <div className="staf-sub-title-row" style={{ justifyContent: 'flex-start' }}>
+                                      <strong style={{ color: '#0f172a' }}>📍 {p.nama_pasar}</strong>
+                                      <span className={`staf-batch-pill ${isOk ? 'is-ok' : 'is-rej'}`}>
+                                        {isOk ? 'Disetujui' : 'Ditolak'}
+                                      </span>
+                                    </div>
+                                    <div className="staf-sub-meta is-clamped" title={p.catatan_verifikasi || ''}>
+                                      📅 {p.tanggal_tampil} · 👤 {p.nama_petugas} · {p.items?.length || 0} komoditas
+                                      {p.catatan_verifikasi ? ` · Catatan: "${p.catatan_verifikasi}"` : ''}
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    className="kabid-btn-outline"
+                                    onClick={() => setDetailPengajuanBatch(p)}
+                                  >
+                                    👁️ Rincian
+                                  </button>
                                 </div>
-                                <div className="staf-sub-meta">
-                                  📅 {p.tanggal_tampil} · 👤 {p.nama_petugas} · {p.items?.length || 0} komoditas
-                                  {p.catatan_verifikasi ? ` · Catatan: "${p.catatan_verifikasi}"` : ''}
-                                </div>
-                              </div>
-                              <button
-                                type="button"
-                                className="kabid-btn-outline"
-                                onClick={() => setDetailPengajuanBatch(p)}
-                              >
-                                👁️ Rincian
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
+                              );
+                            })}
+                          </div>
+                          <BarPaginasiRingkas
+                            hasilPaginasi={pagRiwayatKabid}
+                            onGantiHalaman={(h) => aturHal('kabid-riwayat-verif', h)}
+                            labelSatuan="riwayat keputusan"
+                          />
+                        </>
+                      );
+                    })()}
                   </div>
                 </>
               )}
@@ -4759,42 +4845,86 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
         )}
 
         {/* ─────────────────────────────────────────────
-            13. VIEW 5: MENU CEK GPM (ADMIN & SUPERADMIN — FILTER + EXCEL + UNIT DINAMIS)
+            13. VIEW 5: MENU CEK GPM (ADMIN — TAB AKTIF VS ARSIP JELAS + FILTER PENUH + PAGINASI)
             ───────────────────────────────────────────── */}
         {menuAktif === 'cek-gpm' && isAdmin && (() => {
           const kataCari = filterCekGpm.pencarian.trim().toLowerCase();
+          const ringkasGlobal = paginasiAdminService.ringkasAgendaGPM(rekapitulasiGPMList);
           const daftarKecCekGpm = Array.from(new Set(rekapitulasiGPMList.map(g => g.kecamatan).filter(k => k && k !== '-'))).sort((a, b) => a.localeCompare(b, 'id-ID'));
-          const daftarCekGpmTerfilter = rekapitulasiGPMList.filter((g) => {
-            if (filterCekGpm.kecamatan !== 'Semua' && g.kecamatan !== filterCekGpm.kecamatan) return false;
-            if (filterCekGpm.status !== 'Semua' && String(g.status || '').toLowerCase() !== filterCekGpm.status.toLowerCase()) return false;
-            if (kataCari && !`${g.nama_acara || ''} ${g.lokasi || ''} ${g.kecamatan || ''}`.toLowerCase().includes(kataCari)) return false;
-            return true;
-          });
-          const totalAktifCek = daftarCekGpmTerfilter.filter(g => g.status === 'Aktif').length;
-          const totalSelesaiCek = daftarCekGpmTerfilter.filter(g => g.status === 'Selesai').length;
-          const totalHadirCek = daftarCekGpmTerfilter.reduce((acc, g) => acc + (Number(g.terlayani) || 0), 0);
-          const totalKuotaCek = daftarCekGpmTerfilter.reduce((acc, g) => acc + (Number(g.target_kuota) || 0), 0);
+
+          const daftarCekGpmTerfilter = rekapitulasiGPMList
+            .filter((g) => {
+              if (filterCekGpm.kecamatan !== 'Semua' && g.kecamatan !== filterCekGpm.kecamatan) return false;
+              if (filterCekGpm.status === 'Aktif' && String(g.status || '').toLowerCase() !== 'aktif') return false;
+              if (filterCekGpm.status === 'Selesai' && String(g.status || '').toLowerCase() === 'aktif') return false;
+              if (kataCari && !`${g.nama_acara || ''} ${g.lokasi || ''} ${g.kecamatan || ''}`.toLowerCase().includes(kataCari)) return false;
+              return true;
+            })
+            .sort((a, b) => {
+              if (filterCekGpm.urutan === 'terlama') {
+                return String(a.tanggal || '').localeCompare(String(b.tanggal || ''));
+              }
+              if (filterCekGpm.urutan === 'hadir-terbanyak') {
+                return (Number(b.terlayani) || 0) - (Number(a.terlayani) || 0);
+              }
+              return String(b.tanggal || '').localeCompare(String(a.tanggal || ''));
+            });
+
+          const ringkasTerfilter = paginasiAdminService.ringkasAgendaGPM(daftarCekGpmTerfilter);
+          const pagCekGpm = paginasiAdminService.paginasi(daftarCekGpmTerfilter, halamanCekGpm, 6);
+          const nomorHalCekGpm = paginasiAdminService.buatNomorHalaman(pagCekGpm.halamanAman, pagCekGpm.totalHalaman);
 
           return (
             <div className="dashboard-page-container">
-              <h1 className="dashboard-main-heading">🔍 Menu Cek GPM (Supervisi Administrator)</h1>
+              <h1 className="dashboard-main-heading">🔍 Menu Cek GPM (Supervisi &amp; Arsip)</h1>
               <p className="dashboard-main-subheading">
-                Inspeksi menyeluruh agenda Gerakan Pangan Murah (aktif maupun selesai), realisasi kuota, daftar hadir warga, dan ekspor Excel resmi.
+                Pantau agenda Gerakan Pangan Murah yang sedang aktif dan arsip kegiatan selesai secara terpisah, lengkap dengan realisasi kehadiran warga dan ekspor Excel resmi.
               </p>
 
-              <div className="verif-filter-bar" style={{ marginTop: '18px' }}>
-                <div className="verif-filter-controls" style={{ width: '100%' }}>
+              {/* TAB PEMISAH JELAS: SEMUA | AKTIF | ARSIP SELESAI */}
+              <div className="cek-gpm-tabs-bar">
+                <button
+                  type="button"
+                  className={`cek-gpm-tab-btn ${filterCekGpm.status === 'Semua' ? 'active' : ''}`}
+                  onClick={() => { setFilterCekGpm(prev => ({ ...prev, status: 'Semua' })); setHalamanCekGpm(1); }}
+                >
+                  <span>📋 Semua Agenda</span>
+                  <span className="cek-gpm-tab-count">{ringkasGlobal.totalSemua}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`cek-gpm-tab-btn ${filterCekGpm.status === 'Aktif' ? 'active' : ''}`}
+                  onClick={() => { setFilterCekGpm(prev => ({ ...prev, status: 'Aktif' })); setHalamanCekGpm(1); }}
+                >
+                  <span>🟢 Sedang Aktif</span>
+                  <span className="cek-gpm-tab-count">{ringkasGlobal.jumlahAktif}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`cek-gpm-tab-btn ${filterCekGpm.status === 'Selesai' ? 'active' : ''}`}
+                  onClick={() => { setFilterCekGpm(prev => ({ ...prev, status: 'Selesai' })); setHalamanCekGpm(1); }}
+                >
+                  <span>📦 Arsip Selesai</span>
+                  <span className="cek-gpm-tab-count">{ringkasGlobal.jumlahArsip}</span>
+                </button>
+              </div>
+
+              {/* BAR FILTER PENUH SEIMBANG */}
+              <div className="verif-filter-bar" style={{ marginTop: '12px' }}>
+                <div className="cek-gpm-filter-full">
                   <input
                     type="text"
                     className="verif-filter-input"
+                    style={{ width: '100%', minWidth: 0 }}
                     placeholder="🔍 Cari nama kegiatan, lokasi, atau kecamatan..."
                     value={filterCekGpm.pencarian}
-                    onChange={(e) => setFilterCekGpm(prev => ({ ...prev, pencarian: e.target.value }))}
+                    onChange={(e) => { setFilterCekGpm(prev => ({ ...prev, pencarian: e.target.value })); setHalamanCekGpm(1); }}
                   />
                   <select
                     className="verif-filter-select"
+                    style={{ width: '100%' }}
                     value={filterCekGpm.kecamatan}
-                    onChange={(e) => setFilterCekGpm(prev => ({ ...prev, kecamatan: e.target.value }))}
+                    onChange={(e) => { setFilterCekGpm(prev => ({ ...prev, kecamatan: e.target.value })); setHalamanCekGpm(1); }}
                   >
                     <option value="Semua">📍 Semua Kecamatan</option>
                     {daftarKecCekGpm.map(k => (
@@ -4803,114 +4933,126 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                   </select>
                   <select
                     className="verif-filter-select"
-                    value={filterCekGpm.status}
-                    onChange={(e) => setFilterCekGpm(prev => ({ ...prev, status: e.target.value }))}
+                    style={{ width: '100%' }}
+                    value={filterCekGpm.urutan || 'terbaru'}
+                    onChange={(e) => { setFilterCekGpm(prev => ({ ...prev, urutan: e.target.value })); setHalamanCekGpm(1); }}
                   >
-                    <option value="Semua">🔖 Semua Status ({rekapitulasiGPMList.length})</option>
-                    <option value="Aktif">Aktif</option>
-                    <option value="Selesai">Selesai / Arsip</option>
+                    <option value="terbaru">🗓️ Tanggal Terbaru</option>
+                    <option value="terlama">🗓️ Tanggal Terlama</option>
+                    <option value="hadir-terbanyak">👥 Realisasi Hadir Tertinggi</option>
                   </select>
-                  {isSuperadmin && (
-                    <button
-                      type="button"
-                      className="kabid-btn-outline"
-                      onClick={() => setMenuAktif('kelola-gpm')}
-                    >
-                      🎟️ Buka Kelola GPM
-                    </button>
-                  )}
                 </div>
               </div>
 
               <div className="kabid-summary-strip">
                 <div className="kabid-summary-chip">
-                  <span>Total Kegiatan Terfilter</span>
-                  <strong>{daftarCekGpmTerfilter.length} Titik</strong>
+                  <span>Ditampilkan</span>
+                  <strong>{ringkasTerfilter.totalSemua} Titik GPM</strong>
                 </div>
                 <div className="kabid-summary-chip" style={{ borderLeftColor: '#1d4ed8' }}>
-                  <span>Status Aktif</span>
-                  <strong>{totalAktifCek} Kegiatan</strong>
+                  <span>Agenda Aktif</span>
+                  <strong>{ringkasTerfilter.jumlahAktif} Kegiatan</strong>
                 </div>
                 <div className="kabid-summary-chip" style={{ borderLeftColor: '#166534' }}>
-                  <span>Status Selesai / Arsip</span>
-                  <strong>{totalSelesaiCek} Kegiatan</strong>
+                  <span>Arsip Selesai</span>
+                  <strong>{ringkasTerfilter.jumlahArsip} Kegiatan</strong>
                 </div>
                 <div className="kabid-summary-chip" style={{ borderLeftColor: '#b45309' }}>
                   <span>Realisasi Hadir / Kuota</span>
-                  <strong>{totalHadirCek} / {totalKuotaCek} ({totalKuotaCek > 0 ? Math.round((totalHadirCek / totalKuotaCek) * 100) : 0}%)</strong>
+                  <strong>
+                    {ringkasTerfilter.totalHadir} / {ringkasTerfilter.totalKuota} ({ringkasTerfilter.labelPersenKuota})
+                  </strong>
                 </div>
               </div>
 
+              {(filterCekGpm.status === 'Selesai' || (filterCekGpm.status === 'Semua' && ringkasTerfilter.jumlahAktif === 0 && ringkasTerfilter.jumlahArsip > 0)) && (
+                <div className="cek-gpm-archive-banner">
+                  <div>
+                    <strong>📦 Arsip Riwayat GPM Selesai:</strong> Seluruh kegiatan yang telah ditutup atau melewati jam operasional WITA tersimpan permanen di sini beserta data warga &amp; laporan Excel (.xlsx).
+                  </div>
+                  <span>
+                    Total hadir tercatat: <strong>{ringkasTerfilter.totalHadir} dari {ringkasTerfilter.totalDaftar} pendaftar ({ringkasTerfilter.labelPersenDaftar})</strong>
+                  </span>
+                </div>
+              )}
+
               <div className="gpm-supervisi-cards-grid" style={{ marginTop: '14px' }}>
-                {daftarCekGpmTerfilter.length === 0 ? (
-                  <div style={{ gridColumn: '1 / -1', padding: '32px', textAlign: 'center', color: '#64748b', background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-                    Tidak ada agenda Gerakan Pangan Murah yang sesuai dengan filter.
+                {pagCekGpm.items.length === 0 ? (
+                  <div style={{ gridColumn: '1 / -1', padding: '32px', textAlign: 'center', color: '#64748b', background: 'rgba(255,255,255,0.88)', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
+                    {filterCekGpm.status === 'Aktif'
+                      ? 'Tidak ada agenda GPM yang sedang aktif saat ini. Klik tab "📦 Arsip Selesai" untuk meninjau riwayat kegiatan sebelumnya.'
+                      : 'Tidak ada agenda Gerakan Pangan Murah yang sesuai dengan filter.'}
                   </div>
                 ) : (
-                  daftarCekGpmTerfilter.map((gpm) => {
+                  pagCekGpm.items.map((gpm) => {
                     const satuan = gpm.satuan_penerima || 'Warga';
-                    const persenHadir = gpm.target_kuota > 0 ? Math.min(100, Math.round((gpm.terlayani / gpm.target_kuota) * 100)) : 0;
+                    const isArsip = String(gpm.status || '').toLowerCase() !== 'aktif';
+                    const persenBar = gpm.target_kuota > 0 ? Math.min(100, Math.round((gpm.terlayani / gpm.target_kuota) * 100)) : 0;
+                    const labelPersenKuota = paginasiAdminService.formatPersenRealisasi(gpm.terlayani, gpm.target_kuota);
+                    const labelPersenDaftar = paginasiAdminService.formatPersenRealisasi(gpm.terlayani, gpm.terdaftar);
                     const pendaftarAcara = listPendaftarAman.filter(p => String(p.acara_id) === String(gpm.id));
                     return (
-                      <div key={gpm.id} style={{ background: '#ffffff', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.04)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                      <div key={gpm.id} className={`cek-gpm-card ${isArsip ? 'is-archive' : 'is-active-event'}`}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                           <span style={{
                             fontSize: '0.72rem',
                             fontWeight: 800,
-                            padding: '3px 9px',
+                            padding: '4px 10px',
                             borderRadius: '999px',
-                            background: gpm.status === 'Selesai' ? '#dcfce7' : '#eff6ff',
-                            color: gpm.status === 'Selesai' ? '#166534' : '#1e40af'
+                            background: isArsip ? '#dcfce7' : '#dbeafe',
+                            color: isArsip ? '#166534' : '#1d4ed8'
                           }}>
-                            {gpm.status} · Serapan {persenHadir}%
+                            {isArsip ? '📦 Arsip Selesai' : '🟢 Aktif Berjalan'} · Kuota {labelPersenKuota}
                           </span>
-                          <span style={{ fontSize: '0.78rem', color: '#64748b' }}>📅 {gpm.tanggal}</span>
+                          <span style={{ fontSize: '0.76rem', color: '#475569', fontWeight: 700 }}>
+                            📅 {jadwalGPMService.formatTanggalID(gpm.tanggal)}
+                          </span>
                         </div>
 
                         <div>
                           <h3 style={{ margin: '0 0 4px 0', fontSize: '1.02rem', color: '#8b1e1e' }}>{gpm.nama_acara}</h3>
-                          <p style={{ margin: 0, fontSize: '0.84rem', color: '#475569' }}>📍 {gpm.lokasi} (Kec. {gpm.kecamatan})</p>
-                          <p style={{ margin: '3px 0 0 0', fontSize: '0.75rem', color: '#334155', fontWeight: 600 }}>
-                            {jadwalGPMService.ambilInfoModePendaftaran(gpm.mode_pendaftaran).labelRingkas}
-                            {gpm.mode_pendaftaran !== 'langsung' && gpm.batas_hadir ? ` · ⏱️ Batas Daring: ${gpm.batas_hadir} WITA` : ''}
+                          <p style={{ margin: 0, fontSize: '0.83rem', color: '#475569' }}>📍 {gpm.lokasi} (Kec. {gpm.kecamatan})</p>
+                          <p style={{ margin: '3px 0 0 0', fontSize: '0.74rem', color: '#334155', fontWeight: 600 }}>
+                            ⏰ {gpm.jam_mulai || '08:00'}–{gpm.jam_selesai || '15:00'} WITA · {jadwalGPMService.ambilInfoModePendaftaran(gpm.mode_pendaftaran).labelRingkas}
+                            {gpm.mode_pendaftaran !== 'langsung' && gpm.batas_hadir ? ` · Batas Daring ${gpm.batas_hadir}` : ''}
                           </p>
                         </div>
 
-                        <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '8px' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: '4px' }}>
+                        <div style={{ background: '#f8fafc', padding: '11px 12px', borderRadius: '10px', border: '1px solid #eef2f7' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '4px' }}>
                             <span>Kapasitas Kuota:</span>
                             <strong>{gpm.target_kuota} {satuan}</strong>
                           </div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: '4px' }}>
-                            <span>Antrean Aktif:</span>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '4px' }}>
+                            <span>Antrean Terdaftar:</span>
                             <strong style={{ color: '#1d4ed8' }}>{gpm.terdaftar} {satuan}</strong>
                           </div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: gpm.total_hangus > 0 ? '4px' : '6px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: gpm.total_hangus > 0 ? '4px' : '6px' }}>
                             <span>Terlayani (Hadir):</span>
                             <strong style={{ color: gpm.terlayani > 0 ? '#166534' : '#64748b' }}>
-                              {gpm.terlayani} {satuan}
+                              {gpm.terlayani} {satuan} {gpm.terdaftar > 0 ? `(${labelPersenDaftar} dr pendaftar)` : ''}
                             </strong>
                           </div>
                           {gpm.total_hangus > 0 && (
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '6px', color: '#991b1b' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '6px', color: '#991b1b' }}>
                               <span>Hangus (Dialihkan):</span>
                               <strong>{gpm.total_hangus} {satuan}</strong>
                             </div>
                           )}
                           <div className="kabid-gpm-mini-bar">
-                            <div className="kabid-gpm-mini-fill" style={{ width: `${persenHadir}%` }} />
+                            <div className="kabid-gpm-mini-fill" style={{ width: `${gpm.terlayani > 0 ? Math.max(4, persenBar) : 0}%` }} />
                           </div>
                         </div>
 
-                        {/* // Modul: Chip Komoditas Rapi di Menu Cek GPM Admin & Superadmin */}
-                        <div style={{ fontSize: '0.8rem', flex: 1 }}>
-                          <strong>🌾 Komoditas Disediakan:</strong>
+                        {/* // Modul: Chip Komoditas Rapi di Menu Cek GPM Admin */}
+                        <div style={{ fontSize: '0.78rem', flex: 1 }}>
+                          <strong>🌾 Komoditas ({jadwalGPMService.uraiDaftarKomoditas(gpm.komoditas_tersedia).length}):</strong>
                           {(() => {
                             const listKom = jadwalGPMService.uraiDaftarKomoditas(gpm.komoditas_tersedia);
                             if (listKom.length === 0) {
                               return <div style={{ marginTop: '3px', color: '#94a3b8' }}>-</div>;
                             }
-                            const tampil = listKom.slice(0, 5);
+                            const tampil = listKom.slice(0, 4);
                             const sisa = listKom.length - tampil.length;
                             return (
                               <div className="laporan-mini-comm-chips">
@@ -4923,19 +5065,19 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                           })()}
                         </div>
 
-                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
+                        <div className="cek-gpm-actions-inline">
                           <button
                             type="button"
                             className="kabid-btn-pdf"
-                            style={{ flex: '1 1 160px', padding: '9px 12px', fontSize: '0.8rem' }}
+                            style={{ padding: '9px 10px', fontSize: '0.78rem', width: '100%' }}
                             onClick={() => setModalDetailWarga({ buka: true, acara: gpm, pencarian: '' })}
                           >
-                            👥 Data Warga ({gpm.terdaftar})
+                            👥 Warga ({gpm.terdaftar})
                           </button>
                           <button
                             type="button"
                             className="kabid-btn-excel"
-                            style={{ flex: '1 1 140px', padding: '9px 12px', fontSize: '0.8rem' }}
+                            style={{ padding: '9px 10px', fontSize: '0.78rem', width: '100%' }}
                             onClick={() => gpmService.eksporKeExcel(gpm, pendaftarAcara, ambilInfoPenandatangan('Kadis'))}
                           >
                             📊 Excel (.xlsx)
@@ -4946,6 +5088,42 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                   })
                 )}
               </div>
+
+              {pagCekGpm.totalHalaman > 1 && (
+                <div className="admin-pagination-bar">
+                  <span className="admin-pagination-info">
+                    Menampilkan {pagCekGpm.indeksMulai}–{pagCekGpm.indeksAkhir} dari {pagCekGpm.totalItem} kegiatan GPM
+                  </span>
+                  <div className="admin-pagination-controls">
+                    <button
+                      type="button"
+                      className="admin-page-btn"
+                      disabled={pagCekGpm.halamanAman <= 1}
+                      onClick={() => setHalamanCekGpm((h) => Math.max(1, h - 1))}
+                    >
+                      ←
+                    </button>
+                    {nomorHalCekGpm.map((num) => (
+                      <button
+                        key={num}
+                        type="button"
+                        className={`admin-page-btn ${pagCekGpm.halamanAman === num ? 'active' : ''}`}
+                        onClick={() => setHalamanCekGpm(num)}
+                      >
+                        {num}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className="admin-page-btn"
+                      disabled={pagCekGpm.halamanAman >= pagCekGpm.totalHalaman}
+                      onClick={() => setHalamanCekGpm((h) => Math.min(pagCekGpm.totalHalaman, h + 1))}
+                    >
+                      →
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           );
         })()}
@@ -5496,47 +5674,61 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                           <div className="staf-empty-box">
                             Tidak ada data harga pangan sesuai filter yang dipilih. Ubah filter di atas lalu klik Perbarui Laporan.
                           </div>
-                        ) : (
-                          <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-                            <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '24px', fontSize: '0.87rem', minWidth: '640px' }}>
-                              <thead>
-                                <tr style={{ background: '#f1f5f9', borderBottom: '2px solid #cbd5e1', textAlign: 'left' }}>
-                                  <th style={{ padding: '10px' }}>No.</th>
-                                  <th style={{ padding: '10px' }}>Nama Komoditas</th>
-                                  <th style={{ padding: '10px' }}>Kategori</th>
-                                  <th style={{ padding: '10px' }}>Nama Pasar</th>
-                                  <th style={{ padding: '10px' }}>Tanggal</th>
-                                  <th style={{ padding: '10px' }}>Harga Acuan</th>
-                                  <th style={{ padding: '10px' }}>Status</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {daftarLaporanTerfilter.map((h, idx) => (
-                                  <tr key={h.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
-                                    <td style={{ padding: '10px' }}>{idx + 1}</td>
-                                    <td style={{ padding: '10px', fontWeight: 700 }}>{h.nama_komoditas}</td>
-                                    <td style={{ padding: '10px' }}>{h.kategori}</td>
-                                    <td style={{ padding: '10px' }}>{h.nama_pasar}</td>
-                                    <td style={{ padding: '10px', fontSize: '0.82rem', color: '#475569' }}>{h.tanggal_penetapan || '-'}</td>
-                                    <td style={{ padding: '10px', fontWeight: 800, color: '#8b1e1e' }}>{formatRupiah(h.harga)} / {formatSatuanTampil(h.satuan)}</td>
-                                    <td style={{ padding: '10px' }}>
-                                      <span style={{
-                                        padding: '3px 8px',
-                                        borderRadius: '4px',
-                                        fontSize: '0.72rem',
-                                        fontWeight: 700,
-                                        background: (h.status || '').toLowerCase() === 'draft' ? '#fef3c7' : '#dcfce7',
-                                        color: (h.status || '').toLowerCase() === 'draft' ? '#92400e' : '#166534'
-                                      }}>
-                                        {(h.status || '').toLowerCase() === 'draft' ? 'Draf' : (h.status || 'Terbit')}
-                                      </span>
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        )}
+                        ) : (() => {
+                          const pagLapHarga = paginasiAdminService.paginasi(
+                            daftarLaporanTerfilter,
+                            ambilHal('kabid-lap-harga'),
+                            15
+                          );
+                          return (
+                            <>
+                              <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                                <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '12px', fontSize: '0.87rem', minWidth: '640px' }}>
+                                  <thead>
+                                    <tr style={{ background: '#f1f5f9', borderBottom: '2px solid #cbd5e1', textAlign: 'left' }}>
+                                      <th style={{ padding: '10px' }}>No.</th>
+                                      <th style={{ padding: '10px' }}>Nama Komoditas</th>
+                                      <th style={{ padding: '10px' }}>Kategori</th>
+                                      <th style={{ padding: '10px' }}>Nama Pasar</th>
+                                      <th style={{ padding: '10px' }}>Tanggal</th>
+                                      <th style={{ padding: '10px' }}>Harga Acuan</th>
+                                      <th style={{ padding: '10px' }}>Status</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {pagLapHarga.items.map((h, idx) => (
+                                      <tr key={h.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
+                                        <td style={{ padding: '10px' }}>{pagLapHarga.indeksMulai + idx}</td>
+                                        <td style={{ padding: '10px', fontWeight: 700 }}>{h.nama_komoditas}</td>
+                                        <td style={{ padding: '10px' }}>{h.kategori}</td>
+                                        <td style={{ padding: '10px' }}>{h.nama_pasar}</td>
+                                        <td style={{ padding: '10px', fontSize: '0.82rem', color: '#475569' }}>{h.tanggal_penetapan || '-'}</td>
+                                        <td style={{ padding: '10px', fontWeight: 800, color: '#8b1e1e' }}>{formatRupiah(h.harga)} / {formatSatuanTampil(h.satuan)}</td>
+                                        <td style={{ padding: '10px' }}>
+                                          <span style={{
+                                            padding: '3px 8px',
+                                            borderRadius: '4px',
+                                            fontSize: '0.72rem',
+                                            fontWeight: 700,
+                                            background: (h.status || '').toLowerCase() === 'draft' ? '#fef3c7' : '#dcfce7',
+                                            color: (h.status || '').toLowerCase() === 'draft' ? '#92400e' : '#166534'
+                                          }}>
+                                            {(h.status || '').toLowerCase() === 'draft' ? 'Draf' : (h.status || 'Terbit')}
+                                          </span>
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                              <BarPaginasiRingkas
+                                hasilPaginasi={pagLapHarga}
+                                onGantiHalaman={(h) => aturHal('kabid-lap-harga', h)}
+                                labelSatuan="baris pratinjau (ekspor mencakup semua data)"
+                              />
+                            </>
+                          );
+                        })()}
 
                         <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end', textAlign: 'center' }}>
                           <div style={{ width: '300px' }}>
@@ -5643,34 +5835,41 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                             </tr>
                           </thead>
                           <tbody>
-                            {daftarGpmTerfilter.map((g, idx) => {
-                              const serapan = g.target_kuota > 0 ? ((g.terlayani / g.target_kuota) * 100).toFixed(1) : '0.0';
-                              const isSelesai = String(g.status || '').toLowerCase() === 'selesai';
-                              return (
-                                <tr key={g.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
-                                  <td style={{ padding: '10px' }}>{idx + 1}</td>
-                                  <td style={{ padding: '10px', fontWeight: 700 }}>{g.nama_acara}</td>
-                                  <td style={{ padding: '10px' }}>{g.lokasi} <span style={{ color: '#64748b' }}>({g.kecamatan})</span></td>
-                                  <td style={{ padding: '10px', whiteSpace: 'nowrap' }}>{g.tanggal}</td>
-                                  <td style={{ padding: '10px', textAlign: 'right' }}>{(Number(g.target_kuota) || 0).toLocaleString('id-ID')}</td>
-                                  <td style={{ padding: '10px', textAlign: 'right' }}>{(Number(g.terdaftar) || 0).toLocaleString('id-ID')}</td>
-                                  <td style={{ padding: '10px', textAlign: 'right', fontWeight: 800, color: '#166534' }}>{(Number(g.terlayani) || 0).toLocaleString('id-ID')}</td>
-                                  <td style={{ padding: '10px', textAlign: 'center', fontWeight: 700 }}>{serapan}%</td>
-                                  <td style={{ padding: '10px', textAlign: 'center' }}>
-                                    <span style={{
-                                      padding: '3px 8px',
-                                      borderRadius: '4px',
-                                      fontSize: '0.72rem',
-                                      fontWeight: 700,
-                                      background: isSelesai ? '#dcfce7' : '#fef3c7',
-                                      color: isSelesai ? '#166534' : '#92400e'
-                                    }}>
-                                      {g.status}
-                                    </span>
-                                  </td>
-                                </tr>
+                            {(() => {
+                              const pagLapGpm = paginasiAdminService.paginasi(
+                                daftarGpmTerfilter,
+                                ambilHal('kabid-lap-gpm'),
+                                8
                               );
-                            })}
+                              return pagLapGpm.items.map((g, idx) => {
+                                const serapan = g.target_kuota > 0 ? ((g.terlayani / g.target_kuota) * 100).toFixed(1) : '0.0';
+                                const isSelesai = String(g.status || '').toLowerCase() === 'selesai';
+                                return (
+                                  <tr key={g.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
+                                    <td style={{ padding: '10px' }}>{pagLapGpm.indeksMulai + idx}</td>
+                                    <td style={{ padding: '10px', fontWeight: 700 }}>{g.nama_acara}</td>
+                                    <td style={{ padding: '10px' }}>{g.lokasi} <span style={{ color: '#64748b' }}>({g.kecamatan})</span></td>
+                                    <td style={{ padding: '10px', whiteSpace: 'nowrap' }}>{g.tanggal}</td>
+                                    <td style={{ padding: '10px', textAlign: 'right' }}>{(Number(g.target_kuota) || 0).toLocaleString('id-ID')}</td>
+                                    <td style={{ padding: '10px', textAlign: 'right' }}>{(Number(g.terdaftar) || 0).toLocaleString('id-ID')}</td>
+                                    <td style={{ padding: '10px', textAlign: 'right', fontWeight: 800, color: '#166534' }}>{(Number(g.terlayani) || 0).toLocaleString('id-ID')}</td>
+                                    <td style={{ padding: '10px', textAlign: 'center', fontWeight: 700 }}>{serapan}%</td>
+                                    <td style={{ padding: '10px', textAlign: 'center' }}>
+                                      <span style={{
+                                        padding: '3px 8px',
+                                        borderRadius: '4px',
+                                        fontSize: '0.72rem',
+                                        fontWeight: 700,
+                                        background: isSelesai ? '#dcfce7' : '#fef3c7',
+                                        color: isSelesai ? '#166534' : '#92400e'
+                                      }}>
+                                        {g.status}
+                                      </span>
+                                    </td>
+                                  </tr>
+                                );
+                              });
+                            })()}
                             <tr style={{ background: '#fef2f2', fontWeight: 800, color: '#8b1e1e', borderTop: '2px solid #8b1e1e' }}>
                               <td colSpan={4} style={{ padding: '10px' }}>TOTAL ({daftarGpmTerfilter.length} KEGIATAN GPM)</td>
                               <td style={{ padding: '10px', textAlign: 'right' }}>{totalKuotaGpmLap.toLocaleString('id-ID')}</td>
@@ -5681,6 +5880,11 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                             </tr>
                           </tbody>
                         </table>
+                        <BarPaginasiRingkas
+                          hasilPaginasi={paginasiAdminService.paginasi(daftarGpmTerfilter, ambilHal('kabid-lap-gpm'), 8)}
+                          onGantiHalaman={(h) => aturHal('kabid-lap-gpm', h)}
+                          labelSatuan="kegiatan GPM"
+                        />
                       </div>
                     )}
 
@@ -5861,76 +6065,177 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 </div>
               </form>
 
-              <div style={{ marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                <strong style={{ fontSize: '0.86rem', color: '#334155' }}>
-                  Daftar Master Komoditas ({daftarMasterKomoditas.length} varian dalam {grupKomoditasDropdown.length} kelompok induk)
-                </strong>
-                <input
-                  type="text"
-                  className="verif-filter-input"
-                  placeholder="🔍 Cari varian, kelompok induk, atau sinonim..."
-                  value={cariMasterKomoditas}
-                  onChange={(e) => setCariMasterKomoditas(e.target.value)}
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))', gap: '12px' }}>
-                {grupKomoditasDropdown
+              {(() => {
+                const kategoriTersedia = ['Semua', 'Bahan Pokok', 'Hewani', 'Sayuran', 'Buah', 'Lainnya'];
+                const q = cariMasterKomoditas.trim().toLowerCase();
+                const grupTerfilter = grupKomoditasDropdown
                   .map((grup) => {
-                    const q = cariMasterKomoditas.trim().toLowerCase();
-                    if (!q) return grup;
-                    const itemsCocok = grup.items.filter((k) =>
-                      `${grup.kelompok} ${k.nama_komoditas} ${k.kategori} ${k.kata_kunci || ''}`.toLowerCase().includes(q)
-                    );
+                    const itemsCocok = grup.items.filter((k) => {
+                      if (
+                        filterKategoriMasterKom !== 'Semua' &&
+                        String(k.kategori || '').toLowerCase() !== filterKategoriMasterKom.toLowerCase()
+                      ) {
+                        return false;
+                      }
+                      if (!q) return true;
+                      return `${grup.kelompok} ${k.nama_komoditas} ${k.kategori} ${k.kata_kunci || ''}`
+                        .toLowerCase()
+                        .includes(q);
+                    });
                     return { ...grup, items: itemsCocok };
                   })
-                  .filter((grup) => grup.items.length > 0)
-                  .map((grup) => (
-                  <div key={grup.kelompok} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '12px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', paddingBottom: '6px', borderBottom: '1px solid #e2e8f0' }}>
-                      <strong style={{ color: '#8b1e1e', fontSize: '0.9rem' }}>🌾 {grup.kelompok}</strong>
-                      <span style={{ fontSize: '0.72rem', fontWeight: 700, background: '#fee2e2', color: '#991b1b', padding: '2px 8px', borderRadius: '999px' }}>
-                        {grup.items.length} varian
-                      </span>
+                  .filter((grup) => grup.items.length > 0);
+
+                const totalVarianCocok = grupTerfilter.reduce((acc, g) => acc + g.items.length, 0);
+                const pagMasterKom = paginasiAdminService.paginasi(grupTerfilter, halamanMasterKom, 6);
+                const nomorHalKom = paginasiAdminService.buatNomorHalaman(
+                  pagMasterKom.halamanAman,
+                  pagMasterKom.totalHalaman
+                );
+
+                return (
+                  <>
+                    <div className="admin-toolbar-compact">
+                      <div>
+                        <strong style={{ fontSize: '0.88rem', color: '#0f172a', display: 'block' }}>
+                          Daftar Master Komoditas ({totalVarianCocok} varian dalam {grupTerfilter.length} kelompok induk)
+                        </strong>
+                        <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                          Filter kategori &amp; paginasi 6 kelompok per halaman agar mudah dikelola tanpa scroll panjang.
+                        </span>
+                      </div>
+                      <input
+                        type="text"
+                        className="verif-filter-input"
+                        placeholder="🔍 Cari varian, kelompok induk, atau sinonim..."
+                        value={cariMasterKomoditas}
+                        onChange={(e) => {
+                          setCariMasterKomoditas(e.target.value);
+                          setHalamanMasterKom(1);
+                        }}
+                      />
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      {grup.items.map((k) => (
-                        <div key={k.nama_komoditas} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', background: komoditasMasterDiedit?.nama_komoditas === k.nama_komoditas ? '#eff6ff' : '#ffffff', padding: '8px 10px', borderRadius: '8px', border: komoditasMasterDiedit?.nama_komoditas === k.nama_komoditas ? '1.5px solid #3b82f6' : '1px solid #e2e8f0' }}>
-                          <div style={{ minWidth: 0 }}>
-                            <div style={{ fontWeight: 700, fontSize: '0.84rem', color: '#0f172a' }}>{k.nama_komoditas}</div>
-                            <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '2px' }}>
-                              {k.kategori} • {k.satuan_bawaan} • {masterDataService.ambilLabelUrutanTampil(k.prioritas_tampil)}
-                            </div>
-                            {k.kata_kunci && (
-                              <div style={{ fontSize: '0.7rem', color: '#0369a1', marginTop: '2px' }}>
-                                🔍 {k.kata_kunci}
+
+                    <div className="admin-cat-pills" style={{ marginBottom: '12px' }}>
+                      {kategoriTersedia.map((kat) => {
+                        const jml = kat === 'Semua'
+                          ? daftarMasterKomoditas.length
+                          : daftarMasterKomoditas.filter((k) => String(k.kategori || '').toLowerCase() === kat.toLowerCase()).length;
+                        return (
+                          <button
+                            key={kat}
+                            type="button"
+                            className={`admin-cat-pill ${filterKategoriMasterKom === kat ? 'active' : ''}`}
+                            onClick={() => {
+                              setFilterKategoriMasterKom(kat);
+                              setHalamanMasterKom(1);
+                            }}
+                          >
+                            {kat} ({jml})
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {pagMasterKom.items.length === 0 ? (
+                      <div style={{ padding: '26px', textAlign: 'center', background: '#f8fafc', borderRadius: '10px', border: '1px dashed #cbd5e1', color: '#64748b', fontSize: '0.84rem' }}>
+                        Tidak ada komoditas yang sesuai filter pencarian atau kategori saat ini.
+                      </div>
+                    ) : (
+                      <>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px' }}>
+                          {pagMasterKom.items.map((grup) => (
+                            <div key={grup.kelompok} className="admin-mk-group-card">
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '6px', borderBottom: '1px solid #e2e8f0' }}>
+                                <strong style={{ color: '#8b1e1e', fontSize: '0.9rem' }}>🌾 {grup.kelompok}</strong>
+                                <span style={{ fontSize: '0.72rem', fontWeight: 700, background: '#fee2e2', color: '#991b1b', padding: '2px 8px', borderRadius: '999px' }}>
+                                  {grup.items.length} varian
+                                </span>
                               </div>
-                            )}
-                          </div>
-                          <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
-                            <button
-                              type="button"
-                              onClick={() => handleMulaiEditMasterKomoditas(k)}
-                              title={`Edit ${k.nama_komoditas}`}
-                              style={{ background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1d4ed8', cursor: 'pointer', fontWeight: 700, fontSize: '0.74rem', padding: '3px 7px', borderRadius: '6px' }}
-                            >
-                              ✏️
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleHapusMasterKomoditas(k.nama_komoditas)}
-                              title={`Hapus ${k.nama_komoditas}`}
-                              style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', cursor: 'pointer', fontWeight: 800, fontSize: '0.74rem', padding: '3px 7px', borderRadius: '6px' }}
-                            >
-                              ✕
-                            </button>
-                          </div>
+                              <div className="admin-mk-variant-list">
+                                {grup.items.map((k) => (
+                                  <div
+                                    key={k.nama_komoditas}
+                                    className={`admin-mk-variant-row ${komoditasMasterDiedit?.nama_komoditas === k.nama_komoditas ? 'is-editing' : ''}`}
+                                  >
+                                    <div style={{ minWidth: 0, flex: 1 }}>
+                                      <div style={{ fontWeight: 700, fontSize: '0.83rem', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                        {k.nama_komoditas}
+                                      </div>
+                                      <div style={{ fontSize: '0.71rem', color: '#64748b', marginTop: '1px' }}>
+                                        {k.kategori} • {k.satuan_bawaan} • {masterDataService.ambilLabelUrutanTampil(k.prioritas_tampil)}
+                                      </div>
+                                      {k.kata_kunci && (
+                                        <div style={{ fontSize: '0.68rem', color: '#0369a1', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={k.kata_kunci}>
+                                          🔍 {k.kata_kunci}
+                                        </div>
+                                      )}
+                                    </div>
+                                    <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleMulaiEditMasterKomoditas(k)}
+                                        title={`Edit ${k.nama_komoditas}`}
+                                        style={{ background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1d4ed8', cursor: 'pointer', fontWeight: 700, fontSize: '0.73rem', padding: '4px 7px', borderRadius: '6px' }}
+                                      >
+                                        ✏️
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleHapusMasterKomoditas(k.nama_komoditas)}
+                                        title={`Hapus ${k.nama_komoditas}`}
+                                        style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', cursor: 'pointer', fontWeight: 800, fontSize: '0.73rem', padding: '4px 7px', borderRadius: '6px' }}
+                                      >
+                                        ✕
+                                      </button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
                         </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
+
+                        {pagMasterKom.totalHalaman > 1 && (
+                          <div className="admin-pagination-bar">
+                            <span className="admin-pagination-info">
+                              Menampilkan kelompok {pagMasterKom.indeksMulai}–{pagMasterKom.indeksAkhir} dari {pagMasterKom.totalItem} kelompok induk
+                            </span>
+                            <div className="admin-pagination-controls">
+                              <button
+                                type="button"
+                                className="admin-page-btn"
+                                disabled={pagMasterKom.halamanAman <= 1}
+                                onClick={() => setHalamanMasterKom((h) => Math.max(1, h - 1))}
+                              >
+                                ←
+                              </button>
+                              {nomorHalKom.map((num) => (
+                                <button
+                                  key={num}
+                                  type="button"
+                                  className={`admin-page-btn ${pagMasterKom.halamanAman === num ? 'active' : ''}`}
+                                  onClick={() => setHalamanMasterKom(num)}
+                                >
+                                  {num}
+                                </button>
+                              ))}
+                              <button
+                                type="button"
+                                className="admin-page-btn"
+                                disabled={pagMasterKom.halamanAman >= pagMasterKom.totalHalaman}
+                                onClick={() => setHalamanMasterKom((h) => Math.min(pagMasterKom.totalHalaman, h + 1))}
+                              >
+                                →
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </>
+                );
+              })()}
             </div>
 
             {/* Master Satuan Pangan (Terkunci per 1 Unit) */}
@@ -6142,18 +6447,20 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                     </h3>
                   </div>
 
-                  <div className="verif-filter-controls" style={{ marginBottom: '14px' }}>
+                  <div className="admin-user-filter-full" style={{ marginBottom: '12px' }}>
                     <input
                       type="text"
                       className="verif-filter-input"
+                      style={{ width: '100%', minWidth: 0 }}
                       placeholder="🔍 Cari nama, nama pengguna, surel..."
                       value={filterCariPengguna}
-                      onChange={(e) => setFilterCariPengguna(e.target.value)}
+                      onChange={(e) => { setFilterCariPengguna(e.target.value); aturHal('admin-users', 1); }}
                     />
                     <select
                       className="verif-filter-select"
+                      style={{ width: '100%' }}
                       value={filterPeranPengguna}
-                      onChange={(e) => setFilterPeranPengguna(e.target.value)}
+                      onChange={(e) => { setFilterPeranPengguna(e.target.value); aturHal('admin-users', 1); }}
                     >
                       <option value="Semua">Semua Peran</option>
                       <option value="Superadmin">Superadmin</option>
@@ -6166,111 +6473,125 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
 
                   {daftarPenggunaTerfilter.length === 0 ? (
                     <div className="staf-ops-empty">Tidak ada akun pengguna yang sesuai pencarian/filter peran.</div>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                      {daftarPenggunaTerfilter.map((u) => {
-                        const targetSuperadmin = u.peran === 'Superadmin';
-                        const dilindungi = targetSuperadmin && !isSuperadmin;
-                        const akunSendiri = String(u.id) === String(userState.id);
+                  ) : (() => {
+                    const pagUsers = paginasiAdminService.paginasi(
+                      daftarPenggunaTerfilter,
+                      ambilHal('admin-users'),
+                      4
+                    );
+                    return (
+                      <>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                          {pagUsers.items.map((u) => {
+                            const targetSuperadmin = u.peran === 'Superadmin';
+                            const dilindungi = targetSuperadmin && !isSuperadmin;
+                            const akunSendiri = String(u.id) === String(userState.id);
 
-                        return (
-                          <div key={u.id} style={{ padding: '14px', background: '#f8fafc', borderRadius: '10px', border: targetSuperadmin ? '1px solid #fcd34d' : '1px solid #e2e8f0' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', flexWrap: 'wrap' }}>
-                              <div style={{ minWidth: 0 }}>
-                                <strong style={{ fontSize: '0.95rem', color: '#0f172a' }}>{u.nama}</strong>
-                                <span style={{ fontSize: '0.8rem', color: '#64748b', marginLeft: '6px' }}>({u.username})</span>
-                                {akunSendiri && (
-                                  <span style={{ fontSize: '0.68rem', fontWeight: 800, marginLeft: '6px', background: '#dbeafe', color: '#1e40af', padding: '1px 6px', borderRadius: '999px' }}>
-                                    Anda
+                            return (
+                              <div key={u.id} style={{ padding: '12px 14px', background: '#f8fafc', borderRadius: '10px', border: targetSuperadmin ? '1px solid #fcd34d' : '1px solid #e2e8f0' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', flexWrap: 'wrap' }}>
+                                  <div style={{ minWidth: 0 }}>
+                                    <strong style={{ fontSize: '0.93rem', color: '#0f172a' }}>{u.nama}</strong>
+                                    <span style={{ fontSize: '0.78rem', color: '#64748b', marginLeft: '6px' }}>({u.username})</span>
+                                    {akunSendiri && (
+                                      <span style={{ fontSize: '0.68rem', fontWeight: 800, marginLeft: '6px', background: '#dbeafe', color: '#1e40af', padding: '1px 6px', borderRadius: '999px' }}>
+                                        Anda
+                                      </span>
+                                    )}
+                                    <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px', wordBreak: 'break-word' }}>
+                                      ✉️ {u.email || `${u.username}@manado.go.id`} · 🏢 {u.bidang || 'Dinas Pangan Kota Manado'}
+                                    </div>
+                                  </div>
+                                  <span style={{
+                                    fontSize: '0.72rem',
+                                    fontWeight: 800,
+                                    padding: '3px 9px',
+                                    borderRadius: '999px',
+                                    whiteSpace: 'nowrap',
+                                    background: u.peran === 'Superadmin' ? '#fef3c7' : u.peran === 'Admin' ? '#fdf2f8' : u.peran === 'Kabid' ? '#e0f2fe' : u.peran === 'Kadis' ? '#f3e8ff' : '#dcfce7',
+                                    color: u.peran === 'Superadmin' ? '#92400e' : u.peran === 'Admin' ? '#9d174d' : u.peran === 'Kabid' ? '#0369a1' : u.peran === 'Kadis' ? '#6b21a8' : '#166534'
+                                  }}>
+                                    {u.peran === 'Superadmin' ? '👑 ' : ''}{namaLengkapPeran(u.peran)}
                                   </span>
-                                )}
-                                <div style={{ fontSize: '0.77rem', color: '#64748b', marginTop: '3px', wordBreak: 'break-word' }}>
-                                  ✉️ {u.email || `${u.username}@manado.go.id`} · 🏢 {u.bidang || 'Dinas Pangan Kota Manado'}
                                 </div>
-                              </div>
-                              <span style={{
-                                fontSize: '0.73rem',
-                                fontWeight: 800,
-                                padding: '3px 9px',
-                                borderRadius: '999px',
-                                whiteSpace: 'nowrap',
-                                background: u.peran === 'Superadmin' ? '#fef3c7' : u.peran === 'Admin' ? '#fdf2f8' : u.peran === 'Kabid' ? '#e0f2fe' : u.peran === 'Kadis' ? '#f3e8ff' : '#dcfce7',
-                                color: u.peran === 'Superadmin' ? '#92400e' : u.peran === 'Admin' ? '#9d174d' : u.peran === 'Kabid' ? '#0369a1' : u.peran === 'Kadis' ? '#6b21a8' : '#166534'
-                              }}>
-                                {u.peran === 'Superadmin' ? '👑 ' : ''}{namaLengkapPeran(u.peran)}
-                              </span>
-                            </div>
 
-                            {dilindungi ? (
-                              <div style={{ marginTop: '10px', padding: '8px 10px', borderRadius: '7px', background: '#fffbeb', border: '1px solid #fde68a', fontSize: '0.76rem', color: '#92400e', fontWeight: 600 }}>
-                                🔒 Akun Superadmin dilindungi hierarki hak akses — hanya dapat dikelola oleh Superadmin.
-                              </div>
-                            ) : (
-                              <div className="admin-user-actions-row">
-                                <select
-                                  value={u.peran}
-                                  disabled={akunSendiri}
-                                  title={akunSendiri ? 'Peran akun sendiri dikunci agar tidak terkunci keluar' : 'Ubah peran pengguna'}
-                                  onChange={(e) => handleUbahPeranUser(u.id, e.target.value)}
-                                  style={{ fontSize: '0.78rem', padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', background: akunSendiri ? '#f1f5f9' : '#fff', cursor: akunSendiri ? 'not-allowed' : 'pointer' }}
-                                >
-                                  <option value="Staf">Peran Staf</option>
-                                  <option value="Kabid">Peran Kepala Bidang</option>
-                                  <option value="Kadis">Peran Kepala Dinas</option>
-                                  <option value="Admin">Peran Admin</option>
-                                  {isSuperadmin && <option value="Superadmin">Peran Superadmin</option>}
-                                </select>
+                                {dilindungi ? (
+                                  <div style={{ marginTop: '8px', padding: '7px 10px', borderRadius: '7px', background: '#fffbeb', border: '1px solid #fde68a', fontSize: '0.75rem', color: '#92400e', fontWeight: 600 }}>
+                                    🔒 Akun Superadmin dilindungi hierarki hak akses — hanya dapat dikelola oleh Superadmin.
+                                  </div>
+                                ) : (
+                                  <div className="admin-user-actions-row">
+                                    <select
+                                      value={u.peran}
+                                      disabled={akunSendiri}
+                                      title={akunSendiri ? 'Peran akun sendiri dikunci agar tidak terkunci keluar' : 'Ubah peran pengguna'}
+                                      onChange={(e) => handleUbahPeranUser(u.id, e.target.value)}
+                                      style={{ fontSize: '0.76rem', padding: '5px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', background: akunSendiri ? '#f1f5f9' : '#fff', cursor: akunSendiri ? 'not-allowed' : 'pointer' }}
+                                    >
+                                      <option value="Staf">Peran Staf</option>
+                                      <option value="Kabid">Peran Kepala Bidang</option>
+                                      <option value="Kadis">Peran Kepala Dinas</option>
+                                      <option value="Admin">Peran Admin</option>
+                                      {isSuperadmin && <option value="Superadmin">Peran Superadmin</option>}
+                                    </select>
 
-                                <button
-                                  type="button"
-                                  onClick={() => setModalEditProfilUser({ buka: true, userTarget: u, namaBaru: u.nama || '', bidangBaru: u.bidang || '', pesan: '' })}
-                                  className="kabid-btn-outline"
-                                  style={{ padding: '5px 9px', fontSize: '0.76rem' }}
-                                >
-                                  👤 Ubah Nama
-                                </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setModalEditProfilUser({ buka: true, userTarget: u, namaBaru: u.nama || '', bidangBaru: u.bidang || '', pesan: '' })}
+                                      className="kabid-btn-outline"
+                                      style={{ padding: '4px 8px', fontSize: '0.74rem' }}
+                                    >
+                                      👤 Nama
+                                    </button>
 
-                                <button
-                                  type="button"
-                                  onClick={() => setModalEditUsername({ buka: true, userTarget: u, usernameBaru: u.username, pesan: '' })}
-                                  className="kabid-btn-outline"
-                                  style={{ padding: '5px 9px', fontSize: '0.76rem' }}
-                                >
-                                  ✏️ Nama Pengguna
-                                </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setModalEditUsername({ buka: true, userTarget: u, usernameBaru: u.username, pesan: '' })}
+                                      className="kabid-btn-outline"
+                                      style={{ padding: '4px 8px', fontSize: '0.74rem' }}
+                                    >
+                                      ✏️ Username
+                                    </button>
 
-                                <button
-                                  type="button"
-                                  onClick={() => setModalEditEmail({ buka: true, userTarget: u, emailBaru: u.email || `${u.username}@manado.go.id`, pesan: '' })}
-                                  style={{ background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd', padding: '5px 9px', borderRadius: '7px', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}
-                                >
-                                  ✉️ Surel
-                                </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setModalEditEmail({ buka: true, userTarget: u, emailBaru: u.email || `${u.username}@manado.go.id`, pesan: '' })}
+                                      style={{ background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd', padding: '4px 8px', borderRadius: '7px', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer' }}
+                                    >
+                                      ✉️ Surel
+                                    </button>
 
-                                <button
-                                  type="button"
-                                  onClick={() => setModalResetAdmin({ buka: true, userTarget: u, sandiBaru: '', konfirmasiSandi: '', pesan: '' })}
-                                  style={{ background: '#fee2e2', color: '#991b1b', border: '1px solid #fecaca', padding: '5px 9px', borderRadius: '7px', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}
-                                >
-                                  🔒 Atur Ulang Sandi
-                                </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setModalResetAdmin({ buka: true, userTarget: u, sandiBaru: '', konfirmasiSandi: '', pesan: '' })}
+                                      style={{ background: '#fee2e2', color: '#991b1b', border: '1px solid #fecaca', padding: '4px 8px', borderRadius: '7px', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer' }}
+                                    >
+                                      🔒 Sandi
+                                    </button>
 
-                                {!akunSendiri && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleHapusUser(u.id, u.nama)}
-                                    style={{ background: 'none', border: 'none', color: '#dc2626', fontSize: '0.76rem', cursor: 'pointer', fontWeight: 700, marginLeft: 'auto' }}
-                                  >
-                                    🗑️ Hapus
-                                  </button>
+                                    {!akunSendiri && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleHapusUser(u.id, u.nama)}
+                                        style={{ background: 'none', border: 'none', color: '#dc2626', fontSize: '0.74rem', cursor: 'pointer', fontWeight: 700, marginLeft: 'auto' }}
+                                      >
+                                        🗑️ Hapus
+                                      </button>
+                                    )}
+                                  </div>
                                 )}
                               </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                            );
+                          })}
+                        </div>
+                        <BarPaginasiRingkas
+                          hasilPaginasi={pagUsers}
+                          onGantiHalaman={(h) => aturHal('admin-users', h)}
+                          labelSatuan="akun"
+                        />
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
             </div>
@@ -6607,7 +6928,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
             {/* Metrik & Grafik Tren 100% Riil dari Tabel riwayat_harga_pangan */}
             {sedangMuatTren ? (
               <div style={{ background: '#ffffff', padding: '32px', borderRadius: '12px', border: '1px solid #e2e8f0', textAlign: 'center', color: '#64748b' }}>
-                ⏳ Memuat data riwayat fluktuasi harga dari basis data Supabase...
+                ⏳ Memuat data riwayat fluktuasi harga dari basis data...
               </div>
             ) : !dataTren || !dataTren.adaData ? (
               <div style={{ background: '#ffffff', padding: '32px', borderRadius: '12px', border: '1px dashed #cbd5e1', textAlign: 'center', color: '#64748b' }}>
@@ -6774,7 +7095,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                         </tr>
                       </thead>
                       <tbody>
-                        {[...dataTren.titikData].reverse().map((t, i) => (
+                        {paginasiAdminService.paginasi([...dataTren.titikData].reverse(), ambilHal('kadis-tren-log'), 10).items.map((t, i) => (
                           <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
                             <td style={{ padding: '8px 10px', color: '#475569' }}>{t.tanggalLengkap}</td>
                             <td style={{ padding: '8px 10px', fontWeight: 600 }}>{t.pasar}</td>
@@ -6786,6 +7107,11 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                         ))}
                       </tbody>
                     </table>
+                    <BarPaginasiRingkas
+                      hasilPaginasi={paginasiAdminService.paginasi([...dataTren.titikData].reverse(), ambilHal('kadis-tren-log'), 10)}
+                      onGantiHalaman={(h) => aturHal('kadis-tren-log', h)}
+                      labelSatuan="catatan tren"
+                    />
                   </div>
                 </div>
               </>
@@ -7093,54 +7419,61 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                             </tr>
                           ) : (
                             <>
-                              {daftarGpmKadisTerfilter.map((gpm, idx) => {
-                                const serapan = gpm.target_kuota > 0 ? ((gpm.terlayani / gpm.target_kuota) * 100).toFixed(1) : '0.0';
-                                const satuan = gpm.satuan_penerima || 'Warga';
-                                return (
-                                  <tr key={gpm.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                                    <td style={{ padding: '10px' }}>{idx + 1}</td>
-                                    <td style={{ padding: '10px' }}>
-                                      <strong>{gpm.nama_acara}</strong>
-                                      <div style={{ fontSize: '0.78rem', color: '#64748b' }}>{gpm.lokasi}</div>
-                                    </td>
-                                    <td style={{ padding: '10px' }}>{gpm.kecamatan}</td>
-                                    <td style={{ padding: '10px', whiteSpace: 'nowrap' }}>{gpm.tanggal}</td>
-                                    <td style={{ padding: '10px', textAlign: 'right', fontWeight: 700 }}>{gpm.target_kuota} {satuan}</td>
-                                    <td
-                                      style={{ padding: '10px', textAlign: 'right', cursor: 'pointer', color: '#1d4ed8', fontWeight: 700 }}
-                                      onClick={() => setModalDetailWarga({ buka: true, acara: gpm, pencarian: '' })}
-                                      title="Klik untuk membuka data pendaftar warga"
-                                    >
-                                      {gpm.terdaftar}
-                                    </td>
-                                    <td style={{ padding: '10px', textAlign: 'right', fontWeight: 800, color: gpm.terlayani > 0 ? '#166534' : '#64748b' }}>
-                                      {gpm.terlayani} {satuan}
-                                    </td>
-                                    <td style={{ padding: '10px', textAlign: 'center', fontWeight: 700 }}>{serapan}%</td>
-                                    <td style={{ padding: '10px', textAlign: 'center' }}>
-                                      <span style={{
-                                        padding: '3px 8px',
-                                        borderRadius: '4px',
-                                        fontSize: '0.72rem',
-                                        fontWeight: 700,
-                                        background: gpm.status === 'Selesai' ? '#dcfce7' : '#eff6ff',
-                                        color: gpm.status === 'Selesai' ? '#166534' : '#1e40af'
-                                      }}>
-                                        {gpm.status}
-                                      </span>
-                                    </td>
-                                    <td style={{ padding: '10px', textAlign: 'center' }}>
-                                      <button
-                                        type="button"
-                                        className="kabid-btn-outline"
-                                        onClick={() => setModalDetailWarga({ buka: true, acara: gpm, pencarian: '' })}
-                                      >
-                                        👥 Data ({gpm.terdaftar})
-                                      </button>
-                                    </td>
-                                  </tr>
+                              {(() => {
+                                const pagGpmKadis = paginasiAdminService.paginasi(
+                                  daftarGpmKadisTerfilter,
+                                  ambilHal('kadis-lap-gpm'),
+                                  8
                                 );
-                              })}
+                                return pagGpmKadis.items.map((gpm, idx) => {
+                                  const serapan = gpm.target_kuota > 0 ? ((gpm.terlayani / gpm.target_kuota) * 100).toFixed(1) : '0.0';
+                                  const satuan = gpm.satuan_penerima || 'Warga';
+                                  return (
+                                    <tr key={gpm.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                      <td style={{ padding: '10px' }}>{pagGpmKadis.indeksMulai + idx}</td>
+                                      <td style={{ padding: '10px' }}>
+                                        <strong>{gpm.nama_acara}</strong>
+                                        <div style={{ fontSize: '0.78rem', color: '#64748b' }}>{gpm.lokasi}</div>
+                                      </td>
+                                      <td style={{ padding: '10px' }}>{gpm.kecamatan}</td>
+                                      <td style={{ padding: '10px', whiteSpace: 'nowrap' }}>{gpm.tanggal}</td>
+                                      <td style={{ padding: '10px', textAlign: 'right', fontWeight: 700 }}>{gpm.target_kuota} {satuan}</td>
+                                      <td
+                                        style={{ padding: '10px', textAlign: 'right', cursor: 'pointer', color: '#1d4ed8', fontWeight: 700 }}
+                                        onClick={() => setModalDetailWarga({ buka: true, acara: gpm, pencarian: '' })}
+                                        title="Klik untuk membuka data pendaftar warga"
+                                      >
+                                        {gpm.terdaftar}
+                                      </td>
+                                      <td style={{ padding: '10px', textAlign: 'right', fontWeight: 800, color: gpm.terlayani > 0 ? '#166534' : '#64748b' }}>
+                                        {gpm.terlayani} {satuan}
+                                      </td>
+                                      <td style={{ padding: '10px', textAlign: 'center', fontWeight: 700 }}>{serapan}%</td>
+                                      <td style={{ padding: '10px', textAlign: 'center' }}>
+                                        <span style={{
+                                          padding: '3px 8px',
+                                          borderRadius: '4px',
+                                          fontSize: '0.72rem',
+                                          fontWeight: 700,
+                                          background: gpm.status === 'Selesai' ? '#dcfce7' : '#eff6ff',
+                                          color: gpm.status === 'Selesai' ? '#166534' : '#1e40af'
+                                        }}>
+                                          {gpm.status}
+                                        </span>
+                                      </td>
+                                      <td style={{ padding: '10px', textAlign: 'center' }}>
+                                        <button
+                                          type="button"
+                                          className="kabid-btn-outline"
+                                          onClick={() => setModalDetailWarga({ buka: true, acara: gpm, pencarian: '' })}
+                                        >
+                                          👥 Data ({gpm.terdaftar})
+                                        </button>
+                                      </td>
+                                    </tr>
+                                  );
+                                });
+                              })()}
                               <tr style={{ background: '#fef2f2', fontWeight: 800, color: '#8b1e1e', borderTop: '2px solid #8b1e1e' }}>
                                 <td colSpan={4} style={{ padding: '10px' }}>TOTAL ({daftarGpmKadisTerfilter.length} KEGIATAN GPM)</td>
                                 <td style={{ padding: '10px', textAlign: 'right' }}>{totalKuotaKadisLap.toLocaleString('id-ID')}</td>
@@ -7153,6 +7486,11 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                           )}
                         </tbody>
                       </table>
+                      <BarPaginasiRingkas
+                        hasilPaginasi={paginasiAdminService.paginasi(daftarGpmKadisTerfilter, ambilHal('kadis-lap-gpm'), 8)}
+                        onGantiHalaman={(h) => aturHal('kadis-lap-gpm', h)}
+                        labelSatuan="kegiatan GPM"
+                      />
                     </div>
 
                     <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end', textAlign: 'center' }}>
@@ -7443,36 +7781,50 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
 
                         {hargaTerbitKadisTerfilter.length === 0 ? (
                           <div className="staf-empty-box">Tidak ada data harga terbit sesuai filter yang dipilih.</div>
-                        ) : (
-                          <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem', minWidth: '640px' }}>
-                              <thead>
-                                <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left' }}>
-                                  <th style={{ padding: '10px' }}>No.</th>
-                                  <th style={{ padding: '10px' }}>Komoditas</th>
-                                  <th style={{ padding: '10px' }}>Kategori</th>
-                                  <th style={{ padding: '10px' }}>Pasar Pantauan</th>
-                                  <th style={{ padding: '10px' }}>Tanggal Penetapan</th>
-                                  <th style={{ padding: '10px', textAlign: 'right' }}>Harga Acuan</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {hargaTerbitKadisTerfilter.map((h, idx) => (
-                                  <tr key={h.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                                    <td style={{ padding: '10px' }}>{idx + 1}</td>
-                                    <td style={{ padding: '10px', fontWeight: 700 }}>{h.nama_komoditas}</td>
-                                    <td style={{ padding: '10px' }}>{h.kategori}</td>
-                                    <td style={{ padding: '10px' }}>{h.nama_pasar}</td>
-                                    <td style={{ padding: '10px', color: '#475569' }}>{h.tanggal_penetapan || '-'}</td>
-                                    <td style={{ padding: '10px', textAlign: 'right', fontWeight: 800, color: '#8b1e1e' }}>
-                                      {formatRupiah(h.harga)} / {formatSatuanTampil(h.satuan)}
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        )}
+                        ) : (() => {
+                          const pagHargaKadis = paginasiAdminService.paginasi(
+                            hargaTerbitKadisTerfilter,
+                            ambilHal('kadis-lap-harga'),
+                            15
+                          );
+                          return (
+                            <>
+                              <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem', minWidth: '640px' }}>
+                                  <thead>
+                                    <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left' }}>
+                                      <th style={{ padding: '10px' }}>No.</th>
+                                      <th style={{ padding: '10px' }}>Komoditas</th>
+                                      <th style={{ padding: '10px' }}>Kategori</th>
+                                      <th style={{ padding: '10px' }}>Pasar Pantauan</th>
+                                      <th style={{ padding: '10px' }}>Tanggal Penetapan</th>
+                                      <th style={{ padding: '10px', textAlign: 'right' }}>Harga Acuan</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {pagHargaKadis.items.map((h, idx) => (
+                                      <tr key={h.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                        <td style={{ padding: '10px' }}>{pagHargaKadis.indeksMulai + idx}</td>
+                                        <td style={{ padding: '10px', fontWeight: 700 }}>{h.nama_komoditas}</td>
+                                        <td style={{ padding: '10px' }}>{h.kategori}</td>
+                                        <td style={{ padding: '10px' }}>{h.nama_pasar}</td>
+                                        <td style={{ padding: '10px', color: '#475569' }}>{h.tanggal_penetapan || '-'}</td>
+                                        <td style={{ padding: '10px', textAlign: 'right', fontWeight: 800, color: '#8b1e1e' }}>
+                                          {formatRupiah(h.harga)} / {formatSatuanTampil(h.satuan)}
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                              <BarPaginasiRingkas
+                                hasilPaginasi={pagHargaKadis}
+                                onGantiHalaman={(h) => aturHal('kadis-lap-harga', h)}
+                                labelSatuan="baris pratinjau (ekspor mencakup semua data)"
+                              />
+                            </>
+                          );
+                        })()}
 
                         <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end', textAlign: 'center' }}>
                           <div style={{ width: '300px' }}>

@@ -18,6 +18,9 @@ import { jadwalGPMService } from '../services/JadwalGPMService';
 import { masterDataService } from '../services/MasterDataService';
 // // Modul: Sinkronisasi Data Otomatis Anti-F5 (OOP - Manajemen GPM Petugas)
 import { sinkronisasiRealtimeService } from '../services/SinkronisasiRealtimeService';
+// // Modul: Paginasi Ringkas Daftar Acara, Riwayat & Antrean GPM (OOP)
+import { paginasiAdminService } from '../services/PaginasiAdminService';
+import BarPaginasiRingkas from './BarPaginasiRingkas';
 import './PetugasGPMManager.css';
 
 // Ikon Pin Peta Petugas Leaflet
@@ -57,6 +60,9 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
     jabatan: 'Kepala Bidang Cadangan dan Distribusi Pangan'
   };
   const [komoditasAcaraTerbukaMap, setKomoditasAcaraTerbukaMap] = useState({});
+  const [halamanAcaraAktif, setHalamanAcaraAktif] = useState(1);
+  const [halamanRiwayatGpm, setHalamanRiwayatGpm] = useState(1);
+  const [halamanAntreanWarga, setHalamanAntreanWarga] = useState(1);
   // ─────────────────────────────────────────────
   // 1. STATE MANAGEMENT (MASTER-DETAIL EVENT WORKSPACE)
   // ─────────────────────────────────────────────
@@ -910,9 +916,12 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                     )}
                   </div>
                 </div>
-              ) : (
-                <div className="gpm-active-cards-grid">
-                  {daftarAcara.map((acara) => {
+              ) : (() => {
+                const pagAcaraAktif = paginasiAdminService.paginasi(daftarAcara, halamanAcaraAktif, 6);
+                return (
+                  <>
+                    <div className="gpm-active-cards-grid">
+                      {pagAcaraAktif.items.map((acara) => {
                     const st = acara.statusOperasional;
                     const menungguCount = Math.max(0, (st.terisi || 0) - (st.totalHadir || 0));
                     const satuan = String(acara.mode_penerima || 'individu').toLowerCase() === 'keluarga' ? 'KK' : 'Warga';
@@ -1044,8 +1053,15 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                       </div>
                     );
                   })}
-                </div>
-              )}
+                    </div>
+                    <BarPaginasiRingkas
+                      hasilPaginasi={pagAcaraAktif}
+                      onGantiHalaman={setHalamanAcaraAktif}
+                      labelSatuan="agenda aktif"
+                    />
+                  </>
+                );
+              })()}
             </div>
           )}
 
@@ -1078,9 +1094,12 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                     Kegiatan GPM yang telah diselesaikan akan otomatis terarsip di sini.
                   </p>
                 </div>
-              ) : (
-                <div className="history-cards-grid">
-                  {daftarRiwayat.map((acara) => (
+              ) : (() => {
+                const pagRiwayatGpm = paginasiAdminService.paginasi(daftarRiwayat, halamanRiwayatGpm, 6);
+                return (
+                  <>
+                    <div className="history-cards-grid">
+                      {pagRiwayatGpm.items.map((acara) => (
                     <div key={acara.id} className="history-card-item">
                       <div className="history-card-head">
                         <div>
@@ -1139,8 +1158,15 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                       </div>
                     </div>
                   ))}
-                </div>
-              )}
+                    </div>
+                    <BarPaginasiRingkas
+                      hasilPaginasi={pagRiwayatGpm}
+                      onGantiHalaman={setHalamanRiwayatGpm}
+                      labelSatuan="riwayat GPM"
+                    />
+                  </>
+                );
+              })()}
             </div>
           )}
         </>
@@ -1567,7 +1593,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                           </td>
                         </tr>
                       ) : (
-                        pendaftarTerfilter.map((item) => {
+                        paginasiAdminService.paginasi(pendaftarTerfilter, halamanAntreanWarga, 10).items.map((item) => {
                           const parsed = gpmService.parseDataPendaftar(item);
                           const isHadir = String(parsed.status_kehadiran || '').toLowerCase() === 'hadir';
                           const isHangus = String(parsed.status_kehadiran || '').toLowerCase() === 'hangus';
@@ -1645,6 +1671,11 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                     </tbody>
                   </table>
                 </div>
+                <BarPaginasiRingkas
+                  hasilPaginasi={paginasiAdminService.paginasi(pendaftarTerfilter, halamanAntreanWarga, 10)}
+                  onGantiHalaman={setHalamanAntreanWarga}
+                  labelSatuan="pendaftar"
+                />
               </div>
             )}
           </>

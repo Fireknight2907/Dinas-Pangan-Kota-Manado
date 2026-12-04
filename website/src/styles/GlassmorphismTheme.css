@@ -35,15 +35,15 @@
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────────
-   2. NAVBAR & TOPBAR FROSTED GLASS (STICKY)
+   2. NAVBAR & TOPBAR BERSIH SOLID (ANTI TEMBUS TEKS HERO SAAT DIGULIR)
    ───────────────────────────────────────────────────────────────────────────────── */
 .sipatokaan-navbar,
 .petugas-top-bar {
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: var(--glass-blur-lg);
-  -webkit-backdrop-filter: var(--glass-blur-lg);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.78);
-  box-shadow: var(--glass-shadow-bar);
+  background: #ffffff;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 1px solid #e5e7eb;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
 }
 
 .nav-tab.active {
@@ -340,6 +340,453 @@
   backdrop-filter: blur(14px) saturate(160%);
   -webkit-backdrop-filter: blur(14px) saturate(160%);
   border-top: 1px solid rgba(226, 232, 240, 0.85);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────────
+   8. ANIMASI TRANSISI HALAMAN, LOGIN & INTERAKSI KLIK HALUS (MICRO-ANIMATIONS)
+   ───────────────────────────────────────────────────────────────────────────────── */
+@keyframes sipatokaanPageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sipatokaanCardPop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sipatokaanSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sipatokaanShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  45% { transform: translateX(6px); }
+  70% { transform: translateX(-4px); }
+  85% { transform: translateX(3px); }
+}
+
+.sipatokaan-route-stage,
+.dashboard-page-container {
+  animation: sipatokaanPageEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.login-portal-card {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+}
+
+.login-portal-card.is-login-success {
+  transform: scale(1.015);
+  box-shadow:
+    0 28px 65px -10px rgba(22, 163, 74, 0.38),
+    0 0 0 2px rgba(134, 239, 172, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.login-error-alert {
+  animation: sipatokaanShake 0.34s ease;
+}
+
+.login-success-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(220, 252, 231, 0.96);
+  color: #166534;
+  border: 1px solid #86efac;
+  padding: 11px 14px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  margin-bottom: 16px;
+  animation: sipatokaanCardPop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.login-btn-spinner {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  border: 2.5px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: sipatokaanSpin 0.7s linear infinite;
+}
+
+.btn-login-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* Efek klik taktil halus pada tombol, tab, chip & kartu interaktif */
+.nav-tab,
+.btn-login-petugas,
+.btn-kelola-data,
+.sidebar-nav-btn,
+.filter-chip-btn,
+.parent-pill-btn,
+.subvariant-chip-btn,
+.mode-toggle-btn,
+.pengajuan-subnav-btn,
+.subnav-btn,
+.gpm-tab-pill,
+.stat-card-white,
+.commodity-card-item,
+.smart-commodity-card,
+.dp-market-card,
+.admin-page-btn,
+.cek-gpm-tab-btn,
+.btn-login-submit {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.22s ease, color 0.18s ease;
+}
+
+.nav-tab:active,
+.btn-login-petugas:active,
+.btn-kelola-data:active,
+.sidebar-nav-btn:active,
+.filter-chip-btn:active,
+.parent-pill-btn:active,
+.subvariant-chip-btn:active,
+.mode-toggle-btn:active,
+.pengajuan-subnav-btn:active,
+.subnav-btn:active,
+.gpm-tab-pill:active,
+.admin-page-btn:active,
+.cek-gpm-tab-btn:active,
+.btn-login-submit:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.stat-card-white:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--glass-shadow-hover);
+}
+
+.stat-card-white:active {
+  transform: translateY(0) scale(0.985);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────────
+   9. KOMPONEN PAGINASI, FILTER RINGKAS ADMIN & TAB ARSIP CEK GPM (WEB)
+   ───────────────────────────────────────────────────────────────────────────────── */
+.admin-toolbar-compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.admin-cat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-cat-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: rgba(255, 255, 255, 0.85);
+  color: #475569;
+  font-size: 0.77rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.admin-cat-pill:hover {
+  border-color: #8b1e1e;
+  color: #8b1e1e;
+}
+
+.admin-cat-pill.active {
+  background: linear-gradient(135deg, #8b1e1e 0%, #a52424 100%);
+  border-color: #8b1e1e;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(139, 30, 30, 0.22);
+}
+
+.admin-pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  background: rgba(248, 250, 252, 0.88);
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+.admin-pagination-info {
+  font-size: 0.8rem;
+  color: #475569;
+  font-weight: 600;
+}
+
+.admin-pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.admin-page-btn {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-page-btn:hover:not(:disabled) {
+  border-color: #8b1e1e;
+  color: #8b1e1e;
+  background: #fef2f2;
+}
+
+.admin-page-btn.active {
+  background: #8b1e1e;
+  border-color: #8b1e1e;
+  color: #ffffff;
+}
+
+.admin-page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.admin-pagination-bar.is-compact {
+  margin-top: 10px;
+  padding: 7px 10px;
+}
+
+.admin-page-compact-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #334155;
+  padding: 0 6px;
+}
+
+.admin-user-filter-full {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(150px, 1fr);
+  gap: 10px;
+  width: 100%;
+}
+
+@media (max-width: 640px) {
+  .admin-user-filter-full {
+    grid-template-columns: 1fr;
+  }
+}
+
+.staf-sub-note.is-clamped,
+.staf-sub-meta.is-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.fast-entry-table-scroll {
+  max-height: 440px;
+  overflow-y: auto;
+  overflow-x: auto;
+}
+
+.admin-mk-group-card {
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 4px 14px -8px rgba(15, 23, 42, 0.08);
+}
+
+.admin-mk-variant-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 255px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.admin-mk-variant-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.admin-mk-variant-row:hover {
+  border-color: #cbd5e1;
+  background: #f8fafc;
+}
+
+.admin-mk-variant-row.is-editing {
+  background: #eff6ff;
+  border-color: #3b82f6;
+}
+
+/* Cek GPM — Filter penuh + Tab Aktif vs Arsip Jelas */
+.cek-gpm-tabs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid #e2e8f0;
+  padding: 6px;
+  border-radius: 13px;
+  margin-top: 16px;
+  box-shadow: 0 4px 14px -8px rgba(15, 23, 42, 0.08);
+}
+
+.cek-gpm-tab-btn {
+  flex: 1 1 170px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 14px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cek-gpm-tab-btn:hover {
+  background: #f8fafc;
+  color: #8b1e1e;
+}
+
+.cek-gpm-tab-btn.active {
+  background: linear-gradient(135deg, #8b1e1e 0%, #a52424 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(139, 30, 30, 0.24);
+}
+
+.cek-gpm-tab-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: rgba(15, 23, 42, 0.08);
+  color: inherit;
+}
+
+.cek-gpm-tab-btn.active .cek-gpm-tab-count {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.cek-gpm-filter-full {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(180px, 1fr) minmax(180px, 1fr);
+  gap: 10px;
+  width: 100%;
+  margin-top: 12px;
+}
+
+@media (max-width: 820px) {
+  .cek-gpm-filter-full {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cek-gpm-archive-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(240, 253, 244, 0.92) 0%, rgba(236, 253, 245, 0.85) 100%);
+  border: 1px solid #bbf7d0;
+  color: #14532d;
+  font-size: 0.83rem;
+}
+
+.cek-gpm-card {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: var(--glass-shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.cek-gpm-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--glass-shadow-hover);
+}
+
+.cek-gpm-card.is-archive {
+  border-top: 3px solid #16a34a;
+}
+
+.cek-gpm-card.is-active-event {
+  border-top: 3px solid #2563eb;
+}
+
+.cek-gpm-actions-inline {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sipatokaan-route-stage,
+  .dashboard-page-container,
+  .login-error-alert,
+  .login-success-banner {
+    animation: none !important;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Hormati pengguna yang mengaktifkan mode transparansi rendah di OS */

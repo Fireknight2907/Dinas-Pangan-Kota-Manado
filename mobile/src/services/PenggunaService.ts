@@ -81,9 +81,9 @@ class PenggunaMobileService {
       case 'Superadmin':
         return [
           { id: 'dashboard', label: 'Beranda', icon: '📊' },
-          { id: 'input-harga', label: 'Masukan Data Pangan', icon: '📝' },
-          { id: 'verif-harga', label: 'Verifikasi Harga Pangan', icon: '✅' },
-          { id: 'kelola-gpm', label: 'Kelola GPM', icon: '🎟️' },
+          // // Modul: Penyatuan Menu Harga & GPM Superadmin (Tanpa Menu Duplikat Staf/Admin)
+          { id: 'verif-harga', label: 'Kelola & Verifikasi Harga', icon: '✅' },
+          { id: 'kelola-gpm', label: 'Kelola & Arsip GPM', icon: '🎟️' },
           { id: 'laporan', label: 'Laporan Bidang Pangan', icon: '📑' },
           { id: 'grafik-pangan', label: 'Grafik Pangan', icon: '📈' },
           { id: 'laporan-gpm', label: 'Laporan Eksekutif Kadis', icon: '📋' },
@@ -91,8 +91,7 @@ class PenggunaMobileService {
           // // Modul: Menu Penandatangan Laporan (Kadis & Kabid) khusus Admin & Superadmin
           { id: 'penandatangan', label: 'Penandatangan', icon: '🖋️' },
           { id: 'master-komoditas', label: 'Master Komoditas', icon: '🌾' },
-          { id: 'master-wilayah', label: 'Master Pasar & Wilayah', icon: '🗺️' },
-          { id: 'cek-gpm', label: 'Menu Cek GPM', icon: '🔍' }
+          { id: 'master-wilayah', label: 'Master Pasar & Wilayah', icon: '🗺️' }
         ];
 
       case 'Admin':

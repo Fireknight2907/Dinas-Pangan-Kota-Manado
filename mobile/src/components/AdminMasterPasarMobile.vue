@@ -112,22 +112,38 @@
       </button>
     </form>
 
-    <!-- Daftar Pasar Terdaftar -->
+    <!-- Daftar Pasar Terdaftar (Ringkas + Filter + Paginasi) -->
     <div class="m-amp-list-wrap">
-      <h4>Daftar Pasar Terdaftar ({{ daftarPasarLengkap.length }})</h4>
-      <div v-if="daftarPasarLengkap.length === 0" class="m-amp-empty">
-        Belum ada pasar tersimpan di tabel master_pasar.
+      <h4>
+        Daftar Pasar Terdaftar ({{ daftarPasarTerfilter.length }}{{ daftarPasarTerfilter.length !== daftarPasarLengkap.length ? ` / ${daftarPasarLengkap.length}` : '' }})
+      </h4>
+
+      <div class="m-amp-list-filters">
+        <input
+          v-model="cariDaftarPasar"
+          type="text"
+          placeholder="🔍 Cari pasar atau alamat..."
+          @input="halamanPasar = 1"
+        />
+        <select v-model="filterKecPasar" @change="halamanPasar = 1">
+          <option value="Semua">📍 Semua Kecamatan</option>
+          <option v-for="kec in daftarKecamatan" :key="kec" :value="kec">Kec. {{ kec }}</option>
+        </select>
+      </div>
+
+      <div v-if="daftarPasarTerfilter.length === 0" class="m-amp-empty">
+        {{ daftarPasarLengkap.length === 0 ? 'Belum ada pasar tersimpan di tabel master_pasar.' : 'Tidak ada pasar yang cocok dengan filter.' }}
       </div>
       <div v-else class="m-amp-cards">
         <div
-          v-for="p in daftarPasarLengkap"
+          v-for="p in hasilPaginasiPasar.items"
           :key="p.id || p.nama_pasar"
           :class="['m-amp-card', modeEditPasar && (modeEditPasar.id === p.id || modeEditPasar.nama_pasar === p.nama_pasar) ? 'editing' : '']"
         >
           <div class="m-amp-card-head">
             <strong>🏪 {{ p.nama_pasar }}</strong>
             <span v-if="p.punyaKoordinat" class="m-amp-pin-ok">📍 Bertitik</span>
-            <span v-else class="m-amp-pin-warn">⚠️ Belum Ada Titik</span>
+            <span v-else class="m-amp-pin-warn">⚠️ Tanpa Pin</span>
           </div>
           <div class="m-amp-card-sub">
             <span v-if="p.kecamatan">Kec. {{ p.kecamatan }} · </span>
@@ -142,6 +158,26 @@
             </button>
           </div>
         </div>
+
+        <div v-if="hasilPaginasiPasar.totalHalaman > 1" class="m-amp-pager">
+          <button
+            type="button"
+            class="m-amp-page-btn"
+            :disabled="hasilPaginasiPasar.halamanAman <= 1"
+            @click="halamanPasar = Math.max(1, hasilPaginasiPasar.halamanAman - 1)"
+          >
+            ← Prev
+          </button>
+          <span>Hal {{ hasilPaginasiPasar.halamanAman }} / {{ hasilPaginasiPasar.totalHalaman }}</span>
+          <button
+            type="button"
+            class="m-amp-page-btn"
+            :disabled="hasilPaginasiPasar.halamanAman >= hasilPaginasiPasar.totalHalaman"
+            @click="halamanPasar = Math.min(hasilPaginasiPasar.totalHalaman, hasilPaginasiPasar.halamanAman + 1)"
+          >
+            Next →
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -155,6 +191,8 @@ import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue';
 import L from 'leaflet';
 import { masterDataMobileService, type ItemMasterPasar } from '../services/MasterDataService';
 import { geocodingMobileService, type KandidatLokasiPeta } from '../services/GeocodingService';
+// // Modul: Layanan Paginasi & Filter Ringkas Master Pasar Mobile (OOP)
+import { paginasiAdminMobileService } from '../services/PaginasiAdminService';
 
 const props = defineProps<{
   daftarPasarLengkap: ItemMasterPasar[];
@@ -182,6 +220,26 @@ const infoGeocode = ref('');
 const kataCariPeta = ref('');
 const sedangCariPeta = ref(false);
 const hasilCariPeta = ref<KandidatLokasiPeta[]>([]);
+const cariDaftarPasar = ref('');
+const filterKecPasar = ref('Semua');
+const halamanPasar = ref(1);
+
+const daftarPasarTerfilter = computed(() => {
+  const q = cariDaftarPasar.value.trim().toLowerCase();
+  return (props.daftarPasarLengkap || []).filter((p) => {
+    if (filterKecPasar.value !== 'Semua' && String(p.kecamatan || '').toLowerCase() !== filterKecPasar.value.toLowerCase()) {
+      return false;
+    }
+    if (q && !`${p.nama_pasar || ''} ${p.kecamatan || ''} ${p.alamat || ''}`.toLowerCase().includes(q)) {
+      return false;
+    }
+    return true;
+  });
+});
+
+const hasilPaginasiPasar = computed(() =>
+  paginasiAdminMobileService.paginasi(daftarPasarTerfilter.value, halamanPasar.value, 5)
+);
 
 let mapAdmin: L.Map | null = null;
 let markerAktif: L.Marker | null = null;
@@ -430,7 +488,7 @@ const simpanPasar = async () => {
     emit('data-berubah', terbaru);
     resetForm();
   } catch (err: any) {
-    pesanError.value = err?.message || 'Gagal menyimpan pasar ke Supabase.';
+    pesanError.value = err?.message || 'Gagal menyimpan pasar ke basis data.';
   } finally {
     sedangSimpan.value = false;
   }
@@ -539,5 +597,53 @@ onUnmounted(() => {
 .m-amp-tool {
   border-radius: 11px;
   min-height: 40px;
+}
+
+.m-amp-list-filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.m-amp-list-filters input,
+.m-amp-list-filters select {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 11px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  font-size: 0.78rem;
+  color: #0f172a;
+}
+
+.m-amp-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.m-amp-page-btn {
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #8b1e1e;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.m-amp-page-btn:disabled {
+  opacity: 0.45;
 }
 </style>

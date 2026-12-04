@@ -18,7 +18,7 @@
         ← Kembali ke Beranda
       </button>
 
-      <div class="mobile-login-card">
+      <div :class="['mobile-login-card', berhasilLoginMobile ? 'is-login-success' : '']">
         <!-- Logo& Brand Header -->
         <div class="mobile-login-brand">
           <div class="mobile-login-logo">
@@ -81,8 +81,14 @@
             <strong>{{ Math.floor(sisaWaktuLockoutMobile / 60) }}:{{ String(sisaWaktuLockoutMobile % 60).padStart(2, '0') }}</strong>
           </div>
 
-          <button type="submit" class="btn-m-submit" :disabled="sedangLogin || sisaWaktuLockoutMobile > 0">
-            {{ sedangLogin ? 'Memproses...' : (sisaWaktuLockoutMobile > 0 ? '🔒 Dikunci' : 'Masuk Sekarang') }}
+          <!-- Alert Sukses Animasi saat berhasil login Mobile -->
+          <div v-if="berhasilLoginMobile" class="m-login-success-banner">
+            ✓ Masuk berhasil! Membuka dasbor...
+          </div>
+
+          <button type="submit" class="btn-m-submit" :disabled="sedangLogin || berhasilLoginMobile || sisaWaktuLockoutMobile > 0">
+            <span v-if="sedangLogin && !berhasilLoginMobile" class="m-login-spinner"></span>
+            <span>{{ berhasilLoginMobile ? '✓ Berhasil Masuk' : (sedangLogin ? 'Memproses...' : (sisaWaktuLockoutMobile > 0 ? '🔒 Dikunci' : 'Masuk Sekarang')) }}</span>
           </button>
         </form>
       </div>
@@ -103,16 +109,16 @@
             <div class="staff-brand-details">
               <div class="staff-brand-title-line">
                 <h2 class="staff-header-name">SI PATOKAAN</h2>
-                <!-- Indikator Status Online ditempatkan menyatu rapi dengan judul -->
+                <!-- Indikator Status Koneksi 1 Titik (Hijau = Terhubung, Merah = Terputus) -->
                 <button 
                   type="button" 
-                  class="btn-server-status-pill" 
+                  class="btn-server-status-pill is-dot-only" 
                   :class="statusKoneksi.online ? 'is-online' : 'is-offline'" 
                   @click="bukaModalServer"
-                  title="Status Koneksi Sistem"
+                  :title="statusKoneksi.online ? 'Terhubung ke Peladen' : 'Tidak Terhubung ke Peladen'"
+                  :aria-label="statusKoneksi.online ? 'Status koneksi terhubung' : 'Status koneksi terputus'"
                 >
                   <span class="status-pulse-dot"></span>
-                  <span class="status-label-short">{{ statusKoneksi.online ? 'Terhubung' : 'Luring' }}</span>
                 </button>
               </div>
               <div class="staff-header-sub-row">
@@ -636,7 +642,7 @@
               <div v-if="daftarPengajuanTerfilterMobile.length === 0" class="m-empty-box">
                 {{ belumMigrasiPengajuanMobile ? 'Menunggu migrasi tabel pengajuan_harga.' : 'Belum ada dokumen pengajuan untuk status ini.' }}
               </div>
-              <div v-else v-for="p in daftarPengajuanTerfilterMobile" :key="p.id" class="m-staf-sub-card">
+              <div v-else v-for="p in pagMobile('staf-daftar', daftarPengajuanTerfilterMobile, 5).items" :key="p.id" class="m-staf-sub-card">
                 <div class="m-staf-sub-top">
                   <strong>📍 {{ p.nama_pasar }}</strong>
                   <span :class="['m-staf-batch-pill', 'st-' + String(p.status || 'Diajukan').toLowerCase()]">
@@ -644,7 +650,7 @@
                   </span>
                 </div>
                 <div class="m-staf-sub-meta">📅 {{ p.tanggal_tampil }} · {{ p.items?.length || 0 }} komoditas</div>
-                <div v-if="p.catatan_verifikasi" :class="['m-staf-sub-note', p.status === 'Ditolak' ? 'is-reject' : '']">
+                <div v-if="p.catatan_verifikasi" :class="['m-staf-sub-note is-clamped', p.status === 'Ditolak' ? 'is-reject' : '']">
                   💬 {{ p.catatan_verifikasi }}
                 </div>
                 <div class="m-staf-sub-btns">
@@ -673,6 +679,11 @@
                   </template>
                 </div>
               </div>
+              <BarPaginasiMobile
+                :hasil-paginasi="pagMobile('staf-daftar', daftarPengajuanTerfilterMobile, 5)"
+                label-satuan="pengajuan"
+                @ganti-halaman="aturHalMobile('staf-daftar', $event)"
+              />
             </div>
           </div>
 
@@ -727,7 +738,7 @@
               <div v-else-if="hargaAktifPasarTerfilterMobile.length === 0" class="m-empty-box">
                 Tidak ada komoditas yang cocok dengan pencarian atau kategori terpilih.
               </div>
-              <div v-for="item in hargaAktifPasarTerfilterMobile" :key="item.id" class="price-stack-row">
+              <div v-for="item in pagMobile('staf-terbit', hargaAktifPasarTerfilterMobile, 8).items" :key="item.id" class="price-stack-row">
                 <div class="price-info-left">
                   <div class="item-main-title">
                     <strong>{{ item.nama_komoditas }}</strong>
@@ -767,6 +778,11 @@
                   </div>
                 </div>
               </div>
+              <BarPaginasiMobile
+                :hasil-paginasi="pagMobile('staf-terbit', hargaAktifPasarTerfilterMobile, 8)"
+                label-satuan="komoditas"
+                @ganti-halaman="aturHalMobile('staf-terbit', $event)"
+              />
             </div>
           </div>
         </div>
@@ -912,7 +928,7 @@
                 Belum ada paket pengajuan harga tercatat.
               </div>
               <div v-else class="m-staf-market-list">
-                <div v-for="p in ringkasanBerandaStafMobile.pengajuanTerbaru" :key="p.id" class="m-staf-sub-card">
+                <div v-for="p in pagMobile('beranda-staf-sub', ringkasanBerandaStafMobile.pengajuanTerbaru, 3).items" :key="p.id" class="m-staf-sub-card">
                   <div class="m-staf-sub-top">
                     <strong>📍 {{ p.nama_pasar }}</strong>
                     <span :class="['m-staf-batch-pill', 'st-' + String(p.status || 'Diajukan').toLowerCase()]">
@@ -920,7 +936,7 @@
                     </span>
                   </div>
                   <div class="m-staf-sub-meta">📅 {{ p.tanggal_tampil }} · {{ p.items?.length || 0 }} komoditas</div>
-                  <div v-if="p.catatan_verifikasi" :class="['m-staf-sub-note', p.status === 'Ditolak' ? 'is-reject' : '']">
+                  <div v-if="p.catatan_verifikasi" :class="['m-staf-sub-note is-clamped', p.status === 'Ditolak' ? 'is-reject' : '']">
                     💬 {{ p.catatan_verifikasi }}
                   </div>
                   <div class="m-staf-sub-btns">
@@ -952,6 +968,11 @@
                     </button>
                   </div>
                 </div>
+                <BarPaginasiMobile
+                  :hasil-paginasi="pagMobile('beranda-staf-sub', ringkasanBerandaStafMobile.pengajuanTerbaru, 3)"
+                  label-satuan="pengajuan"
+                  @ganti-halaman="aturHalMobile('beranda-staf-sub', $event)"
+                />
               </div>
             </div>
 
@@ -967,7 +988,7 @@
                 Tidak ada jadwal GPM aktif saat ini.
               </div>
               <div v-else class="m-staf-market-list">
-                <div v-for="acara in ringkasanBerandaStafMobile.agendaGPMTerdekat" :key="acara.id" class="m-staf-sub-card">
+                <div v-for="acara in pagMobile('beranda-staf-gpm', ringkasanBerandaStafMobile.agendaGPMTerdekat, 3).items" :key="acara.id" class="m-staf-sub-card">
                   <div class="m-staf-sub-top">
                     <strong>{{ acara.nama_acara }}</strong>
                     <span class="m-staf-batch-pill st-diverifikasi">{{ acara.statusOperasional.label }}</span>
@@ -987,6 +1008,11 @@
                     📂 Kelola Acara &amp; Pindai QR →
                   </button>
                 </div>
+                <BarPaginasiMobile
+                  :hasil-paginasi="pagMobile('beranda-staf-gpm', ringkasanBerandaStafMobile.agendaGPMTerdekat, 3)"
+                  label-satuan="agenda"
+                  @ganti-halaman="aturHalMobile('beranda-staf-gpm', $event)"
+                />
               </div>
             </div>
           </template>
@@ -1072,7 +1098,7 @@
                 Tidak ada antrean paket pengajuan yang tertunda saat ini.
               </div>
               <div v-else class="m-staf-market-list">
-                <div v-for="p in ringkasanBerandaKabidMobile.antreanPengajuanTerbaru" :key="p.id" class="m-staf-sub-card">
+                <div v-for="p in pagMobile('beranda-kabid-antre', ringkasanBerandaKabidMobile.antreanPengajuanTerbaru, 3).items" :key="p.id" class="m-staf-sub-card">
                   <div class="m-staf-sub-top">
                     <strong>📍 {{ p.nama_pasar }}</strong>
                     <span class="m-staf-batch-pill st-diajukan">{{ p.items?.length || 0 }} komoditas</span>
@@ -1083,6 +1109,11 @@
                     <button type="button" class="btn-m-approve" :disabled="sedangAjukanBatchMobile" @click="setujuiPengajuanBatchMobile(p)">✓ Setujui</button>
                   </div>
                 </div>
+                <BarPaginasiMobile
+                  :hasil-paginasi="pagMobile('beranda-kabid-antre', ringkasanBerandaKabidMobile.antreanPengajuanTerbaru, 3)"
+                  label-satuan="antrean"
+                  @ganti-halaman="aturHalMobile('beranda-kabid-antre', $event)"
+                />
               </div>
             </div>
 
@@ -1145,7 +1176,7 @@
                 Belum ada kegiatan GPM pada periode {{ ringkasanBerandaKabidMobile.labelPeriode }}.
               </div>
               <div v-else class="m-staf-market-list">
-                <div v-for="a in ringkasanBerandaKabidMobile.gpmPeriodeList" :key="a.id" class="m-staf-sub-card">
+                <div v-for="a in pagMobile('beranda-kabid-gpm', ringkasanBerandaKabidMobile.gpmPeriodeList, 4).items" :key="a.id" class="m-staf-sub-card">
                   <div class="m-staf-sub-top">
                     <strong>{{ a.nama_acara }}</strong>
                     <span :class="['m-staf-batch-pill', a.statusOperasional.sudahBerakhir ? 'st-diverifikasi' : 'st-diajukan']">
@@ -1154,12 +1185,17 @@
                   </div>
                   <div class="m-staf-sub-meta">📍 {{ a.lokasi }} ({{ a.kecamatan || '-' }}) · 📅 {{ a.tanggal }}</div>
                   <div class="m-staf-sub-meta">
-                    Hadir <strong>{{ a.hadirRiil }}</strong> / {{ a.kuotaRiil }} kuota ({{ a.persenSerapan }}%) · Daftar: {{ a.terdaftarRiil }}
+                    Hadir <strong>{{ a.hadirRiil }}</strong> / {{ a.kuotaRiil }} kuota ({{ paginasiAdminMobileService.formatPersenRealisasi(a.hadirRiil, a.kuotaRiil) }}) · Daftar: {{ a.terdaftarRiil }}
                   </div>
                   <div class="m-kabid-serapan-bar">
-                    <div class="m-kabid-serapan-fill" :style="{ width: a.persenSerapan + '%' }"></div>
+                    <div class="m-kabid-serapan-fill" :style="{ width: (a.hadirRiil > 0 ? Math.max(4, a.persenSerapan) : 0) + '%' }"></div>
                   </div>
                 </div>
+                <BarPaginasiMobile
+                  :hasil-paginasi="pagMobile('beranda-kabid-gpm', ringkasanBerandaKabidMobile.gpmPeriodeList, 4)"
+                  label-satuan="kegiatan"
+                  @ganti-halaman="aturHalMobile('beranda-kabid-gpm', $event)"
+                />
               </div>
             </div>
           </template>
@@ -1448,42 +1484,35 @@
               </div>
             </div>
 
-            <!-- Akses Cepat Seluruh 10 Modul (Superadmin Full Feature) -->
+            <!-- Akses Cepat Modul Terpadu Superadmin (Tanpa Menu Duplikat) -->
             <div class="m-qa-panel">
-              <h3 class="m-qa-title">🧭 Akses Cepat Seluruh 10 Modul (Fitur Lengkap):</h3>
+              <h3 class="m-qa-title">🧭 Akses Cepat Modul Terpadu Superadmin:</h3>
               <div class="m-qa-grid">
-                <button type="button" class="m-qa-card" @click="menuPetugas = 'input-harga'">
-                  <span class="m-qa-icon">📝</span>
-                  <div class="m-qa-detail">
-                    <strong>Masukan Data Pangan (Staf)</strong>
-                    <small>Isi &amp; ajukan paket harga komoditas per pasar</small>
-                  </div>
-                </button>
                 <button type="button" class="m-qa-card m-qa-primary" @click="menuPetugas = 'verif-harga'">
                   <span class="m-qa-icon">✅</span>
                   <div class="m-qa-detail">
-                    <strong>Verifikasi &amp; Catat Langsung (Kabid)</strong>
-                    <small>{{ ringkasanBerandaAdminMobile.kpi.pengajuanMenunggu }} paket menunggu + pencatatan langsung</small>
+                    <strong>Kelola &amp; Verifikasi Harga</strong>
+                    <small>{{ ringkasanBerandaAdminMobile.kpi.pengajuanMenunggu }} paket menunggu + catat &amp; terbit langsung</small>
                   </div>
                 </button>
                 <button type="button" class="m-qa-card" @click="menuPetugas = 'kelola-gpm'">
                   <span class="m-qa-icon">🎟️</span>
                   <div class="m-qa-detail">
-                    <strong>Kelola &amp; Pindai QR GPM</strong>
-                    <small>Jadwal GPM, pindai QR, kuota &amp; selesaikan acara</small>
+                    <strong>Kelola &amp; Arsip GPM</strong>
+                    <small>Jadwal GPM, pindai QR, kuota, arsip selesai &amp; Excel</small>
                   </div>
                 </button>
                 <button type="button" class="m-qa-card" @click="menuPetugas = 'laporan'">
                   <span class="m-qa-icon">📑</span>
                   <div class="m-qa-detail">
-                    <strong>Laporan Bidang Pangan (Kabid)</strong>
+                    <strong>Laporan Bidang Pangan</strong>
                     <small>Rekap harga &amp; GPM, unduh Excel (.xlsx) &amp; PDF A4</small>
                   </div>
                 </button>
                 <button type="button" class="m-qa-card" @click="menuPetugas = 'grafik-pangan'; muatTrenKadis()">
                   <span class="m-qa-icon">📈</span>
                   <div class="m-qa-detail">
-                    <strong>Grafik Tren Pangan (Kadis)</strong>
+                    <strong>Grafik Tren Pangan</strong>
                     <small>Analisis fluktuasi harga &amp; ekspor Excel/PDF tren</small>
                   </div>
                 </button>
@@ -1501,6 +1530,13 @@
                     <small>Atur semua peran (termasuk Superadmin) &amp; atur ulang sandi</small>
                   </div>
                 </button>
+                <button type="button" class="m-qa-card" @click="menuPetugas = 'penandatangan'">
+                  <span class="m-qa-icon">🖋️</span>
+                  <div class="m-qa-detail">
+                    <strong>Pejabat Penandatangan</strong>
+                    <small>Atur nama, gelar &amp; NIP Kadis/Kabid untuk dokumen resmi</small>
+                  </div>
+                </button>
                 <button type="button" class="m-qa-card" @click="menuPetugas = 'master-komoditas'">
                   <span class="m-qa-icon">🌾</span>
                   <div class="m-qa-detail">
@@ -1513,13 +1549,6 @@
                   <div class="m-qa-detail">
                     <strong>Master Pasar &amp; Wilayah</strong>
                     <small>Titik peta pasar tradisional &amp; kecamatan Kota Manado</small>
-                  </div>
-                </button>
-                <button type="button" class="m-qa-card" @click="menuPetugas = 'cek-gpm'">
-                  <span class="m-qa-icon">🔍</span>
-                  <div class="m-qa-detail">
-                    <strong>Supervisi Menu Cek GPM</strong>
-                    <small>Inspeksi seluruh titik GPM aktif/arsip, warga &amp; Excel</small>
                   </div>
                 </button>
               </div>
@@ -1613,7 +1642,7 @@
 
               <div v-else class="m-gpm-active-list">
                 <div
-                  v-for="acara in daftarAcaraGPM"
+                  v-for="acara in pagMobile('kelola-gpm-aktif', daftarAcaraGPM, 4).items"
                   :key="acara.id"
                   class="m-gpm-active-card"
                 >
@@ -1744,6 +1773,11 @@
                     </button>
                   </div>
                 </div>
+                <BarPaginasiMobile
+                  :hasil-paginasi="pagMobile('kelola-gpm-aktif', daftarAcaraGPM, 4)"
+                  label-satuan="agenda aktif"
+                  @ganti-halaman="aturHalMobile('kelola-gpm-aktif', $event)"
+                />
               </div>
             </div>
 
@@ -1774,7 +1808,7 @@
               </div>
 
               <div v-else class="m-history-cards-wrap">
-                <div v-for="acara in daftarRiwayatGPM" :key="acara.id" class="m-history-event-card">
+                <div v-for="acara in pagMobile('kelola-gpm-riwayat', daftarRiwayatGPM, 4).items" :key="acara.id" class="m-history-event-card">
                   <div class="m-history-card-top">
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
                       <span class="m-history-tag-done">✓ Selesai</span>
@@ -1852,6 +1886,11 @@
                     </div>
                   </div>
                 </div>
+                <BarPaginasiMobile
+                  :hasil-paginasi="pagMobile('kelola-gpm-riwayat', daftarRiwayatGPM, 4)"
+                  label-satuan="riwayat"
+                  @ganti-halaman="aturHalMobile('kelola-gpm-riwayat', $event)"
+                />
               </div>
             </div>
           </template>
@@ -2204,17 +2243,7 @@
                   </div>
                   <div class="m-queue-items-list">
                     <div
-                      v-for="item in pendaftarGPMList.filter(i => {
-                        if (!cariAntreanMobile.trim()) return true;
-                        const q = cariAntreanMobile.toLowerCase().trim();
-                        return (
-                          (i.nama_pendaftar || '').toLowerCase().includes(q) ||
-                          String(i.nik || '').toLowerCase().includes(q) ||
-                          (i.nomor_telepon || '').includes(q) ||
-                          (i.kode_barcode || '').toLowerCase().includes(q) ||
-                          String(i.nomor_antrean || '').includes(q)
-                        );
-                      })"
+                      v-for="item in pagMobile('kelola-gpm-pendaftar', pendaftarGPMTerfilterMobile, 8).items"
                       :key="item.id"
                       class="m-queue-item-row"
                       :style="item.status_kehadiran === 'Hangus' ? { background: '#fff5f5', opacity: 0.82 } : undefined"
@@ -2271,6 +2300,11 @@
                         </button>
                       </div>
                     </div>
+                    <BarPaginasiMobile
+                      :hasil-paginasi="pagMobile('kelola-gpm-pendaftar', pendaftarGPMTerfilterMobile, 8)"
+                      label-satuan="pendaftar"
+                      @ganti-halaman="aturHalMobile('kelola-gpm-pendaftar', $event)"
+                    />
                   </div>
                 </template>
               </div>
@@ -2301,7 +2335,7 @@
                 <input type="text" v-model="formGPMBaru.lokasi" required placeholder="Contoh: Lapangan Bantik" />
               </div>
               <div class="s-field">
-                <label>Kecamatan di Manado (Master Data Supabase)</label>
+                <label>Kecamatan di Manado (Master Data)</label>
                 <select v-model="formGPMBaru.kecamatan" class="s-select-market" required>
                   <option v-for="kec in daftarKecamatanPilihanFormGPM" :key="kec" :value="kec">
                     {{ kec }}
@@ -2474,7 +2508,7 @@
               </div>
 
               <button type="submit" class="btn-publish-action" :disabled="sedangSimpanGPMBaru">
-                <span>📍</span> {{ sedangSimpanGPMBaru ? 'Menyimpan ke Supabase...' : 'Terbitkan Acara ke Peta' }}
+                <span>📍</span> {{ sedangSimpanGPMBaru ? 'Menyimpan ke basis data...' : 'Terbitkan Acara ke Peta' }}
               </button>
             </form>
           </div>
@@ -2483,8 +2517,12 @@
         <!-- SUB-VIEW D: VERIFIKASI & PENETAPAN HARGA PANGAN (KHUSUS KABID — 3 SUB-TAB SERAGAM DENGAN STAF) -->
         <div v-if="menuPetugas === 'verif-harga'" class="staff-view-container">
           <div class="staff-heading-area">
-            <h1 class="staff-view-title">Verifikasi &amp; Penetapan Harga</h1>
-            <p class="staff-view-desc">Setujui paket harga dari staf sekaligus, atau catat &amp; terbitkan langsung bila staf berhalangan</p>
+            <h1 class="staff-view-title">{{ isSuperadmin ? 'Kelola & Verifikasi Harga' : 'Verifikasi & Penetapan Harga' }}</h1>
+            <p class="staff-view-desc">
+              {{ isSuperadmin
+                ? 'Pusat kendali harga terpadu: setujui pengajuan staf, catat & terbitkan harga langsung, serta pantau seluruh harga terbit.'
+                : 'Setujui paket harga dari staf sekaligus, atau catat & terbitkan langsung bila staf berhalangan' }}
+            </p>
           </div>
 
           <div v-if="pesanSuksesMobile" class="staff-success-banner">
@@ -2546,7 +2584,7 @@
                 Tidak ada paket pengajuan pasar yang tertunda saat ini.
               </div>
               <div v-else class="m-staf-market-list">
-                <div v-for="p in daftarPengajuanDiajukanMobile" :key="p.id" class="m-verif-batch-card">
+                <div v-for="p in pagMobile('kabid-antrean', daftarPengajuanDiajukanMobile, 4).items" :key="p.id" class="m-verif-batch-card">
                   <div class="m-staf-sub-top">
                     <strong>📍 {{ p.nama_pasar }}</strong>
                     <span class="m-staf-batch-pill st-diajukan">{{ p.items?.length || 0 }} komoditas</span>
@@ -2589,6 +2627,11 @@
                     </button>
                   </div>
                 </div>
+                <BarPaginasiMobile
+                  :hasil-paginasi="pagMobile('kabid-antrean', daftarPengajuanDiajukanMobile, 4)"
+                  label-satuan="paket"
+                  @ganti-halaman="aturHalMobile('kabid-antrean', $event)"
+                />
               </div>
             </div>
           </template>
@@ -2771,7 +2814,7 @@
               Tidak ada komoditas terbit sesuai pencarian/filter saat ini.
             </div>
             <div v-else class="m-verif-cards-list" style="margin-bottom: 14px;">
-              <div v-for="item in komoditasTerbitTersaringMobile" :key="item.id" class="m-verif-card border-terbit">
+              <div v-for="item in pagMobile('kabid-terbit', komoditasTerbitTersaringMobile, 8).items" :key="item.id" class="m-verif-card border-terbit">
                 <div class="m-verif-top">
                   <span class="m-badge-status badge-terbit">✓ Terbit di Publik</span>
                   <span class="m-verif-date">📅 {{ item.tanggal_penetapan || '-' }}</span>
@@ -2792,6 +2835,11 @@
                   <button type="button" class="btn-m-del" @click="hapusItem(item)">🗑️ Hapus</button>
                 </div>
               </div>
+              <BarPaginasiMobile
+                :hasil-paginasi="pagMobile('kabid-terbit', komoditasTerbitTersaringMobile, 8)"
+                label-satuan="harga terbit"
+                @ganti-halaman="aturHalMobile('kabid-terbit', $event)"
+              />
             </div>
 
             <!-- Riwayat Keputusan Verifikasi -->
@@ -2806,7 +2854,7 @@
                 Belum ada riwayat keputusan verifikasi paket.
               </div>
               <div v-else class="m-staf-market-list">
-                <div v-for="p in daftarKeputusanVerifMobile.slice(0, 8)" :key="p.id" class="m-staf-sub-card">
+                <div v-for="p in pagMobile('kabid-riwayat-verif', daftarKeputusanVerifMobile, 4).items" :key="p.id" class="m-staf-sub-card">
                   <div class="m-staf-sub-top">
                     <strong>📍 {{ p.nama_pasar }}</strong>
                     <span :class="['m-staf-batch-pill', p.status === 'Diverifikasi' ? 'st-diverifikasi' : 'st-ditolak']">
@@ -2816,7 +2864,7 @@
                   <div class="m-staf-sub-meta">
                     📅 {{ p.tanggal_tampil }} · 👤 {{ p.nama_petugas }} · {{ p.items?.length || 0 }} komoditas
                   </div>
-                  <div v-if="p.catatan_verifikasi" class="m-staf-sub-meta" style="color: #475569;">
+                  <div v-if="p.catatan_verifikasi" class="m-staf-sub-meta is-clamped" style="color: #475569;">
                     Catatan: "{{ p.catatan_verifikasi }}"
                   </div>
                   <div style="margin-top: 6px;">
@@ -2825,6 +2873,11 @@
                     </button>
                   </div>
                 </div>
+                <BarPaginasiMobile
+                  :hasil-paginasi="pagMobile('kabid-riwayat-verif', daftarKeputusanVerifMobile, 4)"
+                  label-satuan="riwayat"
+                  @ganti-halaman="aturHalMobile('kabid-riwayat-verif', $event)"
+                />
               </div>
             </div>
           </template>
@@ -3003,8 +3056,8 @@
                   Tidak ada data harga pangan sesuai filter yang dipilih.
                 </div>
                 <div v-else class="m-report-rows">
-                  <div v-for="(item, idx) in daftarLaporanHargaTerfilterMobile" :key="item.id || idx" class="m-report-row">
-                    <div class="m-rep-num">{{ idx + 1 }}</div>
+                  <div v-for="(item, idx) in pagMobile('kabid-lap-harga', daftarLaporanHargaTerfilterMobile, 10).items" :key="item.id || idx" class="m-report-row">
+                    <div class="m-rep-num">{{ pagMobile('kabid-lap-harga', daftarLaporanHargaTerfilterMobile, 10).indeksMulai + idx }}</div>
                     <div class="m-rep-info">
                       <strong>{{ item.nama_komoditas }}</strong>
                       <span>{{ item.nama_pasar }} · {{ item.kategori }} · {{ item.tanggal_penetapan || '-' }}</span>
@@ -3017,6 +3070,11 @@
                       <span>/ {{ formatSatuanTampil(item.satuan) }}</span>
                     </div>
                   </div>
+                  <BarPaginasiMobile
+                    :hasil-paginasi="pagMobile('kabid-lap-harga', daftarLaporanHargaTerfilterMobile, 10)"
+                    label-satuan="baris"
+                    @ganti-halaman="aturHalMobile('kabid-lap-harga', $event)"
+                  />
                 </div>
               </div>
             </template>
@@ -3086,8 +3144,8 @@
                 Tidak ada kegiatan GPM sesuai periode/filter yang dipilih.
               </div>
               <div v-else class="m-report-rows">
-                <div v-for="(g, idx) in daftarLaporanGPMTerfilterMobile" :key="g.id || idx" class="m-report-row">
-                  <div class="m-rep-num">{{ idx + 1 }}</div>
+                <div v-for="(g, idx) in pagMobile('kabid-lap-gpm', daftarLaporanGPMTerfilterMobile, 5).items" :key="g.id || idx" class="m-report-row">
+                  <div class="m-rep-num">{{ pagMobile('kabid-lap-gpm', daftarLaporanGPMTerfilterMobile, 5).indeksMulai + idx }}</div>
                   <div class="m-rep-info">
                     <strong>{{ g.nama_acara }}</strong>
                     <span>📍 {{ g.lokasi }} ({{ g.kecamatan }}) · 📅 {{ g.tanggal }}</span>
@@ -3097,19 +3155,49 @@
                   </div>
                   <div class="m-rep-price">
                     <strong>{{ g.terlayani }}/{{ g.target_kuota }}</strong>
-                    <span>Hadir ({{ g.target_kuota > 0 ? Math.round((g.terlayani / g.target_kuota) * 100) : 0 }}%)</span>
+                    <span>Hadir ({{ paginasiAdminMobileService.formatPersenRealisasi(g.terlayani, g.target_kuota) }})</span>
                   </div>
                 </div>
+                <BarPaginasiMobile
+                  :hasil-paginasi="pagMobile('kabid-lap-gpm', daftarLaporanGPMTerfilterMobile, 5)"
+                  label-satuan="kegiatan"
+                  @ganti-halaman="aturHalMobile('kabid-lap-gpm', $event)"
+                />
               </div>
             </div>
           </template>
         </div>
 
-        <!-- SUB-VIEW F: SUPERVISI MENU CEK GPM (ADMIN & SUPERADMIN — AKTIF + SELESAI + FILTER + EXCEL) -->
+        <!-- SUB-VIEW F: SUPERVISI MENU CEK GPM (ADMIN — TAB AKTIF VS ARSIP JELAS + PAGINASI) -->
         <div v-if="menuPetugas === 'cek-gpm'" class="staff-view-container">
           <div class="staff-heading-area">
-            <h1 class="staff-view-title">🔍 Supervisi Cek GPM</h1>
-            <p class="staff-view-desc">Inspeksi seluruh agenda GPM (aktif &amp; selesai), realisasi kuota, daftar hadir warga, dan ekspor Excel (.xlsx)</p>
+            <h1 class="staff-view-title">🔍 Cek GPM &amp; Arsip</h1>
+            <p class="staff-view-desc">Pantau agenda GPM aktif dan arsip kegiatan selesai secara terpisah beserta data warga &amp; Excel (.xlsx)</p>
+          </div>
+
+          <!-- TAB PEMISAH AKTIF VS ARSIP -->
+          <div class="m-verif-tabs" style="margin-bottom: 10px;">
+            <button
+              type="button"
+              :class="['m-verif-tab', filterCekGpmMobile.status === 'Semua' ? 'active' : '']"
+              @click="filterCekGpmMobile.status = 'Semua'; halamanCekGpmMobile = 1"
+            >
+              📋 Semua ({{ ringkasanGlobalCekGpmMobile.totalSemua }})
+            </button>
+            <button
+              type="button"
+              :class="['m-verif-tab', filterCekGpmMobile.status === 'Aktif' ? 'active' : '']"
+              @click="filterCekGpmMobile.status = 'Aktif'; halamanCekGpmMobile = 1"
+            >
+              🟢 Aktif ({{ ringkasanGlobalCekGpmMobile.jumlahAktif }})
+            </button>
+            <button
+              type="button"
+              :class="['m-verif-tab', filterCekGpmMobile.status === 'Selesai' ? 'active' : '']"
+              @click="filterCekGpmMobile.status = 'Selesai'; halamanCekGpmMobile = 1"
+            >
+              📦 Arsip ({{ ringkasanGlobalCekGpmMobile.jumlahArsip }})
+            </button>
           </div>
 
           <div class="m-kabid-filter-box">
@@ -3118,49 +3206,58 @@
               type="text"
               class="m-kabid-filter-input"
               placeholder="🔍 Cari kegiatan, lokasi, atau kecamatan..."
+              @input="halamanCekGpmMobile = 1"
             />
             <div class="m-kabid-filter-row">
-              <select v-model="filterCekGpmMobile.kecamatan" class="m-kabid-filter-select">
+              <select v-model="filterCekGpmMobile.kecamatan" class="m-kabid-filter-select" @change="halamanCekGpmMobile = 1">
                 <option value="Semua">📍 Semua Kecamatan</option>
                 <option v-for="k in daftarKecamatanGPMKadisMobile" :key="k" :value="k">{{ k }}</option>
               </select>
-              <select v-model="filterCekGpmMobile.status" class="m-kabid-filter-select">
-                <option value="Semua">🔖 Semua Status ({{ daftarRekapGPMKadisReaktif.length }})</option>
-                <option value="Aktif">Aktif</option>
-                <option value="Selesai">Selesai / Arsip</option>
-              </select>
             </div>
           </div>
 
-          <div class="staff-stats-grid" style="margin-bottom: 12px;">
+          <div class="staff-stats-grid" style="margin-bottom: 10px;">
             <div class="stat-box-card">
-              <div class="stat-val">{{ daftarCekGpmTerfilterMobile.length }}</div>
+              <div class="stat-val">{{ ringkasanCekGpmMobile.totalSemua }}</div>
               <div class="stat-lbl">Titik GPM</div>
-              <div class="stat-sub">{{ ringkasanCekGpmMobile.aktif }} aktif · {{ ringkasanCekGpmMobile.selesai }} arsip</div>
+              <div class="stat-sub">{{ ringkasanCekGpmMobile.jumlahAktif }} aktif · {{ ringkasanCekGpmMobile.jumlahArsip }} arsip</div>
             </div>
             <div class="stat-box-card">
-              <div class="stat-val" style="color: #166534;">{{ ringkasanCekGpmMobile.hadir }}/{{ ringkasanCekGpmMobile.kuota }}</div>
+              <div class="stat-val" style="color: #166534;">{{ ringkasanCekGpmMobile.totalHadir }}/{{ ringkasanCekGpmMobile.totalKuota }}</div>
               <div class="stat-lbl">Realisasi Hadir</div>
-              <div class="stat-sub">serapan {{ ringkasanCekGpmMobile.persen }}%</div>
+              <div class="stat-sub">kuota {{ ringkasanCekGpmMobile.labelPersenKuota }} · hadir {{ ringkasanCekGpmMobile.labelPersenDaftar }}</div>
             </div>
+          </div>
+
+          <div
+            v-if="filterCekGpmMobile.status === 'Selesai' || (filterCekGpmMobile.status === 'Semua' && ringkasanCekGpmMobile.jumlahAktif === 0 && ringkasanCekGpmMobile.jumlahArsip > 0)"
+            class="m-cek-gpm-archive-note"
+          >
+            📦 <strong>Arsip Riwayat GPM Selesai:</strong> Kegiatan yang telah berakhir otomatis terarsip permanen di sini beserta data warga &amp; laporan Excel.
           </div>
 
           <div v-if="daftarCekGpmTerfilterMobile.length === 0" class="m-empty-box">
-            Tidak ada kegiatan GPM yang sesuai filter.
+            {{ filterCekGpmMobile.status === 'Aktif'
+              ? 'Tidak ada kegiatan GPM aktif saat ini. Ketuk tab "📦 Arsip" untuk meninjau riwayat selesai.'
+              : 'Tidak ada kegiatan GPM yang sesuai filter.' }}
           </div>
 
           <div v-else class="m-supervisi-cards">
-            <div v-for="acara in daftarCekGpmTerfilterMobile" :key="acara.id" class="m-supervisi-card">
+            <div
+              v-for="acara in hasilPaginasiCekGpmMobile.items"
+              :key="acara.id"
+              :class="['m-supervisi-card', acara.status === 'Aktif' ? 'is-active-border' : 'is-archive-border']"
+            >
               <div class="m-super-header">
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
                   <span class="m-super-badge">📍 {{ acara.kecamatan }}</span>
                   <span :class="['m-staf-batch-pill', acara.status === 'Selesai' ? 'st-diverifikasi' : 'st-diajukan']">
-                    {{ acara.status }} · {{ acara.persenSerapan }}%
+                    {{ acara.status === 'Selesai' ? '📦 Arsip Selesai' : '🟢 Aktif' }} · {{ paginasiAdminMobileService.formatPersenRealisasi(acara.terlayani, acara.target_kuota) }}
                   </span>
                 </div>
                 <h3>{{ acara.nama_acara }}</h3>
                 <p class="m-super-loc">🏢 {{ acara.lokasi }}</p>
-                <p class="m-super-time">📅 {{ jadwalGPMMobileService.formatTanggalID(acara.tanggal) }} · {{ acara.jam_mulai || '08:00' }} - {{ acara.jam_selesai || '14:00' }} WITA</p>
+                <p class="m-super-time">📅 {{ jadwalGPMMobileService.formatTanggalID(acara.tanggal) }} · {{ acara.jam_mulai || '08:00' }}–{{ acara.jam_selesai || '14:00' }} WITA</p>
                 <p class="m-super-time" style="color: #334155; font-weight: 700;">
                   {{ jadwalGPMMobileService.ambilInfoModePendaftaran(acara.mode_pendaftaran).labelRingkas }}
                   <template v-if="acara.mode_pendaftaran !== 'langsung' && acara.batas_hadir">
@@ -3172,10 +3269,10 @@
               <div class="m-super-quota-section">
                 <div class="quota-progress-labels">
                   <span>Hadir / Kuota: <strong>{{ acara.terlayani }} / {{ acara.target_kuota }} {{ acara.satuan_penerima }}</strong></span>
-                  <span>{{ acara.persenSerapan }}%</span>
+                  <span>{{ paginasiAdminMobileService.formatPersenRealisasi(acara.terlayani, acara.target_kuota) }}</span>
                 </div>
                 <div class="quota-progress-bar">
-                  <div class="quota-progress-fill" :style="{ width: acara.persenSerapan + '%' }"></div>
+                  <div class="quota-progress-fill" :style="{ width: (acara.terlayani > 0 ? Math.max(4, acara.persenSerapan) : 0) + '%' }"></div>
                 </div>
               </div>
 
@@ -3185,7 +3282,7 @@
                   <strong>{{ acara.target_kuota }}</strong>
                 </div>
                 <div class="super-stat-col">
-                  <span class="lbl">Aktif</span>
+                  <span class="lbl">Terdaftar</span>
                   <strong style="color: #1d4ed8;">{{ acara.terdaftar }}</strong>
                 </div>
                 <div class="super-stat-col">
@@ -3198,23 +3295,34 @@
                 </div>
               </div>
 
-              <div class="m-super-actions" style="display: flex; gap: 8px; flex-wrap: wrap;">
-                <button type="button" class="btn-m-super-csv" style="flex: 1 1 120px; background: #8b1e1e;" @click="bukaDetailWargaMobile(acara)">
+              <div class="m-super-actions" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;">
+                <button type="button" class="btn-m-super-csv" style="background: #8b1e1e;" @click="bukaDetailWargaMobile(acara)">
                   👥 Warga ({{ acara.terdaftar }})
                 </button>
-                <button
-                  v-if="isKabid && acara.status === 'Aktif'"
-                  type="button"
-                  class="btn-m-super-csv"
-                  style="flex: 1 1 110px; background: #1d4ed8;"
-                  @click="bukaModalUbahKuotaDariCekGpmMobile(acara.id)"
-                >
-                  🔧 Atur
-                </button>
-                <button type="button" class="btn-m-super-csv" style="flex: 1 1 120px; background: #166534;" @click="unduhRekapAcaraMobile(acara)">
+                <button type="button" class="btn-m-super-csv" style="background: #166534;" @click="unduhRekapAcaraMobile(acara)">
                   📊 Excel (.xlsx)
                 </button>
               </div>
+            </div>
+
+            <div v-if="hasilPaginasiCekGpmMobile.totalHalaman > 1" class="m-admin-pager-bar">
+              <button
+                type="button"
+                class="m-admin-page-btn"
+                :disabled="hasilPaginasiCekGpmMobile.halamanAman <= 1"
+                @click="halamanCekGpmMobile = Math.max(1, hasilPaginasiCekGpmMobile.halamanAman - 1)"
+              >
+                ← Prev
+              </button>
+              <span>Hal {{ hasilPaginasiCekGpmMobile.halamanAman }} / {{ hasilPaginasiCekGpmMobile.totalHalaman }}</span>
+              <button
+                type="button"
+                class="m-admin-page-btn"
+                :disabled="hasilPaginasiCekGpmMobile.halamanAman >= hasilPaginasiCekGpmMobile.totalHalaman"
+                @click="halamanCekGpmMobile = Math.min(hasilPaginasiCekGpmMobile.totalHalaman, hasilPaginasiCekGpmMobile.halamanAman + 1)"
+              >
+                Next →
+              </button>
             </div>
           </div>
         </div>
@@ -3349,12 +3457,26 @@
               v-model="cariMasterKomoditasMobile"
               type="text"
               class="m-kabid-filter-input"
-              style="margin: 12px 0 10px 0;"
+              style="margin: 12px 0 8px 0;"
               placeholder="🔍 Cari varian, kelompok induk, atau sinonim..."
+              @input="halamanMasterKomMobile = 1"
             />
 
+            <!-- Chip Filter Kategori Master Komoditas Mobile -->
+            <div class="m-quick-cat-strip" style="margin-bottom: 10px;">
+              <button
+                v-for="kat in ['Semua', 'Bahan Pokok', 'Hewani', 'Sayuran', 'Buah', 'Lainnya']"
+                :key="kat"
+                type="button"
+                :class="['m-quick-cat-pill', filterKategoriMasterKomMobile === kat ? 'active' : '']"
+                @click="filterKategoriMasterKomMobile = kat; halamanMasterKomMobile = 1"
+              >
+                <span>{{ kat }}</span>
+              </button>
+            </div>
+
             <div class="m-mk-groups-list">
-              <div v-for="grup in grupKomoditasTerfilterMobile" :key="grup.kelompok" class="m-mk-group-card">
+              <div v-for="grup in hasilPaginasiMasterKomMobile.items" :key="grup.kelompok" class="m-mk-group-card">
                 <div class="m-mk-group-head">
                   <strong>🌾 {{ grup.kelompok }}</strong>
                   <span>{{ grup.items.length }} varian</span>
@@ -3391,6 +3513,28 @@
                     </div>
                   </div>
                 </div>
+              </div>
+
+              <div v-if="hasilPaginasiMasterKomMobile.totalHalaman > 1" class="m-admin-pager-bar">
+                <button
+                  type="button"
+                  class="m-admin-page-btn"
+                  :disabled="hasilPaginasiMasterKomMobile.halamanAman <= 1"
+                  @click="halamanMasterKomMobile = Math.max(1, hasilPaginasiMasterKomMobile.halamanAman - 1)"
+                >
+                  ← Prev
+                </button>
+                <span>
+                  Kelompok {{ hasilPaginasiMasterKomMobile.indeksMulai }}–{{ hasilPaginasiMasterKomMobile.indeksAkhir }} / {{ hasilPaginasiMasterKomMobile.totalItem }}
+                </span>
+                <button
+                  type="button"
+                  class="m-admin-page-btn"
+                  :disabled="hasilPaginasiMasterKomMobile.halamanAman >= hasilPaginasiMasterKomMobile.totalHalaman"
+                  @click="halamanMasterKomMobile = Math.min(hasilPaginasiMasterKomMobile.totalHalaman, hasilPaginasiMasterKomMobile.halamanAman + 1)"
+                >
+                  Next →
+                </button>
               </div>
             </div>
           </div>
@@ -3597,7 +3741,7 @@
 
           <div v-else class="m-user-cards-list">
             <div
-              v-for="user in daftarPenggunaTerfilterMobile"
+              v-for="user in pagMobile('admin-users', daftarPenggunaTerfilterMobile, 4).items"
               :key="user.id"
               class="m-user-card"
               :style="user.peran === 'Superadmin' ? { borderColor: '#fcd34d' } : undefined"
@@ -3667,6 +3811,11 @@
                 </div>
               </template>
             </div>
+            <BarPaginasiMobile
+              :hasil-paginasi="pagMobile('admin-users', daftarPenggunaTerfilterMobile, 4)"
+              label-satuan="akun"
+              @ganti-halaman="aturHalMobile('admin-users', $event)"
+            />
           </div>
         </div>
 
@@ -3730,7 +3879,7 @@
           </div>
 
           <div v-if="sedangMuatTrenMobile" class="staff-form-panel" style="margin-top: 14px; text-align: center; color: #64748b; font-size: 0.85rem;">
-            ⏳ Memuat riwayat fluktuasi harga dari basis data Supabase...
+            ⏳ Memuat riwayat fluktuasi harga dari basis data...
           </div>
 
           <div v-else-if="!dataTren || !dataTren.adaData" class="staff-form-panel" style="margin-top: 14px; text-align: center; color: #64748b;">
@@ -3871,7 +4020,7 @@
               <!-- Rincian Catatan Riwayat Riil -->
               <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 6px;">
                 <div
-                  v-for="(t, i) in [...dataTren.titikData].reverse()"
+                  v-for="(t, i) in pagMobile('kadis-tren-log', [...dataTren.titikData].reverse(), 8).items"
                   :key="i"
                   style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; background: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 0.78rem;"
                 >
@@ -3886,6 +4035,11 @@
                     </span>
                   </div>
                 </div>
+                <BarPaginasiMobile
+                  :hasil-paginasi="pagMobile('kadis-tren-log', [...dataTren.titikData].reverse(), 8)"
+                  label-satuan="catatan"
+                  @ganti-halaman="aturHalMobile('kadis-tren-log', $event)"
+                />
               </div>
             </div>
           </template>
@@ -3987,7 +4141,7 @@
             </div>
 
             <div v-else class="m-supervisi-cards" style="margin-top: 12px;">
-              <div v-for="rekap in daftarLaporanGPMKadisTerfilterMobile" :key="rekap.id" class="m-supervisi-card">
+              <div v-for="rekap in pagMobile('kadis-lap-gpm', daftarLaporanGPMKadisTerfilterMobile, 5).items" :key="rekap.id" class="m-supervisi-card">
                 <div class="m-super-header">
                   <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
                     <span class="m-super-badge">📍 {{ rekap.kecamatan }}</span>
@@ -4051,6 +4205,11 @@
                   </button>
                 </div>
               </div>
+              <BarPaginasiMobile
+                :hasil-paginasi="pagMobile('kadis-lap-gpm', daftarLaporanGPMKadisTerfilterMobile, 5)"
+                label-satuan="kegiatan"
+                @ganti-halaman="aturHalMobile('kadis-lap-gpm', $event)"
+              />
             </div>
           </template>
 
@@ -4194,8 +4353,8 @@
                   Tidak ada data harga terbit yang sesuai filter.
                 </div>
                 <div v-else class="m-report-rows">
-                  <div v-for="(item, idx) in daftarHargaTerbitKadisTerfilterMobile" :key="item.id || idx" class="m-report-row">
-                    <div class="m-rep-num">{{ idx + 1 }}</div>
+                  <div v-for="(item, idx) in pagMobile('kadis-lap-harga', daftarHargaTerbitKadisTerfilterMobile, 10).items" :key="item.id || idx" class="m-report-row">
+                    <div class="m-rep-num">{{ pagMobile('kadis-lap-harga', daftarHargaTerbitKadisTerfilterMobile, 10).indeksMulai + idx }}</div>
                     <div class="m-rep-info">
                       <strong>{{ item.nama_komoditas }}</strong>
                       <span>{{ item.nama_pasar }} · {{ item.kategori }} · {{ item.tanggal_penetapan || '-' }}</span>
@@ -4206,6 +4365,11 @@
                       <span>/ {{ formatSatuanTampil(item.satuan) }}</span>
                     </div>
                   </div>
+                  <BarPaginasiMobile
+                    :hasil-paginasi="pagMobile('kadis-lap-harga', daftarHargaTerbitKadisTerfilterMobile, 10)"
+                    label-satuan="baris"
+                    @ganti-halaman="aturHalMobile('kadis-lap-harga', $event)"
+                  />
                 </div>
               </div>
             </template>
@@ -4275,8 +4439,8 @@
             <button type="button" class="m-drawer-foot-btn" @click="drawerMenuPetugasBuka = false; bukaModalProfil()">
               👤 Profil Akun
             </button>
-            <button type="button" class="m-drawer-foot-btn" @click="drawerMenuPetugasBuka = false; bukaModalServer()">
-              🌐 Mode Server
+            <button type="button" class="m-drawer-foot-btn" @click="drawerMenuPetugasBuka = false; muatData(); muatDataGPM()">
+              🔄 Segarkan
             </button>
             <button type="button" class="m-drawer-foot-btn is-danger" @click="eksekusiLogout">
               🚪 Keluar
@@ -4305,17 +4469,16 @@
           </div>
 
           <div class="header-actions-right">
-            <!-- Tombol Login Petugas Mobile -->
-            <!-- Indikator Koneksi Web -->
+            <!-- Indikator Status Koneksi 1 Titik (Hijau = Terhubung, Merah = Terputus) -->
             <button 
               type="button" 
-              class="btn-server-status" 
+              class="btn-server-status is-dot-only" 
               :class="statusKoneksi.online ? 'is-online' : 'is-offline'" 
               @click="bukaModalServer"
-              title="Koneksi Peladen & Situs Web"
+              :title="statusKoneksi.online ? 'Terhubung ke Peladen' : 'Tidak Terhubung ke Peladen'"
+              :aria-label="statusKoneksi.online ? 'Status koneksi terhubung' : 'Status koneksi terputus'"
             >
               <span class="status-pulse-dot"></span>
-              <span class="status-label-short">{{ statusKoneksi.online ? 'Terhubung' : 'Luring' }}</span>
             </button>
 
             <button class="btn-login-mobile" @click="bukaLoginMobile">
@@ -4648,10 +4811,10 @@
             </div>
           </div>
 
-          <!-- MODE 1: KARTU KOMODITAS TERKELOMPOK (SMART CARDS) -->
+          <!-- MODE 1: KARTU KOMODITAS TERKELOMPOK (SMART CARDS — PAGINASI 12/HALAMAN) -->
           <div v-else-if="modeTampilanPublik === 'ringkasan'" class="m-smart-cards-stack">
             <div
-              v-for="(grup, idxG) in daftarRingkasanPublik"
+              v-for="(grup, idxG) in pagMobile('pub-ringkasan', daftarRingkasanPublik, 12).items"
               :key="grup.kunci"
               class="m-smart-card"
               @click="bukaDetailKomoditasPublik(grup)"
@@ -4659,7 +4822,7 @@
               <div class="m-sc-top">
                 <span class="unit-label">{{ grup.satuanUtama }} • {{ grup.kategori }}</span>
                 <div style="display: flex; align-items: center; gap: 5px;">
-                  <span v-if="urutanPublik === 'terpopuler' && idxG < 3" class="m-pop-rank">#{{ idxG + 1 }}</span>
+                  <span v-if="urutanPublik === 'terpopuler' && (pagMobile('pub-ringkasan', daftarRingkasanPublik, 12).indeksMulai + idxG) <= 3" class="m-pop-rank">#{{ pagMobile('pub-ringkasan', daftarRingkasanPublik, 12).indeksMulai + idxG }}</span>
                   <span
                     v-if="grup.deltaTerbaru && grup.deltaTerbaru.selisih > 0"
                     class="m-delta-pill up"
@@ -4714,13 +4877,19 @@
                 <span class="m-sc-cta">Bandingkan {{ grup.jumlahPasar }} Pasar →</span>
               </div>
             </div>
+            <BarPaginasiMobile
+              :hasil-paginasi="pagMobile('pub-ringkasan', daftarRingkasanPublik, 12)"
+              label-satuan="komoditas"
+              @ganti-halaman="aturHalMobile('pub-ringkasan', $event)"
+            />
           </div>
 
-          <!-- MODE 2: DAFTAR SEMUA PASAR (GRID 2 KOLOM DENGAN BADGE TERMURAH/TERMAHAL) -->
-          <div v-else class="mobile-commodity-2col-grid">
-            <div
-              v-for="item in daftarSemuaPasarPublik"
-              :key="item.id"
+          <!-- MODE 2: DAFTAR SEMUA PASAR (GRID 2 KOLOM — PAGINASI 16/HALAMAN) -->
+          <div v-else>
+            <div class="mobile-commodity-2col-grid">
+              <div
+                v-for="item in pagMobile('pub-semua-pasar', daftarSemuaPasarPublik, 16).items"
+                :key="item.id"
               :class="[
                 'mobile-item-card m-flat-clickable',
                 item.posisiPasar === 'termurah' ? 'm-flat-cheap' : item.posisiPasar === 'termahal' ? 'm-flat-exp' : ''
@@ -4749,6 +4918,14 @@
                 <span class="item-date-text">🔥 {{ item.jumlahDicari }}x</span>
                 <span class="item-date-text" style="font-weight: 700; color: #8b1e1e;">Riwayat →</span>
               </div>
+            </div>
+            </div>
+            <div style="padding: 0 14px;">
+              <BarPaginasiMobile
+                :hasil-paginasi="pagMobile('pub-semua-pasar', daftarSemuaPasarPublik, 16)"
+                label-satuan="catatan harga"
+                @ganti-halaman="aturHalMobile('pub-semua-pasar', $event)"
+              />
             </div>
           </div>
         </div>
@@ -5211,7 +5388,7 @@
             </div>
 
             <div v-else class="m-pub-hist-list">
-              <div v-for="acara in daftarRiwayatGPMPublik" :key="acara.id" class="m-pub-hist-card">
+              <div v-for="acara in pagMobile('pub-gpm-riwayat', daftarRiwayatGPMPublik, 5).items" :key="acara.id" class="m-pub-hist-card">
                 <div class="m-pub-hist-top">
                   <span class="m-history-tag-done">✓ Terlaksana</span>
                   <span :class="['m-crowd-badge', 'crowd-' + acara.statusOperasional.kelasAntusiasme]">
@@ -5278,6 +5455,11 @@
                   </div>
                 </div>
               </div>
+              <BarPaginasiMobile
+                :hasil-paginasi="pagMobile('pub-gpm-riwayat', daftarRiwayatGPMPublik, 5)"
+                label-satuan="riwayat GPM"
+                @ganti-halaman="aturHalMobile('pub-gpm-riwayat', $event)"
+              />
             </div>
           </div>
         </div>
@@ -5357,26 +5539,26 @@
             <div class="server-status-details">
               <strong>
                 {{ statusKoneksi.online
-                  ? (modeServerPilihan === 'lokal' ? 'Terhubung ke PostgreSQL Lokal (SSE)' : 'Terhubung ke Cloud Supabase')
+                  ? (modeServerPilihan === 'lokal' ? 'Terhubung ke Peladen Lokal (SSE)' : 'Terhubung ke Peladen Daring')
                   : 'Server Belum Terhubung' }}
               </strong>
               <p>{{ statusKoneksi.pesan }}</p>
               <div v-if="statusKoneksi.online" class="server-latency-text">
-                Respon Server: {{ statusKoneksi.latency }}ms · Mode: {{ modeServerPilihan === 'lokal' ? 'PostgreSQL Lokal' : 'Cloud Supabase' }}
+                Respon Peladen: {{ statusKoneksi.latency }}ms · Mode: {{ modeServerPilihan === 'lokal' ? 'Server Lokal' : 'Daring' }}
               </div>
             </div>
           </div>
 
-          <!-- // Modul: Pengalih Dual-Mode Sumber Basis Data Mobile (Cloud Supabase <-> PostgreSQL Lokal) -->
+          <!-- // Modul: Pengalih Dual-Mode Sumber Basis Data Mobile (Daring <-> Lokal LAN) -->
           <div class="server-mode-switch-grid">
             <button
               type="button"
               :class="['server-mode-choice', modeServerPilihan === 'supabase' ? 'active' : '']"
               @click="pilihModeServer('supabase')"
             >
-              <span>☁️</span>
-              <strong>Cloud Supabase</strong>
-              <small>PostgreSQL Cloud · Daring</small>
+              <span>🌐</span>
+              <strong>Peladen Daring</strong>
+              <small>Koneksi Internet Utama</small>
             </button>
             <button
               type="button"
@@ -5384,8 +5566,8 @@
               @click="pilihModeServer('lokal')"
             >
               <span>🏠</span>
-              <strong>PostgreSQL Lokal</strong>
-              <small>Server LAN · Realtime SSE</small>
+              <strong>Peladen Lokal</strong>
+              <small>Jaringan LAN · Realtime SSE</small>
             </button>
           </div>
 
@@ -5446,7 +5628,7 @@
           </template>
 
           <div v-else class="server-hint-box">
-            ☁️ <strong>Mode Cloud Supabase:</strong> Terhubung langsung ke basis data PostgreSQL Cloud Supabase tanpa perlu menyalakan server lokal di PC.
+            🌐 <strong>Mode Peladen Daring:</strong> Terhubung langsung ke basis data daring utama dengan sinkronisasi otomatis realtime tanpa menyalakan server lokal.
             <div style="margin-top: 8px;">
               <button
                 type="button"
@@ -5454,7 +5636,7 @@
                 :disabled="sedangUjiKoneksi"
                 @click="lakukanUjiKoneksi"
               >
-                {{ sedangUjiKoneksi ? 'Menguji...' : '🔍 Uji Koneksi Cloud' }}
+                {{ sedangUjiKoneksi ? 'Menguji...' : '🔍 Uji Koneksi' }}
               </button>
             </div>
           </div>
@@ -6509,6 +6691,8 @@ import BarcodeGenerator from '../components/BarcodeGenerator.vue';
 import ModalDetailHargaMobile from '../components/ModalDetailHargaMobile.vue';
 import DaftarPasarMobile from '../components/DaftarPasarMobile.vue';
 import AdminMasterPasarMobile from '../components/AdminMasterPasarMobile.vue';
+// // Modul: Komponen Bar Paginasi Ringkas Mobile (Anti-Daftar Memanjang)
+import BarPaginasiMobile from '../components/BarPaginasiMobile.vue';
 import {
   analisisHargaMobileService,
   type GrupKomoditasAnalisis,
@@ -6529,6 +6713,8 @@ import {
   type ItemMasterKomoditas,
   type ItemMasterPasar
 } from '../services/MasterDataService';
+// // Modul: Layanan Paginasi & Ringkasan Arsip Admin Mobile (OOP)
+import { paginasiAdminMobileService } from '../services/PaginasiAdminService';
 import { 
   gpmMobileService, 
   ItemAcaraGPM, 
@@ -6704,7 +6890,7 @@ const cekKoneksiServer = async (tampilkanToast = false) => {
   statusKoneksi.value = {
     online: hasil.sukses,
     pesan: hasil.pesan,
-    url: hasil.mode === 'lokal' ? getServerBaseUrl() : 'Cloud Supabase',
+    url: hasil.mode === 'lokal' ? getServerBaseUrl() : 'Peladen Daring',
     latency: hasil.latencyMs || 0
   };
   if (tampilkanToast && hasil.sukses) {
@@ -6738,7 +6924,7 @@ const lakukanUjiKoneksi = async () => {
     statusKoneksi.value = {
       online: hasil.sukses,
       pesan: hasil.pesan,
-      url: modeServerPilihan.value === 'lokal' ? inputUrlServer.value.trim() : 'Cloud Supabase',
+      url: modeServerPilihan.value === 'lokal' ? inputUrlServer.value.trim() : 'Peladen Daring',
       latency: hasil.latencyMs || 0
     };
   } finally {
@@ -6766,7 +6952,7 @@ const simpanKonfigurasiServer = async () => {
     alert(statusKoneksi.value.online
       ? (modeServerPilihan.value === 'lokal'
           ? '✅ Berhasil beralih ke PostgreSQL Lokal! Pembaruan realtime SSE kini aktif.'
-          : '✅ Berhasil beralih ke Cloud Supabase! Data kini tersinkronisasi langsung.')
+          : '✅ Berhasil beralih ke Peladen Daring! Data kini tersinkronisasi langsung.')
       : '⚠️ Konfigurasi disimpan, namun server belum merespon. Pastikan layanan basis data & backend aktif.');
   } finally {
     sedangUjiKoneksi.value = false;
@@ -8311,7 +8497,7 @@ const muatDataGPM = async (senyap: boolean | Event = false) => {
   } catch (err: any) {
     if (!modeSenyap) {
       console.error('Error muat GPM:', err);
-      errorMuatGPMPublik.value = err?.message || 'Gagal memuat jadwal GPM dari basis data Supabase.';
+      errorMuatGPMPublik.value = err?.message || 'Gagal memuat jadwal GPM dari basis data.';
     }
   }
 };
@@ -8824,7 +9010,7 @@ const simpanAcaraGPMBaruMobile = async () => {
   sedangSimpanGPMBaru.value = true;
   try {
     await gpmMobileService.tambahAcara(formGPMBaru.value);
-    alert('✅ Acara GPM baru berhasil diterbitkan ke Supabase & Peta Publik!');
+    alert('✅ Acara GPM baru berhasil diterbitkan ke Peta Publik!');
     formGPMBaru.value = {
       nama_acara: '',
       lokasi: '',
@@ -9029,13 +9215,17 @@ const eksekusiLogin = async () => {
   }
 
   sedangLogin.value = true;
+  berhasilLoginMobile.value = false;
   try {
     const hasil = await hargaPanganMobileService.login(loginInput.value.email, loginInput.value.password, loginInput.value.ingatSaya);
     // Reset lockout saat berhasil
     simpanStatusLockoutMobile({ percobaan: 0, lockoutSampai: null });
     sisaWaktuLockoutMobile.value = 0;
+    berhasilLoginMobile.value = true;
+    await new Promise((resolve) => setTimeout(resolve, 420));
     userAktif.value = hasil.pengguna;
     tampilanMode.value = 'petugas';
+    berhasilLoginMobile.value = false;
 
     // Arahkan ke menu default pertama sesuai hak akses peran pengguna
     const menus = penggunaMobileService.ambilDaftarMenu(hasil.pengguna?.peran);
@@ -10629,39 +10819,72 @@ const daftarPenggunaTerfilterMobile = computed(() => {
   });
 });
 
+const berhasilLoginMobile = ref(false);
+const filterKategoriMasterKomMobile = ref('Semua');
+const halamanMasterKomMobile = ref(1);
+const halamanCekGpmMobile = ref(1);
+// // Modul: Pengelola Halaman Terpusat Mobile (Semua Daftar Panjang Berpaginasi Rapi)
+const petaHalamanMobile = ref<Record<string, number>>({});
+const pagMobile = <T>(kunci: string, daftar: T[], perHalaman: number = 5) =>
+  paginasiAdminMobileService.paginasi(daftar, petaHalamanMobile.value[kunci] || 1, perHalaman);
+const aturHalMobile = (kunci: string, hal: number) => {
+  petaHalamanMobile.value = { ...petaHalamanMobile.value, [kunci]: hal };
+};
+
+const pendaftarGPMTerfilterMobile = computed(() => {
+  const q = cariAntreanMobile.value.toLowerCase().trim();
+  if (!q) return pendaftarGPMList.value;
+  return pendaftarGPMList.value.filter((i: any) => (
+    (i.nama_pendaftar || '').toLowerCase().includes(q) ||
+    String(i.nik || '').toLowerCase().includes(q) ||
+    (i.nomor_telepon || '').includes(q) ||
+    (i.kode_barcode || '').toLowerCase().includes(q) ||
+    String(i.nomor_antrean || '').includes(q)
+  ));
+});
+
 const grupKomoditasTerfilterMobile = computed(() => {
   const q = cariMasterKomoditasMobile.value.trim().toLowerCase();
-  if (!q) return grupKomoditasDropdownMobile.value;
+  const kat = filterKategoriMasterKomMobile.value;
   return grupKomoditasDropdownMobile.value
     .map((g) => ({
       ...g,
-      items: g.items.filter((k) =>
-        `${g.kelompok} ${k.nama_komoditas} ${k.kategori} ${k.kata_kunci || ''}`.toLowerCase().includes(q)
-      )
+      items: g.items.filter((k) => {
+        if (kat !== 'Semua' && String(k.kategori || '').toLowerCase() !== kat.toLowerCase()) return false;
+        if (!q) return true;
+        return `${g.kelompok} ${k.nama_komoditas} ${k.kategori} ${k.kata_kunci || ''}`.toLowerCase().includes(q);
+      })
     }))
     .filter((g) => g.items.length > 0);
 });
+
+const hasilPaginasiMasterKomMobile = computed(() =>
+  paginasiAdminMobileService.paginasi(grupKomoditasTerfilterMobile.value, halamanMasterKomMobile.value, 4)
+);
+
+const ringkasanGlobalCekGpmMobile = computed(() =>
+  paginasiAdminMobileService.ringkasAgendaGPM(daftarRekapGPMKadisReaktif.value)
+);
 
 const daftarCekGpmTerfilterMobile = computed(() => {
   const f = filterCekGpmMobile.value;
   const q = f.pencarian.trim().toLowerCase();
   return daftarRekapGPMKadisReaktif.value.filter((g) => {
     if (f.kecamatan !== 'Semua' && g.kecamatan !== f.kecamatan) return false;
-    if (f.status !== 'Semua' && String(g.status || '').toLowerCase() !== f.status.toLowerCase()) return false;
+    if (f.status === 'Aktif' && String(g.status || '').toLowerCase() !== 'aktif') return false;
+    if (f.status === 'Selesai' && String(g.status || '').toLowerCase() === 'aktif') return false;
     if (q && !`${g.nama_acara || ''} ${g.lokasi || ''} ${g.kecamatan || ''}`.toLowerCase().includes(q)) return false;
     return true;
   });
 });
 
-const ringkasanCekGpmMobile = computed(() => {
-  const list = daftarCekGpmTerfilterMobile.value;
-  const aktif = list.filter((g) => g.status === 'Aktif').length;
-  const selesai = list.length - aktif;
-  const kuota = list.reduce((acc, g) => acc + (Number(g.target_kuota) || 0), 0);
-  const hadir = list.reduce((acc, g) => acc + (Number(g.terlayani) || 0), 0);
-  const persen = kuota > 0 ? Math.min(100, Math.round((hadir / kuota) * 100)) : 0;
-  return { aktif, selesai, kuota, hadir, persen };
-});
+const hasilPaginasiCekGpmMobile = computed(() =>
+  paginasiAdminMobileService.paginasi(daftarCekGpmTerfilterMobile.value, halamanCekGpmMobile.value, 5)
+);
+
+const ringkasanCekGpmMobile = computed(() =>
+  paginasiAdminMobileService.ringkasAgendaGPM(daftarCekGpmTerfilterMobile.value)
+);
 
 const bukaModalUbahKuotaDariCekGpmMobile = (acaraId: string) => {
   const target = semuaAcaraGPM.value.find((a) => String(a.id) === String(acaraId));
@@ -10762,7 +10985,7 @@ const tambahMasterKomoditasBaru = async () => {
         kata_kunci: '',
         prioritas_tampil: 50
       };
-      tampilkanPesanSuksesMobile(`✅ Master Komoditas "${namaTersimpan}" berhasil disimpan ke Supabase!`);
+      tampilkanPesanSuksesMobile(`✅ Master Komoditas "${namaTersimpan}" berhasil disimpan!`);
     }
   } catch (e: any) {
     alert(e?.message || 'Gagal menyimpan master komoditas.');
@@ -10804,7 +11027,7 @@ const tambahSatuanBaru = async () => {
     const resmi = masterDataMobileService.formatSatuanPerSatu(inputSatuanBaru.value.trim());
     daftarSatuan.value = await masterDataMobileService.tambahSatuan(inputSatuanBaru.value.trim());
     inputSatuanBaru.value = '';
-    alert(`✅ Master Satuan "${resmi}" berhasil disimpan ke Supabase!`);
+    alert(`✅ Master Satuan "${resmi}" berhasil disimpan!`);
   } catch (e: any) {
     alert(e?.message || 'Gagal menambahkan satuan.');
   }
@@ -10847,7 +11070,7 @@ const tambahKecamatanBaru = async () => {
   try {
     daftarKecamatan.value = await masterDataMobileService.tambahKecamatan(inputKecamatanBaru.value.trim());
     inputKecamatanBaru.value = '';
-    alert('✅ Kecamatan baru berhasil disimpan ke Supabase!');
+    alert('✅ Kecamatan baru berhasil disimpan!');
   } catch (e: any) {
     alert(e?.message || 'Gagal menambahkan kecamatan.');
   }
@@ -11162,8 +11385,15 @@ const muatNotifikasiDinamisMobile = () => {
 const bukaNotifTarget = (target?: string) => {
   if (target) {
     if (target === 'input-harga-daftar') {
-      subTabPengajuanStafMobile.value = 'daftar';
-      menuPetugas.value = 'input-harga';
+      if (isSuperadmin.value) {
+        subTabVerifKabidMobile.value = 'antrean';
+        menuPetugas.value = 'verif-harga';
+      } else {
+        subTabPengajuanStafMobile.value = 'daftar';
+        menuPetugas.value = 'input-harga';
+      }
+    } else if (target === 'cek-gpm' && isSuperadmin.value) {
+      menuPetugas.value = 'kelola-gpm';
     } else {
       menuPetugas.value = target;
     }
@@ -11556,34 +11786,40 @@ const eksekusiGantiFotoProfil = () => {
 .btn-server-status-pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
-  border-radius: 9999px;
-  font-size: 0.68rem;
-  font-weight: 700;
-  border: 1px solid rgba(34, 197, 94, 0.4);
-  background: rgba(34, 197, 94, 0.12);
-  color: #166534;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(34, 197, 94, 0.25);
+  background: rgba(34, 197, 94, 0.08);
   cursor: pointer;
-  white-space: nowrap;
   flex-shrink: 0;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.btn-server-status-pill:active {
+  transform: scale(0.92);
 }
 
 .btn-server-status-pill.is-offline {
-  border-color: rgba(239, 68, 68, 0.4);
-  background: rgba(239, 68, 68, 0.12);
-  color: #991b1b;
+  border-color: rgba(239, 68, 68, 0.3);
+  background: rgba(239, 68, 68, 0.1);
 }
 
 .btn-server-status-pill .status-pulse-dot {
-  width: 6px;
-  height: 6px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: #22c55e;
+  box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6);
+  animation: pulse-green 2.2s infinite;
 }
 
 .btn-server-status-pill.is-offline .status-pulse-dot {
   background: #ef4444;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.22);
+  animation: none;
 }
 
 .staff-header-sub-row {
@@ -12841,44 +13077,48 @@ const eksekusiGantiFotoProfil = () => {
 .btn-server-status {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 9999px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(255, 255, 255, 0.15);
-  color: #ffffff;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: rgba(255, 255, 255, 0.85);
   cursor: pointer;
-  transition: all 0.2s ease;
-  white-space: nowrap;
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+  flex-shrink: 0;
 }
 
 .btn-server-status:hover {
-  background: rgba(255, 255, 255, 0.25);
+  background: #ffffff;
+}
+
+.btn-server-status:active {
+  transform: scale(0.92);
 }
 
 .btn-server-status.is-online {
-  border-color: rgba(74, 222, 128, 0.5);
-  background: rgba(34, 197, 94, 0.2);
+  border-color: rgba(34, 197, 94, 0.28);
+  background: rgba(34, 197, 94, 0.1);
 }
 
 .btn-server-status.is-offline {
-  border-color: rgba(248, 113, 113, 0.4);
-  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.32);
+  background: rgba(239, 68, 68, 0.12);
 }
 
 .status-pulse-dot {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: #ef4444;
-  box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.22);
 }
 
 .btn-server-status.is-online .status-pulse-dot {
   background: #22c55e;
-  animation: pulse-green 2s infinite;
+  box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7);
+  animation: pulse-green 2.2s infinite;
 }
 
 @keyframes pulse-green {
@@ -17945,13 +18185,19 @@ const eksekusiGantiFotoProfil = () => {
   gap: 8px;
 }
 
-.btn-server-status,
-.btn-server-status-pill {
-  border-radius: 999px;
-  padding: 5px 10px;
-  font-size: 0.69rem;
-  font-weight: 800;
+.btn-server-status.is-dot-only {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
   backdrop-filter: blur(8px);
+}
+
+.btn-server-status-pill.is-dot-only {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
 }
 
 .btn-login-mobile {
@@ -18815,6 +19061,141 @@ const eksekusiGantiFotoProfil = () => {
 
   .m-drawer-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* 11. ANIMASI TRANSISI HALAMAN, LOGIN & PAGINASI ADMIN MOBILE */
+@keyframes mPageFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mSpinSmooth {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.staff-view-container,
+.mobile-login-card,
+.m-smart-cards-stack,
+.m-matrix-wrap {
+  animation: mPageFadeSlide 0.26s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.mobile-login-card.is-login-success {
+  transform: scale(1.015);
+  box-shadow: 0 26px 56px -10px rgba(22, 163, 74, 0.42), 0 0 0 2px rgba(134, 239, 172, 0.72);
+}
+
+.m-login-success-banner {
+  background: rgba(220, 252, 231, 0.96);
+  color: #166534;
+  border: 1px solid #86efac;
+  border-radius: 11px;
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-align: center;
+  animation: mPageFadeSlide 0.22s ease backwards;
+}
+
+.btn-m-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform 0.16s ease, box-shadow 0.2s ease;
+}
+
+.btn-m-submit:active:not(:disabled),
+.m-quick-cat-pill:active,
+.m-filter-toggle-btn:active,
+.m-verif-tab:active,
+.m-mode-btn:active,
+.m-admin-page-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.m-login-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2.5px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: mSpinSmooth 0.7s linear infinite;
+}
+
+.m-cek-gpm-archive-note {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%);
+  border: 1px solid #bbf7d0;
+  color: #14532d;
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+.m-supervisi-card.is-archive-border {
+  border-top: 3px solid #16a34a;
+}
+
+.m-supervisi-card.is-active-border {
+  border-top: 3px solid #2563eb;
+}
+
+.m-admin-pager-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #e2e8f0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.m-admin-page-btn {
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #8b1e1e;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.m-admin-page-btn:disabled {
+  opacity: 0.45;
+}
+
+.m-staf-sub-note.is-clamped,
+.m-staf-sub-meta.is-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .staff-view-container,
+  .mobile-login-card,
+  .m-smart-cards-stack,
+  .m-matrix-wrap {
+    animation: none !important;
   }
 }
 

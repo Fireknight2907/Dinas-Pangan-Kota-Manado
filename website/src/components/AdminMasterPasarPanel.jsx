@@ -12,6 +12,8 @@ import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { masterDataService } from '../services/MasterDataService';
 import { geocodingService } from '../services/GeocodingService';
+// // Modul: Layanan Paginasi & Filter Ringkas Direktori Master Pasar (OOP)
+import { paginasiAdminService } from '../services/PaginasiAdminService';
 import './AdminMasterPasarPanel.css';
 
 const ikonPinTerpilih = new L.Icon({
@@ -92,6 +94,10 @@ export default function AdminMasterPasarPanel({
   const [form, setForm] = useState(FORM_AWAL);
   const [sedangSimpan, setSedangSimpan] = useState(false);
   const [pesanError, setPesanError] = useState('');
+  const [cariDaftarPasar, setCariDaftarPasar] = useState('');
+  const [filterKecPasar, setFilterKecPasar] = useState('Semua');
+  const [filterStatusPeta, setFilterStatusPeta] = useState('semua');
+  const [halamanPasar, setHalamanPasar] = useState(1);
 
   // State Reverse Geocode & Pencarian 2 Arah di Peta
   const [sedangAutoAlamat, setSedangAutoAlamat] = useState(false);
@@ -271,7 +277,7 @@ export default function AdminMasterPasarPanel({
       if (onDataBerubah) onDataBerubah(terbaru);
       resetForm();
     } catch (err) {
-      setPesanError(err?.message || 'Gagal menyimpan data pasar ke Supabase.');
+      setPesanError(err?.message || 'Gagal menyimpan data pasar ke basis data.');
     } finally {
       setSedangSimpan(false);
     }
@@ -292,6 +298,31 @@ export default function AdminMasterPasarPanel({
   };
 
   const jumlahBertitik = daftarPasarLengkap.filter((p) => p.punyaKoordinat).length;
+
+  const daftarPasarTerfilter = useMemo(() => {
+    const q = cariDaftarPasar.trim().toLowerCase();
+    return (daftarPasarLengkap || []).filter((p) => {
+      if (filterKecPasar !== 'Semua' && String(p.kecamatan || '').toLowerCase() !== filterKecPasar.toLowerCase()) {
+        return false;
+      }
+      if (filterStatusPeta === 'bertitik' && !p.punyaKoordinat) return false;
+      if (filterStatusPeta === 'belum' && p.punyaKoordinat) return false;
+      if (q && !`${p.nama_pasar || ''} ${p.kecamatan || ''} ${p.alamat || ''}`.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [daftarPasarLengkap, cariDaftarPasar, filterKecPasar, filterStatusPeta]);
+
+  const hasilPaginasiPasar = useMemo(
+    () => paginasiAdminService.paginasi(daftarPasarTerfilter, halamanPasar, 6),
+    [daftarPasarTerfilter, halamanPasar]
+  );
+
+  const nomorHalamanPasar = useMemo(
+    () => paginasiAdminService.buatNomorHalaman(hasilPaginasiPasar.halamanAman, hasilPaginasiPasar.totalHalaman),
+    [hasilPaginasiPasar.halamanAman, hasilPaginasiPasar.totalHalaman]
+  );
 
   return (
     <div className="amp-panel-card">
@@ -411,7 +442,7 @@ export default function AdminMasterPasarPanel({
 
             <button type="submit" className="amp-btn-submit" disabled={sedangSimpan}>
               {sedangSimpan
-                ? 'Menyimpan ke Supabase...'
+                ? 'Menyimpan ke basis data...'
                 : modeEditPasar
                   ? '💾 Simpan Perubahan Pasar & Titik Peta'
                   : '💾 Simpan Pasar Baru ke Peta Publik'}
@@ -498,61 +529,144 @@ export default function AdminMasterPasarPanel({
         </div>
       </div>
 
-      {/* DAFTAR SELURUH PASAR TERDAFTAR DI SUPABASE */}
+      {/* DAFTAR SELURUH PASAR TERDAFTAR DI SUPABASE (RINGKAS + FILTER + PAGINASI) */}
       <div className="amp-list-section">
-        <h4>Daftar Pasar Terdaftar di Basis Data ({daftarPasarLengkap.length})</h4>
-        {daftarPasarLengkap.length === 0 ? (
+        <div className="amp-list-header-row">
+          <h4>
+            Daftar Pasar Terdaftar ({daftarPasarTerfilter.length}
+            {daftarPasarTerfilter.length !== daftarPasarLengkap.length ? ` dari ${daftarPasarLengkap.length}` : ''})
+          </h4>
+          <div className="amp-list-filter-controls">
+            <input
+              type="text"
+              className="amp-list-search-input"
+              placeholder="🔍 Cari pasar atau alamat..."
+              value={cariDaftarPasar}
+              onChange={(e) => {
+                setCariDaftarPasar(e.target.value);
+                setHalamanPasar(1);
+              }}
+            />
+            <select
+              className="amp-list-select"
+              value={filterKecPasar}
+              onChange={(e) => {
+                setFilterKecPasar(e.target.value);
+                setHalamanPasar(1);
+              }}
+            >
+              <option value="Semua">📍 Semua Kecamatan</option>
+              {daftarKecamatan.map((kec) => (
+                <option key={kec} value={kec}>Kec. {kec}</option>
+              ))}
+            </select>
+            <select
+              className="amp-list-select"
+              value={filterStatusPeta}
+              onChange={(e) => {
+                setFilterStatusPeta(e.target.value);
+                setHalamanPasar(1);
+              }}
+            >
+              <option value="semua">🗺️ Semua Status</option>
+              <option value="bertitik">📍 Bertitik Peta ({jumlahBertitik})</option>
+              <option value="belum">⚠️ Belum Bertitik ({daftarPasarLengkap.length - jumlahBertitik})</option>
+            </select>
+          </div>
+        </div>
+
+        {daftarPasarTerfilter.length === 0 ? (
           <div className="amp-empty-list">
-            Belum ada pasar di tabel master_pasar. Gunakan formulir di atas untuk menambahkan pasar pertama.
+            {daftarPasarLengkap.length === 0
+              ? 'Belum ada pasar di tabel master_pasar. Gunakan formulir di atas untuk menambahkan pasar pertama.'
+              : 'Tidak ada pasar yang cocok dengan filter pencarian saat ini.'}
           </div>
         ) : (
-          <div className="amp-market-cards">
-            {daftarPasarLengkap.map((p) => {
-              const sedangDiedit =
-                modeEditPasar &&
-                (String(modeEditPasar.id) === String(p.id) || modeEditPasar.nama_pasar === p.nama_pasar);
-              return (
-                <div key={p.id || p.nama_pasar} className={`amp-market-row ${sedangDiedit ? 'editing' : ''}`}>
-                  <div className="amp-market-info">
-                    <div className="amp-market-title-line">
-                      <strong>🏪 {p.nama_pasar}</strong>
-                      {p.kecamatan && <span className="amp-kec-tag">Kec. {p.kecamatan}</span>}
-                      {p.punyaKoordinat ? (
-                        <span className="amp-pin-ok">📍 Bertitik Peta</span>
-                      ) : (
-                        <span className="amp-pin-warn">⚠️ Belum Ada Titik Peta</span>
+          <>
+            <div className="amp-market-cards">
+              {hasilPaginasiPasar.items.map((p) => {
+                const sedangDiedit =
+                  modeEditPasar &&
+                  (String(modeEditPasar.id) === String(p.id) || modeEditPasar.nama_pasar === p.nama_pasar);
+                return (
+                  <div key={p.id || p.nama_pasar} className={`amp-market-row ${sedangDiedit ? 'editing' : ''}`}>
+                    <div className="amp-market-info">
+                      <div className="amp-market-title-line">
+                        <strong>🏪 {p.nama_pasar}</strong>
+                        {p.kecamatan && <span className="amp-kec-tag">Kec. {p.kecamatan}</span>}
+                        {p.punyaKoordinat ? (
+                          <span className="amp-pin-ok">📍 Peta</span>
+                        ) : (
+                          <span className="amp-pin-warn">⚠️ Tanpa Pin</span>
+                        )}
+                      </div>
+                      <div className="amp-market-sub">
+                        {p.alamat ? p.alamat : 'Alamat belum diisi — klik Ubah untuk mengatur di peta.'}
+                      </div>
+                      {p.punyaKoordinat && (
+                        <div className="amp-market-coord">
+                          {p.latitude.toFixed(5)}, {p.longitude.toFixed(5)}
+                        </div>
                       )}
                     </div>
-                    <div className="amp-market-sub">
-                      {p.alamat ? `Alamat: ${p.alamat}` : 'Alamat belum diisi — klik Ubah untuk mengatur di peta.'}
-                    </div>
-                    {p.punyaKoordinat && (
-                      <div className="amp-market-coord">
-                        Koordinat: {p.latitude.toFixed(6)}, {p.longitude.toFixed(6)}
-                      </div>
-                    )}
-                  </div>
 
-                  <div className="amp-market-actions">
-                    <button
-                      type="button"
-                      className="amp-btn-edit"
-                      onClick={() => mulaiEditPasar(p)}
-                    >
-                      ✏️ {p.punyaKoordinat ? 'Ubah' : 'Atur Peta'}
-                    </button>
-                    <button
-                      type="button"
-                      className="amp-btn-del"
-                      onClick={() => handleHapusPasar(p)}
-                    >
-                      🗑️ Hapus
-                    </button>
+                    <div className="amp-market-actions">
+                      <button
+                        type="button"
+                        className="amp-btn-edit"
+                        onClick={() => mulaiEditPasar(p)}
+                      >
+                        ✏️ {p.punyaKoordinat ? 'Ubah' : 'Peta'}
+                      </button>
+                      <button
+                        type="button"
+                        className="amp-btn-del"
+                        onClick={() => handleHapusPasar(p)}
+                      >
+                        🗑️
+                      </button>
+                    </div>
                   </div>
+                );
+              })}
+            </div>
+
+            {hasilPaginasiPasar.totalHalaman > 1 && (
+              <div className="admin-pagination-bar">
+                <span className="admin-pagination-info">
+                  Menampilkan {hasilPaginasiPasar.indeksMulai}–{hasilPaginasiPasar.indeksAkhir} dari {hasilPaginasiPasar.totalItem} pasar
+                </span>
+                <div className="admin-pagination-controls">
+                  <button
+                    type="button"
+                    className="admin-page-btn"
+                    disabled={hasilPaginasiPasar.halamanAman <= 1}
+                    onClick={() => setHalamanPasar((h) => Math.max(1, h - 1))}
+                  >
+                    ←
+                  </button>
+                  {nomorHalamanPasar.map((num) => (
+                    <button
+                      key={num}
+                      type="button"
+                      className={`admin-page-btn ${hasilPaginasiPasar.halamanAman === num ? 'active' : ''}`}
+                      onClick={() => setHalamanPasar(num)}
+                    >
+                      {num}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="admin-page-btn"
+                    disabled={hasilPaginasiPasar.halamanAman >= hasilPaginasiPasar.totalHalaman}
+                    onClick={() => setHalamanPasar((h) => Math.min(hasilPaginasiPasar.totalHalaman, h + 1))}
+                  >
+                    →
+                  </button>
                 </div>
-              );
-            })}
-          </div>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>
