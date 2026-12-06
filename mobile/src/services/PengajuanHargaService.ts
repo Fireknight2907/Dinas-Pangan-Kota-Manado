@@ -433,12 +433,15 @@ export class PengajuanHargaMobileService {
       const paketDiedit = params.pengajuanIdDiedit
         ? sumberPengajuan.find((p) => String(p.id) === String(params.pengajuanIdDiedit))
         : null;
-      // ISOLASI KETAT PER PASAR & TANGGAL: Jangan pernah menimpa dokumen milik pasar atau tanggal berbeda!
+      // ISOLASI KETAT PER PASAR: Draft/Diajukan cocok pasar+tanggal; Revisi Ditolak boleh update langsung di pasar sama
       const bolehTimpaDiedit =
         paketDiedit &&
-        (paketDiedit.status === 'Draft' || paketDiedit.status === 'Diajukan') &&
         String(paketDiedit.nama_pasar || '').trim().toLowerCase() === pasarBersih.toLowerCase() &&
-        String(paketDiedit.tanggal_pengambilan || '').split('T')[0].trim() === tglBersih;
+        (
+          paketDiedit.status === 'Ditolak' ||
+          ((paketDiedit.status === 'Draft' || paketDiedit.status === 'Diajukan') &&
+            String(paketDiedit.tanggal_pengambilan || '').split('T')[0].trim() === tglBersih)
+        );
 
       const paketSamaStatus = this.cariPengajuanAktifPasar(
         sumberPengajuan,
@@ -457,7 +460,7 @@ export class PengajuanHargaMobileService {
           String(paketSamaStatus.id) !== String(paketDiedit.id)
         ) {
           targetPaket = paketSamaStatus;
-          if (paketDiedit.status === 'Draft') {
+          if (paketDiedit.status === 'Draft' || paketDiedit.status === 'Ditolak') {
             draftDuplikatUntukDihapus = paketDiedit.id;
           }
         } else {

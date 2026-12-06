@@ -156,7 +156,7 @@
           </div>
         </div>
 
-        <!-- // Modul: Bar Konteks Menu Aktif Mobile (Menggantikan strip scroll sempit + akses cepat Drawer Menu) -->
+        <!-- // Modul: Bar Konteks Menu Aktif Mobile (Bersih tanpa tombol Menu ganda; navigasi penuh di Bottom Bar) -->
         <div class="m-staff-context-bar">
           <div class="m-staff-context-current">
             <span class="m-staff-ctx-ico">{{ menuPetugasAktifMeta.icon }}</span>
@@ -165,14 +165,6 @@
               <strong class="m-staff-ctx-title">{{ menuPetugasAktifMeta.label }}</strong>
             </div>
           </div>
-          <button
-            v-if="tataLetakNavBawahPetugas.punyaMenuLainnya"
-            type="button"
-            class="m-staff-ctx-drawer-btn"
-            @click="drawerMenuPetugasBuka = true"
-          >
-            ☰ Semua Menu ({{ daftarMenuTersedia.length }})
-          </button>
         </div>
       </ion-header>
 
@@ -213,10 +205,10 @@
               @click="subTabPengajuanStafMobile = 'baru'"
             >
               {{
-                dokumenPengajuanDieditMobile?.id
-                  ? `✏️ Ubah ${pengajuanHargaMobileService.formatLabelStatus(dokumenPengajuanDieditMobile.status)}`
-                  : dokumenPengajuanDieditMobile?.status === 'Revisi'
-                    ? '🔄 Revisi'
+                dokumenPengajuanDieditMobile?.status === 'Revisi'
+                  ? '🔄 Revisi'
+                  : dokumenPengajuanDieditMobile?.id
+                    ? `✏️ Ubah ${pengajuanHargaMobileService.formatLabelStatus(dokumenPengajuanDieditMobile.status)}`
                     : '📝 Baru'
               }}
             </button>
@@ -225,7 +217,7 @@
               :class="['m-pengajuan-stab', subTabPengajuanStafMobile === 'daftar' ? 'active' : '']"
               @click="subTabPengajuanStafMobile = 'daftar'"
             >
-              📋 Daftar ({{ daftarPengajuanHargaMobile.length }})
+              📋 Daftar ({{ daftarPengajuanAktifTampilMobile.length }})
             </button>
             <button
               type="button"
@@ -606,35 +598,35 @@
                 :class="['m-fast-pill', filterStatusPengajuanStafMobile === 'semua' ? 'active' : '']"
                 @click="filterStatusPengajuanStafMobile = 'semua'"
               >
-                Semua ({{ daftarPengajuanHargaMobile.length }})
+                Semua ({{ daftarPengajuanAktifTampilMobile.length }})
               </button>
               <button
                 type="button"
                 :class="['m-fast-pill', filterStatusPengajuanStafMobile === 'Draft' ? 'active' : '']"
                 @click="filterStatusPengajuanStafMobile = 'Draft'"
               >
-                Draf ({{ daftarPengajuanHargaMobile.filter((x) => x.status === 'Draft').length }})
+                Draf ({{ daftarPengajuanAktifTampilMobile.filter((x) => x.status === 'Draft').length }})
               </button>
               <button
                 type="button"
                 :class="['m-fast-pill', filterStatusPengajuanStafMobile === 'Diajukan' ? 'active' : '']"
                 @click="filterStatusPengajuanStafMobile = 'Diajukan'"
               >
-                Diajukan ({{ daftarPengajuanHargaMobile.filter((x) => x.status === 'Diajukan').length }})
+                Diajukan ({{ daftarPengajuanAktifTampilMobile.filter((x) => x.status === 'Diajukan').length }})
               </button>
               <button
                 type="button"
                 :class="['m-fast-pill', filterStatusPengajuanStafMobile === 'Diverifikasi' ? 'active' : '']"
                 @click="filterStatusPengajuanStafMobile = 'Diverifikasi'"
               >
-                Disetujui ({{ daftarPengajuanHargaMobile.filter((x) => x.status === 'Diverifikasi').length }})
+                Disetujui ({{ daftarPengajuanAktifTampilMobile.filter((x) => x.status === 'Diverifikasi').length }})
               </button>
               <button
                 type="button"
                 :class="['m-fast-pill', filterStatusPengajuanStafMobile === 'Ditolak' ? 'active' : '']"
                 @click="filterStatusPengajuanStafMobile = 'Ditolak'"
               >
-                Ditolak ({{ daftarPengajuanHargaMobile.filter((x) => x.status === 'Ditolak').length }})
+                Ditolak ({{ daftarPengajuanAktifTampilMobile.filter((x) => x.status === 'Ditolak').length }})
               </button>
             </div>
 
@@ -800,14 +792,7 @@
                   class="m-staf-hero-btn primary"
                   @click="bukaInputCepatPasarMobile(ringkasanBerandaStafMobile.statusPerPasar[0]?.nama_pasar || daftarPasar[0] || '')"
                 >
-                  📝 Isi / Ubah Harga
-                </button>
-                <button
-                  type="button"
-                  class="m-staf-hero-btn secondary"
-                  @click="bukaMenuKelolaGpmMobile('aktif')"
-                >
-                  🎟️ Kelola GPM
+                  📝 Mulai Survei Harga Pasar
                 </button>
               </div>
             </div>
@@ -1048,11 +1033,8 @@
               </div>
 
               <div class="m-staf-hero-btns">
-                <button type="button" class="m-staf-hero-btn primary" @click="subTabVerifKabidMobile = 'antrean'; menuPetugas = 'verif-harga'">
-                  ✅ Verifikasi ({{ ringkasanBerandaKabidMobile.kpi.totalMenungguVerifikasi }})
-                </button>
-                <button type="button" class="m-staf-hero-btn secondary" @click="bukaTabInputLangsungKabidMobile">
-                  ⚡ Catat Langsung
+                <button type="button" class="m-staf-hero-btn primary" @click="bukaTabInputLangsungKabidMobile">
+                  ⚡ Catat Harga Langsung
                 </button>
               </div>
             </div>
@@ -1229,19 +1211,6 @@
                   Semua
                 </button>
               </div>
-
-              <div class="m-staf-hero-btns">
-                <button type="button" class="m-staf-hero-btn primary" @click="menuPetugas = 'grafik-pangan'; muatTrenKadis()">
-                  📈 Grafik Pangan
-                </button>
-                <button
-                  type="button"
-                  class="m-staf-hero-btn secondary"
-                  @click="filterLaporanGPMKadisMobile.periode = periodeBerandaKadisMobile; subTabLaporanKadisMobile = 'gpm'; menuPetugas = 'laporan-gpm'"
-                >
-                  📋 Laporan Eksekutif
-                </button>
-              </div>
             </div>
 
             <div class="staff-stats-grid">
@@ -1368,17 +1337,6 @@
             <div class="m-staf-hero-box">
               <span class="m-staf-date-chip">🛡️ {{ ringkasanBerandaAdminMobile.hariIniID }}</span>
               <h2 class="m-staf-hero-title">Beranda Administrator</h2>
-              <div class="m-staf-hero-btns">
-                <button type="button" class="m-staf-hero-btn primary" @click="menuPetugas = 'kelola-user'">
-                  👥 Pengguna ({{ ringkasanBerandaAdminMobile.kpi.totalPengguna }})
-                </button>
-                <button type="button" class="m-staf-hero-btn secondary" @click="menuPetugas = 'master-komoditas'">
-                  🌾 Komoditas
-                </button>
-                <button type="button" class="m-staf-hero-btn secondary" @click="menuPetugas = 'master-wilayah'">
-                  🗺️ Wilayah
-                </button>
-              </div>
             </div>
 
             <div class="staff-stats-grid">
@@ -1452,11 +1410,11 @@
               <span class="m-staf-date-chip">👑 {{ ringkasanBerandaAdminMobile.hariIniID }}</span>
               <h2 class="m-staf-hero-title">Beranda Superadmin</h2>
               <div class="m-staf-hero-btns">
-                <button type="button" class="m-staf-hero-btn primary" @click="menuPetugas = 'verif-harga'">
-                  ✅ Verifikasi ({{ ringkasanBerandaAdminMobile.kpi.pengajuanMenunggu }})
+                <button type="button" class="m-staf-hero-btn primary" @click="bukaTabInputLangsungKabidMobile">
+                  ⚡ Catat Harga Langsung
                 </button>
-                <button type="button" class="m-staf-hero-btn secondary" @click="menuPetugas = 'kelola-user'">
-                  👥 Pengguna ({{ ringkasanBerandaAdminMobile.kpi.totalPengguna }})
+                <button type="button" class="m-staf-hero-btn secondary" @click="menuPetugas = 'kelola-gpm'; modeKelolaGpmMobile = 'buat'">
+                  ➕ Jadwalkan GPM
                 </button>
               </div>
             </div>
@@ -2554,9 +2512,9 @@
             </button>
           </div>
 
-          <!-- ─── TAB 1: ANTREAN VERIFIKASI + SETUJUI SEMUA SEKALIGUS ─── -->
+          <!-- ─── TAB 1: ANTREAN VERIFIKASI + SETUJUI SEMUA SEKALIGUS (HANYA SAAT >= 2 PAKET) ─── -->
           <template v-if="subTabVerifKabidMobile === 'antrean'">
-            <div v-if="daftarPengajuanDiajukanMobile.length > 0" class="m-kabid-bulk-box">
+            <div v-if="daftarPengajuanDiajukanMobile.length > 1" class="m-kabid-bulk-box">
               <div>
                 <strong>⚡ Verifikasi Cepat Sekaligus</strong>
                 <small>{{ daftarPengajuanDiajukanMobile.length }} paket pengajuan pasar menunggu persetujuan</small>
@@ -6751,6 +6709,8 @@ import {
 import { berandaKadisMobileService } from '../services/BerandaKadisService';
 import { berandaAdminMobileService } from '../services/BerandaAdminService';
 import { tiketGPMMobileService } from '../services/TiketGPMService';
+// // Modul: Layanan GPS Native Android & Peramban (OOP - Mobile)
+import { layananGpsMobileService } from '../services/LayananGpsMobileService';
 // // Modul: Layanan Pejabat Penandatangan Resmi Laporan Mobile (OOP — Supabase)
 import {
   pejabatPenandatanganMobileService,
@@ -8499,25 +8459,19 @@ const muatDataGPM = async (senyap: boolean | Event = false) => {
   }
 };
 
-// Deteksi GPS Lokasi Pengguna untuk Urutan "Terdekat"
-const cariLokasiUserGPM = () => {
-  if (typeof navigator === 'undefined' || !navigator.geolocation) {
-    alert('Perangkat atau browser Anda tidak mendukung layanan GPS.');
-    return;
-  }
+// Deteksi GPS Lokasi Pengguna untuk Urutan "Terdekat" (Native Android Bridge + Fallback Web)
+const cariLokasiUserGPM = async () => {
+  if (sedangCariLokasiGPM.value) return;
   sedangCariLokasiGPM.value = true;
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      posisiUserGPM.value = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-      modeUrutanGPMPublik.value = 'terdekat';
-      sedangCariLokasiGPM.value = false;
-    },
-    (err) => {
-      sedangCariLokasiGPM.value = false;
-      alert('Gagal mengakses lokasi GPS: ' + (err.message || 'Pastikan izin lokasi diaktifkan.'));
-    },
-    { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
-  );
+  try {
+    const pos = await layananGpsMobileService.ambilPosisiSaatIni(14000);
+    posisiUserGPM.value = { lat: pos.latitude, lng: pos.longitude };
+    modeUrutanGPMPublik.value = 'terdekat';
+  } catch (err: any) {
+    alert('Gagal mengakses lokasi GPS: ' + (err?.message || 'Pastikan GPS & izin lokasi diaktifkan.'));
+  } finally {
+    sedangCariLokasiGPM.value = false;
+  }
 };
 
 // // Modul: Buka & Simpan Modal Atur Kuota, Mode Pendaftaran & Batas Hadir GPM (Khusus Kabid & Superadmin)
@@ -9556,17 +9510,16 @@ const bukaDokumenUntukUbahMobile = (pengajuan: DokumenPengajuanHarga, modeSalin 
   adaPerubahanBelumDisimpanMobile.value = modeSalin || pengajuan.status === 'Ditolak';
   cariKeranjangStafMobile.value = '';
 
-  if (modeSalin || pengajuan.status === 'Ditolak' || isDisetujui) {
-    dokumenPengajuanDieditMobile.value =
-      pengajuan.status === 'Ditolak'
-        ? {
-            id: null,
-            status: 'Revisi',
-            nama_pasar: pengajuan.nama_pasar,
-            tanggal_pengambilan: pengajuan.tanggal_pengambilan,
-            catatan_verifikasi: pengajuan.catatan_verifikasi
-          }
-        : null;
+  if (modeSalin || isDisetujui) {
+    dokumenPengajuanDieditMobile.value = null;
+  } else if (pengajuan.status === 'Ditolak') {
+    dokumenPengajuanDieditMobile.value = {
+      id: pengajuan.id,
+      status: 'Revisi',
+      nama_pasar: pengajuan.nama_pasar,
+      tanggal_pengambilan: pengajuan.tanggal_pengambilan,
+      catatan_verifikasi: pengajuan.catatan_verifikasi
+    };
   } else {
     dokumenPengajuanDieditMobile.value = {
       id: pengajuan.id,
@@ -10051,9 +10004,15 @@ const daftarPengajuanDiajukanMobile = computed(() =>
   daftarPengajuanHargaMobile.value.filter((p) => p && p.status === 'Diajukan')
 );
 
+const daftarPengajuanAktifTampilMobile = computed(() =>
+  daftarPengajuanHargaMobile.value.filter(
+    (p) => p.status !== 'Ditolak' || !berandaStafMobileService.apakahDitolakSudahTertangani(p, daftarPengajuanHargaMobile.value)
+  )
+);
+
 const daftarPengajuanTerfilterMobile = computed(() => {
-  if (filterStatusPengajuanStafMobile.value === 'semua') return daftarPengajuanHargaMobile.value;
-  return daftarPengajuanHargaMobile.value.filter(
+  if (filterStatusPengajuanStafMobile.value === 'semua') return daftarPengajuanAktifTampilMobile.value;
+  return daftarPengajuanAktifTampilMobile.value.filter(
     (p) => String(p.status || '').toLowerCase() === filterStatusPengajuanStafMobile.value.toLowerCase()
   );
 });
@@ -10143,8 +10102,8 @@ const bukaInputCepatPasarMobile = (namaPasar: string) => {
   if (namaPasar) {
     const hariIni = berandaStafMobileService.ambilTanggalHariIniISO();
     const pasarKey = namaPasar.trim().toLowerCase();
-    const ditolak = daftarPengajuanHargaMobile.value.find(
-      (p) => p.status === 'Ditolak' && String(p.nama_pasar || '').trim().toLowerCase() === pasarKey
+    const ditolak = berandaStafMobileService.ambilDitolakAktif(daftarPengajuanHargaMobile.value).find(
+      (p) => String(p.nama_pasar || '').trim().toLowerCase() === pasarKey
     );
     const diajukan = pengajuanHargaMobileService.cariPengajuanAktifPasar(daftarPengajuanHargaMobile.value, namaPasar, hariIni, 'Diajukan');
     const draft = pengajuanHargaMobileService.cariPengajuanAktifPasar(daftarPengajuanHargaMobile.value, namaPasar, hariIni, 'Draft');
@@ -10251,7 +10210,9 @@ const simpanAtauAjukanPengajuanMobile = async (statusTarget: 'Draft' | 'Diajukan
   );
   const idEdit =
     dokumenPengajuanDieditMobile.value?.id &&
-    (dokumenPengajuanDieditMobile.value.status === 'Draft' || dokumenPengajuanDieditMobile.value.status === 'Diajukan')
+    (dokumenPengajuanDieditMobile.value.status === 'Draft' ||
+      dokumenPengajuanDieditMobile.value.status === 'Diajukan' ||
+      dokumenPengajuanDieditMobile.value.status === 'Revisi')
       ? dokumenPengajuanDieditMobile.value.id
       : null;
 
@@ -11326,7 +11287,7 @@ const muatNotifikasiDinamisMobile = () => {
   }
 
   if (isStaf.value) {
-    const ditolakList = daftarPengajuanHargaMobile.value.filter((p) => p.status === 'Ditolak');
+    const ditolakList = berandaStafMobileService.ambilDitolakAktif(daftarPengajuanHargaMobile.value);
     if (ditolakList.length > 0) {
       notifs.push({
         id: 'notif-staf-ditolak',

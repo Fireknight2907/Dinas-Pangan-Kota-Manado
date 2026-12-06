@@ -212,6 +212,7 @@ import type { ItemHargaPangan } from '../services/HargaPanganService';
 import { sinkronisasiRealtimeService } from '../services/SinkronisasiRealtimeService';
 import { formatDaftarPasarService } from '../services/FormatDaftarPasarService';
 import { paginasiAdminMobileService } from '../services/PaginasiAdminService';
+import { layananGpsMobileService } from '../services/LayananGpsMobileService';
 import BarPaginasiMobile from './BarPaginasiMobile.vue';
 
 const props = defineProps<{
@@ -414,23 +415,17 @@ const pilihPasar = (pasar: ItemMasterPasar) => {
   }
 };
 
-const cariLokasiGPS = () => {
-  if (typeof navigator === 'undefined' || !navigator.geolocation) {
-    alert('Perangkat Anda tidak mendukung layanan GPS.');
-    return;
-  }
+const cariLokasiGPS = async () => {
+  if (sedangCariGPS.value) return;
   sedangCariGPS.value = true;
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      posisiUser.value = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-      sedangCariGPS.value = false;
-    },
-    (err) => {
-      sedangCariGPS.value = false;
-      alert('Gagal mendeteksi lokasi GPS: ' + (err.message || 'Pastikan izin lokasi aktif.'));
-    },
-    { enableHighAccuracy: true, timeout: 10000 }
-  );
+  try {
+    const pos = await layananGpsMobileService.ambilPosisiSaatIni(14000);
+    posisiUser.value = { lat: pos.latitude, lng: pos.longitude };
+  } catch (err: any) {
+    alert('Gagal mendeteksi lokasi GPS: ' + (err?.message || 'Pastikan GPS & izin lokasi aktif.'));
+  } finally {
+    sedangCariGPS.value = false;
+  }
 };
 
 watch([pasarBertitikPeta, sedangMemuat], () => {

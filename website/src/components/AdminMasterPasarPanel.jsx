@@ -198,6 +198,10 @@ export default function AdminMasterPasarPanel({
       alert('Peramban Anda tidak mendukung GPS.');
       return;
     }
+    if (typeof window !== 'undefined' && window.isSecureContext === false) {
+      setInfoGeocode('⚠️ GPS browser diblokir pada alamat HTTP non-localhost. Buka lewat HTTPS atau localhost.');
+      return;
+    }
     setInfoGeocode('📡 Mengambil koordinat GPS perangkat...');
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -205,9 +209,14 @@ export default function AdminMasterPasarPanel({
         handlePilihTitikPeta(pos.coords.latitude, pos.coords.longitude);
       },
       (err) => {
-        setInfoGeocode('Gagal mengambil GPS: ' + (err.message || 'Izin lokasi ditolak.'));
+        const pesan = err?.code === 1
+          ? 'Izin lokasi ditolak di peramban. Klik ikon gembok/info di bilah alamat untuk mengizinkan Lokasi.'
+          : err?.code === 3
+            ? 'Waktu pencarian GPS habis. Coba lagi atau ketuk langsung pada peta.'
+            : (err?.message || 'Pastikan izin lokasi aktif.');
+        setInfoGeocode('Gagal mengambil GPS: ' + pesan);
       },
-      { enableHighAccuracy: true, timeout: 10000 }
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
     );
   };
 

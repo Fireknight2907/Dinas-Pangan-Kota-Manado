@@ -84,6 +84,33 @@ export class BerandaStafMobileService {
     return false;
   }
 
+  // // Modul: Deteksi Penolakan Aktif (Abaikan Ditolak Lama Jika Sudah Direvisi/Diverifikasi)
+  ambilWaktuPengajuanMs(p: DokumenPengajuanHarga | null | undefined): number {
+    const t = new Date(p?.diperbarui_pada || p?.dibuat_pada || p?.tanggal_pengambilan || 0).getTime();
+    return Number.isNaN(t) ? 0 : t;
+  }
+
+  apakahDitolakSudahTertangani(
+    dokumenDitolak: DokumenPengajuanHarga | null | undefined,
+    daftarPengajuan: DokumenPengajuanHarga[] = []
+  ): boolean {
+    if (!dokumenDitolak || dokumenDitolak.status !== 'Ditolak') return false;
+    const pasarKey = String(dokumenDitolak.nama_pasar || '').trim().toLowerCase();
+    if (!pasarKey) return false;
+    const waktuDitolak = this.ambilWaktuPengajuanMs(dokumenDitolak);
+    return (Array.isArray(daftarPengajuan) ? daftarPengajuan : []).some((p) => {
+      if (!p || String(p.id) === String(dokumenDitolak.id)) return false;
+      if (p.status !== 'Diajukan' && p.status !== 'Diverifikasi') return false;
+      if (String(p.nama_pasar || '').trim().toLowerCase() !== pasarKey) return false;
+      return this.ambilWaktuPengajuanMs(p) >= waktuDitolak;
+    });
+  }
+
+  ambilDitolakAktif(daftarPengajuan: DokumenPengajuanHarga[] = []): DokumenPengajuanHarga[] {
+    const list = Array.isArray(daftarPengajuan) ? daftarPengajuan : [];
+    return list.filter((p) => p && p.status === 'Ditolak' && !this.apakahDitolakSudahTertangani(p, list));
+  }
+
   hitungRingkasanOperasional(params: {
     daftarPasarLengkap?: ItemMasterPasar[];
     daftarHarga?: ItemHargaPangan[];
@@ -140,7 +167,7 @@ export class BerandaStafMobileService {
         );
         const pengajuanDraft = pengajuanPasar.filter((p) => p.status === 'Draft');
         const pengajuanDiajukan = pengajuanPasar.filter((p) => p.status === 'Diajukan');
-        const pengajuanDitolak = pengajuanPasar.filter((p) => p.status === 'Ditolak');
+        const pengajuanDitolak = this.ambilDitolakAktif(pengajuanPasar);
 
         const adaUpdateHariIni =
           terbitList.some(
@@ -221,7 +248,10 @@ export class BerandaStafMobileService {
     const pengajuanDraft = semuaPengajuan.filter((p) => p.status === 'Draft').length;
     const pengajuanMenunggu = semuaPengajuan.filter((p) => p.status === 'Diajukan').length +
       (Array.isArray(daftarHarga) ? daftarHarga.filter((h) => String(h.status || '').toLowerCase() === 'draft').length : 0);
-    const pengajuanDitolak = semuaPengajuan.filter((p) => p.status === 'Ditolak').length;
+    const pengajuanDitolak = this.ambilDitolakAktif(semuaPengajuan).length;
+    const pengajuanTampilBeranda = semuaPengajuan.filter(
+      (p) => p.status !== 'Ditolak' || !this.apakahDitolakSudahTertangani(p, semuaPengajuan)
+    );
 
     const acaraAktifTerurut = jadwalGPMMobileService.urutkanAcaraAktif(daftarAcaraGPM || [], {
       modeUrutan: 'otomatis',
@@ -253,7 +283,7 @@ export class BerandaStafMobileService {
         totalMenungguScanGPM
       },
       statusPerPasar,
-      pengajuanTerbaru: semuaPengajuan.slice(0, 6),
+      pengajuanTerbaru: pengajuanTampilBeranda.slice(0, 9),
       agendaGPMTerdekat: acaraAktifTerurut.slice(0, 3)
     };
   }

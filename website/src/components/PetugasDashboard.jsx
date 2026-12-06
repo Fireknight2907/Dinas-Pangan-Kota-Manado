@@ -600,7 +600,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
     }
 
     if (isStaf) {
-      const ditolakList = pengajuan.filter((p) => p.status === 'Ditolak');
+      const ditolakList = berandaStafService.ambilDitolakAktif(pengajuan);
       if (ditolakList.length > 0) {
         notifs.push({
           id: 'notif-staf-ditolak',
@@ -887,13 +887,17 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
     setAdaPerubahanBelumDisimpan(modeSalin || pengajuan.status === 'Ditolak');
     setCariKeranjangStaf('');
 
-    // Untuk Ditolak atau Salin dari Disetujui -> buat dokumen baru agar histori audit tetap utuh
-    if (modeSalin || pengajuan.status === 'Ditolak' || isDisetujui) {
-      setDokumenPengajuanDiedit(
-        pengajuan.status === 'Ditolak'
-          ? { id: null, status: 'Revisi', nama_pasar: pengajuan.nama_pasar, tanggal_pengambilan: pengajuan.tanggal_pengambilan, catatan_verifikasi: pengajuan.catatan_verifikasi }
-          : null
-      );
+    // Revisi Ditolak: pertahankan ID dokumen agar saat diajukan ulang statusnya langsung diperbarui (tidak menyisakan bekas Ditolak)
+    if (modeSalin || isDisetujui) {
+      setDokumenPengajuanDiedit(null);
+    } else if (pengajuan.status === 'Ditolak') {
+      setDokumenPengajuanDiedit({
+        id: pengajuan.id,
+        status: 'Revisi',
+        nama_pasar: pengajuan.nama_pasar,
+        tanggal_pengambilan: pengajuan.tanggal_pengambilan,
+        catatan_verifikasi: pengajuan.catatan_verifikasi
+      });
     } else {
       setDokumenPengajuanDiedit(pengajuan);
     }
@@ -916,8 +920,8 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
     if (namaPasar) {
       const hariIni = berandaStafService.ambilTanggalHariIniISO();
       const pasarKey = namaPasar.trim().toLowerCase();
-      const ditolak = daftarPengajuanHarga.find(
-        (p) => p.status === 'Ditolak' && String(p.nama_pasar || '').trim().toLowerCase() === pasarKey
+      const ditolak = berandaStafService.ambilDitolakAktif(daftarPengajuanHarga).find(
+        (p) => String(p.nama_pasar || '').trim().toLowerCase() === pasarKey
       );
       const diajukan = pengajuanHargaService.cariPengajuanAktifPasar(daftarPengajuanHarga, namaPasar, hariIni, 'Diajukan');
       const draft = pengajuanHargaService.cariPengajuanAktifPasar(daftarPengajuanHarga, namaPasar, hariIni, 'Draft');
@@ -1077,7 +1081,9 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
     const idEdit =
       dokumenPengajuanDiedit &&
         dokumenPengajuanDiedit.id &&
-        (dokumenPengajuanDiedit.status === 'Draft' || dokumenPengajuanDiedit.status === 'Diajukan')
+        (dokumenPengajuanDiedit.status === 'Draft' ||
+          dokumenPengajuanDiedit.status === 'Diajukan' ||
+          dokumenPengajuanDiedit.status === 'Revisi')
         ? dokumenPengajuanDiedit.id
         : null;
 
@@ -3254,11 +3260,25 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 <h1 className="dashboard-main-heading" style={{ marginTop: '8px', marginBottom: 0 }}>Beranda Superadmin</h1>
               </div>
               <div className="staf-hero-actions">
-                <button type="button" className="staf-btn-primary" onClick={() => setMenuAktif('verif-harga')}>
-                  ✅ Verifikasi Harga ({ringkasanBerandaAdmin.kpi.pengajuanMenunggu})
+                <button
+                  type="button"
+                  className="staf-btn-primary"
+                  onClick={() => {
+                    setSubTabVerifKabid('input');
+                    setMenuAktif('verif-harga');
+                  }}
+                >
+                  ⚡ Catat Harga Langsung
                 </button>
-                <button type="button" className="staf-btn-secondary" onClick={() => setMenuAktif('kelola-user')}>
-                  👥 Kelola Pengguna
+                <button
+                  type="button"
+                  className="staf-btn-secondary"
+                  onClick={() => {
+                    setSubTabGpmTarget('daftar');
+                    setMenuAktif('kelola-gpm');
+                  }}
+                >
+                  🎟️ Kelola &amp; Arsip GPM
                 </button>
               </div>
             </div>
@@ -3357,7 +3377,11 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
             return `${row.nama_komoditas} ${row.kategori} ${row.satuan}`.toLowerCase().includes(kataCariKeranjang);
           });
 
-          const daftarPengajuanTerfilter = daftarPengajuanHarga.filter((p) => {
+          const daftarPengajuanAktifTampil = daftarPengajuanHarga.filter(
+            (p) => p.status !== 'Ditolak' || !berandaStafService.apakahDitolakSudahTertangani(p, daftarPengajuanHarga)
+          );
+
+          const daftarPengajuanTerfilter = daftarPengajuanAktifTampil.filter((p) => {
             if (filterStatusPengajuanStaf === 'semua') return true;
             return String(p.status || '').toLowerCase() === filterStatusPengajuanStaf.toLowerCase();
           });
@@ -3368,10 +3392,10 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
               String(h.status || '').toLowerCase() === 'terbit'
           );
 
-          const jumlahDraft = daftarPengajuanHarga.filter((p) => p.status === 'Draft').length;
-          const jumlahDiajukan = daftarPengajuanHarga.filter((p) => p.status === 'Diajukan').length;
-          const jumlahDisetujui = daftarPengajuanHarga.filter((p) => p.status === 'Diverifikasi').length;
-          const jumlahDitolak = daftarPengajuanHarga.filter((p) => p.status === 'Ditolak').length;
+          const jumlahDraft = daftarPengajuanAktifTampil.filter((p) => p.status === 'Draft').length;
+          const jumlahDiajukan = daftarPengajuanAktifTampil.filter((p) => p.status === 'Diajukan').length;
+          const jumlahDisetujui = daftarPengajuanAktifTampil.filter((p) => p.status === 'Diverifikasi').length;
+          const jumlahDitolak = daftarPengajuanAktifTampil.filter((p) => p.status === 'Ditolak').length;
 
           const sedangMenimpaDiajukan = Boolean(
             (dokumenPengajuanDiedit && dokumenPengajuanDiedit.status === 'Diajukan') ||
@@ -3394,10 +3418,10 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                   className={`pengajuan-subnav-btn ${subTabPengajuanStaf === 'baru' ? 'active' : ''}`}
                   onClick={() => setSubTabPengajuanStaf('baru')}
                 >
-                  {dokumenPengajuanDiedit?.id
-                    ? `✏️ Ubah ${pengajuanHargaService.formatLabelStatus(dokumenPengajuanDiedit.status)}`
-                    : dokumenPengajuanDiedit?.status === 'Revisi'
-                      ? '🔄 Revisi Pengajuan'
+                  {dokumenPengajuanDiedit?.status === 'Revisi'
+                    ? '🔄 Revisi Pengajuan'
+                    : dokumenPengajuanDiedit?.id
+                      ? `✏️ Ubah ${pengajuanHargaService.formatLabelStatus(dokumenPengajuanDiedit.status)}`
                       : '📝 Pengajuan Baru'}
                 </button>
                 <button
@@ -3405,7 +3429,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                   className={`pengajuan-subnav-btn ${subTabPengajuanStaf === 'daftar' ? 'active' : ''}`}
                   onClick={() => setSubTabPengajuanStaf('daftar')}
                 >
-                  📋 Daftar Pengajuan ({daftarPengajuanHarga.length})
+                  📋 Daftar Pengajuan ({daftarPengajuanAktifTampil.length})
                 </button>
                 <button
                   type="button"
@@ -3910,7 +3934,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                       className={`fast-pill-btn ${filterStatusPengajuanStaf === 'semua' ? 'active' : ''}`}
                       onClick={() => setFilterStatusPengajuanStaf('semua')}
                     >
-                      Semua ({daftarPengajuanHarga.length})
+                      Semua ({daftarPengajuanAktifTampil.length})
                     </button>
                     <button
                       type="button"
@@ -4290,8 +4314,8 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
               {/* ─── SUB-TAB 1: ANTREAN VERIFIKASI (MASTER-DETAIL RINGKAS + SETUJUI SEMUA SEKALIGUS) ─── */}
               {subTabVerifKabid === 'antrean' && (
                 <>
-                  {/* Banner Bulk Approve 1 Klik */}
-                  {totalAntreanKabid > 0 && (
+                  {/* Banner Bulk Approve 1 Klik (hanya tampil bila >= 2 paket agar tidak dobel dengan tombol kartu) */}
+                  {totalAntreanKabid > 1 && (
                     <div className="kabid-bulk-banner">
                       <div>
                         <strong style={{ color: '#0f172a', fontSize: '0.95rem' }}>

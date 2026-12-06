@@ -96,7 +96,9 @@
       </div>
 
       <div class="m-amp-tools-row">
-        <button type="button" class="m-amp-tool" @click="gunakanGps">📡 Pakai GPS Saya</button>
+        <button type="button" class="m-amp-tool" :disabled="sedangAmbilGps" @click="gunakanGps">
+          {{ sedangAmbilGps ? '📡 Mencari GPS...' : '📡 Pakai GPS Saya' }}
+        </button>
         <button
           v-if="form.latitude || form.longitude"
           type="button"
@@ -191,8 +193,9 @@ import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue';
 import L from 'leaflet';
 import { masterDataMobileService, type ItemMasterPasar } from '../services/MasterDataService';
 import { geocodingMobileService, type KandidatLokasiPeta } from '../services/GeocodingService';
-// // Modul: Layanan Paginasi & Filter Ringkas Master Pasar Mobile (OOP)
+// // Modul: Layanan Paginasi & GPS Native Android Master Pasar Mobile (OOP)
 import { paginasiAdminMobileService } from '../services/PaginasiAdminService';
+import { layananGpsMobileService } from '../services/LayananGpsMobileService';
 
 const props = defineProps<{
   daftarPasarLengkap: ItemMasterPasar[];
@@ -216,6 +219,7 @@ const form = ref({
 const sedangSimpan = ref(false);
 const pesanError = ref('');
 const sedangAutoAlamat = ref(false);
+const sedangAmbilGps = ref(false);
 const infoGeocode = ref('');
 const kataCariPeta = ref('');
 const sedangCariPeta = ref(false);
@@ -385,22 +389,19 @@ const terapkanHasilCari = (item: KandidatLokasiPeta) => {
   infoGeocode.value = `✅ Titik dipindahkan ke "${item.nama}" & alamat terisi otomatis.`;
 };
 
-const gunakanGps = () => {
-  if (typeof navigator === 'undefined' || !navigator.geolocation) {
-    alert('Perangkat tidak mendukung GPS.');
-    return;
-  }
+const gunakanGps = async () => {
+  if (sedangAmbilGps.value) return;
+  sedangAmbilGps.value = true;
   infoGeocode.value = '📡 Mengambil lokasi GPS perangkat...';
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      pasangPinAktif(pos.coords.latitude, pos.coords.longitude, true);
-      pilihTitikDiPeta(pos.coords.latitude, pos.coords.longitude);
-    },
-    (err) => {
-      infoGeocode.value = 'Gagal GPS: ' + (err.message || 'Pastikan izin lokasi aktif.');
-    },
-    { enableHighAccuracy: true, timeout: 10000 }
-  );
+  try {
+    const pos = await layananGpsMobileService.ambilPosisiSaatIni(14000);
+    pasangPinAktif(pos.latitude, pos.longitude, true);
+    await pilihTitikDiPeta(pos.latitude, pos.longitude);
+  } catch (err: any) {
+    infoGeocode.value = 'Gagal GPS: ' + (err?.message || 'Pastikan GPS & izin lokasi aktif.');
+  } finally {
+    sedangAmbilGps.value = false;
+  }
 };
 
 const kosongkanTitik = () => {
