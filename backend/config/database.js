@@ -12,6 +12,10 @@ class BasisData {
 
     koneksikan() {
         if (!this.klien) {
+            if (!this.supabaseUrl || !this.supabaseKey) {
+                console.log('[Mode Mandiri] URL_SUPABASE belum diisi — server berjalan murni dengan PostgreSQL Lokal.');
+                return null;
+            }
             try {
                 this.klien = createClient(this.supabaseUrl, this.supabaseKey);
                 console.log('Berhasil terhubung ke Supabase');

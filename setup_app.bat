@@ -1,163 +1,580 @@
 @echo off
+setlocal enabledelayedexpansion
 chcp 65001 >nul
-title SIPATOKAAN - Dinas Pangan Kota Manado (Setup App)
+title SIPATOKAAN - Dinas Pangan Kota Manado (Setup Otomatis)
 color 0A
+
+:: Pastikan direktori kerja selalu berada di folder root proyek
+:: (aman meski dijalankan sebagai Administrator atau pada folder dengan spasi/tanda kurung)
+set "ROOT_DIR=%~dp0"
+cd /d "!ROOT_DIR!"
+
+:: Mode argumen baris perintah (opsional untuk uji otomatis):
+::   setup_app.bat --check        : Cek requirement, .env, & kesiapan modul tanpa menyalakan server
+::   setup_app.bat --auto-install : Pasang seluruh dependensi, siapkan .env, & build website otomatis
+::   setup_app.bat --test-lan     : Uji deteksi IP LAN & prasyarat tanpa menyalakan server
+set "MODE_CLI="
+if /i "%~1"=="--check" set "MODE_CLI=CHECK"
+if /i "%~1"=="--auto-install" set "MODE_CLI=AUTO_INSTALL"
+if /i "%~1"=="--test-lan" set "MODE_CLI=TEST_LAN"
+
+set "AUTO_MODE=0"
+set "DB_HOST=localhost"
+set "DB_PORT=5432"
+set "DB_USER=postgres"
+set "DB_NAME=sipatokaan_db"
+set "DB_PASS="
+set "PSQL_EXE="
+set "IP_LAN=localhost"
 
 echo ===============================================================================
 echo     SISTEM INFORMASI PANGAN KOTA MANADO (SI PATOKAAN)
 echo     DINAS PANGAN PEMERINTAH KOTA MANADO
-echo     Skrip Otomasi Pemasangan & Konfigurasi Aplikasi (Setup App)
+echo     Skrip Setup Otomatis ^& Peluncur Aplikasi (Backend, Website, Mobile)
 echo ===============================================================================
 echo.
 
-:: 1. Pemeriksaan Lingkungan Sistem
-echo [*] Memeriksa dependensi sistem...
-
-where node >nul 2>nul
-if %errorlevel% neq 0 (
-    echo [!] PERINGATAN: Node.js tidak ditemukan pada sistem!
-    echo     Silakan unduh dan pasang Node.js LTS terlebih dahulu: https://nodejs.org/
-    pause
-    exit /b
+:: ============================================================================
+:: 1. PEMERIKSAAN ^& PEMASANGAN OTOMATIS REQUIREMENT SISTEM (NODE.JS, NPM, PSQL)
+:: ============================================================================
+call :CEK_REQUIREMENT
+if errorlevel 1 (
+    echo.
+    echo [X] Setup dihentikan karena prasyarat utama Node.js/npm belum tersedia.
+    if "!MODE_CLI!"=="" pause
+    exit /b 1
 )
 
-where npm >nul 2>nul
-if %errorlevel% neq 0 (
-    echo [!] PERINGATAN: npm tidak ditemukan pada sistem!
-    pause
-    exit /b
+:: Jalankan langsung bila dipanggil dengan flag CLI
+if "!MODE_CLI!"=="CHECK" (
+    call :SIAPKAN_ENV_OTOMATIS
+    call :VERIFIKASI_MODUL
+    exit /b !errorlevel!
+)
+if "!MODE_CLI!"=="TEST_LAN" (
+    call :CARI_IP_LAN
+    echo [V] IP LAN Terdeteksi: !IP_LAN!
+    call :SIAPKAN_ENV_OTOMATIS
+    call :VERIFIKASI_MODUL
+    exit /b !errorlevel!
+)
+if "!MODE_CLI!"=="AUTO_INSTALL" (
+    set "AUTO_MODE=1"
+    call :PASANG_SEMUA_DEPENDENSI
+    if errorlevel 1 exit /b 1
+    call :SIAPKAN_ENV_OTOMATIS
+    call :KOMPILASI_WEBSITE
+    if errorlevel 1 exit /b 1
+    call :CARI_IP_LAN
+    echo [V] IP LAN Server Siap: http://!IP_LAN!:3000
+    call :VERIFIKASI_MODUL
+    exit /b !errorlevel!
 )
 
-echo [V] Node.js dan npm terdeteksi normal.
-echo.
-
-:: 2. Pilihan Menu Operasi
+:: ============================================================================
+:: 2. MENU UTAMA INTERAKTIF
+:: ============================================================================
 :MENU_UTAMA
+set "AUTO_MODE=0"
+echo.
 echo ===============================================================================
-echo   PILIH TINDAKAN SETUP:
-echo   [1] Pasang Seluruh Dependensi (Backend, Website, Mobile)
-echo   [2] Buat & Inisialisasi Database PostgreSQL Mandiri (sipatokaan_db)
+echo   PILIH TINDAKAN SETUP SIPATOKAAN:
+echo   [1] Pasang Seluruh Dependensi ^& Siapkan .env (Backend, Website, Mobile)
+echo   [2] Buat ^& Inisialisasi Database PostgreSQL Mandiri (sipatokaan_db)
 echo   [3] Kompilasi Aset Website (Build Production)
-echo   [4] Jalankan Server API Backend Mandiri
-echo   [5] Setup Penuh Otomatis (Langkah 1, 2, 3, dan 4)
+echo   [4] Jalankan Server API Backend Mandiri (Port 3000)
+echo   [5] Setup Penuh Otomatis (Langkah 1, 2, 3 + Jalankan Website ^& Backend)
+echo   [6] Jalankan Website + Backend Sekaligus ^& Buka Browser
 echo   [0] Keluar
 echo ===============================================================================
-set /p PILIHAN="Masukkan nomor pilihan [0-5]: "
+set "PILIHAN="
+set /p PILIHAN="Masukkan nomor pilihan [0-6]: "
+for /f "tokens=1" %%a in ("!PILIHAN!") do set "PILIHAN=%%a"
 
-if "%PILIHAN%"=="1" goto PASANG_DEPENDENSI
-if "%PILIHAN%"=="2" goto SETUP_DATABASE
-if "%PILIHAN%"=="3" goto BUILD_WEBSITE
-if "%PILIHAN%"=="4" goto JALANKAN_BACKEND
-if "%PILIHAN%"=="5" goto SETUP_SEMUA
-if "%PILIHAN%"=="0" goto KELUAR
+if "!PILIHAN!"=="1" goto MENU_PASANG_DEPENDENSI
+if "!PILIHAN!"=="2" goto MENU_SETUP_DATABASE
+if "!PILIHAN!"=="3" goto MENU_BUILD_WEBSITE
+if "!PILIHAN!"=="4" goto MENU_JALANKAN_BACKEND
+if "!PILIHAN!"=="5" goto MENU_SETUP_PENUH
+if "!PILIHAN!"=="6" goto MENU_JALANKAN_SEMUA
+if "!PILIHAN!"=="0" goto KELUAR
+if "!PILIHAN!"=="" goto MENU_UTAMA
+echo [X] Pilihan tidak dikenali. Silakan masukkan angka 0 sampai 6.
 goto MENU_UTAMA
 
-:: --- SUBROUTINE: PASANG DEPENDENSI ---
-:PASANG_DEPENDENSI
-echo.
-echo ===============================================================================
-echo [*] Memasang dependensi Node.js di folder Backend, Website, dan Mobile...
-echo ===============================================================================
-echo [1/3] Memasang modul backend...
-cd backend && call npm install && cd ..
-echo [2/3] Memasang modul website...
-cd website && call npm install && cd ..
-echo [3/3] Memasang modul mobile...
-cd mobile && call npm install && cd ..
-echo [V] Pemasangan dependensi selesai.
-echo.
-if "%PILIHAN%"=="5" goto SETUP_DATABASE
+:: ============================================================================
+:: HANDLER MENU
+:: ============================================================================
+:MENU_PASANG_DEPENDENSI
+call :PASANG_SEMUA_DEPENDENSI
+if not errorlevel 1 call :SIAPKAN_ENV_OTOMATIS
+call :VERIFIKASI_MODUL
 goto MENU_UTAMA
 
-:: --- SUBROUTINE: SETUP DATABASE ---
-:SETUP_DATABASE
+:MENU_SETUP_DATABASE
+call :SETUP_DATABASE_PG
+goto MENU_UTAMA
+
+:MENU_BUILD_WEBSITE
+call :PASTIKAN_MODUL_TERPASANG "website" "Website Portal"
+if errorlevel 1 goto MENU_UTAMA
+call :SIAPKAN_ENV_OTOMATIS
+call :KOMPILASI_WEBSITE
+goto MENU_UTAMA
+
+:MENU_JALANKAN_BACKEND
+call :PASTIKAN_MODUL_TERPASANG "backend" "Backend API"
+if errorlevel 1 goto MENU_UTAMA
+call :SIAPKAN_ENV_OTOMATIS
+call :JALANKAN_BACKEND_SINKRON
+goto MENU_UTAMA
+
+:MENU_JALANKAN_SEMUA
+call :PASTIKAN_MODUL_TERPASANG "backend" "Backend API"
+if errorlevel 1 goto MENU_UTAMA
+call :PASTIKAN_MODUL_TERPASANG "website" "Website Portal"
+if errorlevel 1 goto MENU_UTAMA
+call :SIAPKAN_ENV_OTOMATIS
+call :JALANKAN_WEBSITE_DAN_BACKEND
+goto MENU_UTAMA
+
+:MENU_SETUP_PENUH
+set "AUTO_MODE=1"
 echo.
 echo ===============================================================================
-echo [*] Inisialisasi Database PostgreSQL Mandiri...
+echo [*] MEMULAI SETUP PENUH OTOMATIS SIPATOKAAN (4 TAHAP)
 echo ===============================================================================
-where psql >nul 2>nul
-if %errorlevel% neq 0 (
-    echo [!] Perintah 'psql' tidak terdeteksi di PATH sistem.
-    echo     Jika PostgreSQL terpasang di lokasi standar (misal: C:\Program Files\PostgreSQL\16\bin),
-    echo     pastikan folder bin PostgreSQL telah ditambahkan ke Environment PATH.
-    echo.
-    echo     Alternatif: Anda dapat mengimpor file SQL skema secara manual via pgAdmin 4:
-    echo     Berkas: backend\database\setup_postgresql_mandiri.sql
-    echo.
+echo.
+call :PASANG_SEMUA_DEPENDENSI
+if errorlevel 1 (
+    echo [X] Pemasangan dependensi gagal. Periksa koneksi internet Anda lalu coba lagi.
     pause
-    if "%PILIHAN%"=="5" goto BUILD_WEBSITE
     goto MENU_UTAMA
 )
 
-set DB_HOST=localhost
-set DB_PORT=5432
-set DB_USER=postgres
-set DB_NAME=sipatokaan_db
+call :SIAPKAN_ENV_OTOMATIS
+call :SETUP_DATABASE_PG
+call :KOMPILASI_WEBSITE
+if errorlevel 1 (
+    echo [X] Kompilasi Website gagal. Periksa pesan galat di atas.
+    pause
+    goto MENU_UTAMA
+)
 
-set /p INPUT_USER="Masukkan username PostgreSQL [default: %DB_USER%]: "
-if not "%INPUT_USER%"=="" set DB_USER=%INPUT_USER%
+call :VERIFIKASI_MODUL
+call :JALANKAN_WEBSITE_DAN_BACKEND
+goto MENU_UTAMA
 
-set /p INPUT_DB="Masukkan nama basis data [default: %DB_NAME%]: "
-if not "%INPUT_DB%"=="" set DB_NAME=%INPUT_DB%
+:KELUAR
+echo.
+echo [*] Menutup skrip setup. Semoga sukses dengan SIPATOKAAN Dinas Pangan Kota Manado.
+exit /b 0
 
-echo [*] Membuat basis data '%DB_NAME%'...
-psql -U %DB_USER% -h %DB_HOST% -p %DB_PORT% -c "CREATE DATABASE \"%DB_NAME%\";" 2>nul
+:: ============================================================================
+:: SUBROUTINE: CEK ^& AUTO-INSTALL REQUIREMENT SISTEM
+:: ============================================================================
+:CEK_REQUIREMENT
+echo [*] Memeriksa prasyarat sistem (Node.js, npm, PostgreSQL)...
+
+:: Tambahkan lokasi default Node.js ke PATH sesi jika belum terdaftar
+if exist "C:\Program Files\nodejs\node.exe" (
+    where node >nul 2>nul
+    if errorlevel 1 set "PATH=C:\Program Files\nodejs;!PATH!"
+)
+
+where node >nul 2>nul
+if errorlevel 1 (
+    echo [X] Node.js belum terpasang pada komputer ini.
+    where winget >nul 2>nul
+    if not errorlevel 1 (
+        if "!MODE_CLI!"=="AUTO_INSTALL" (
+            set "JAWAB_NODE=y"
+        ) else if not "!MODE_CLI!"=="" (
+            set "JAWAB_NODE=n"
+        ) else (
+            set "JAWAB_NODE=y"
+            set /p JAWAB_NODE="    Pasang Node.js LTS otomatis via winget sekarang? [Y/n]: "
+        )
+        if /i not "!JAWAB_NODE!"=="n" (
+            echo [*] Memasang Node.js LTS melalui winget...
+            winget install --id OpenJS.NodeJS.LTS -e --accept-source-agreements --accept-package-agreements
+            if exist "C:\Program Files\nodejs\node.exe" set "PATH=C:\Program Files\nodejs;!PATH!"
+        )
+    )
+)
+
+where node >nul 2>nul
+if errorlevel 1 (
+    echo [X] Node.js tetap tidak ditemukan.
+    echo     Silakan unduh ^& pasang manual dari: https://nodejs.org/
+    exit /b 1
+)
+
+where npm >nul 2>nul
+if errorlevel 1 (
+    if exist "C:\Program Files\nodejs\npm.cmd" set "PATH=C:\Program Files\nodejs;!PATH!"
+)
+
+where npm >nul 2>nul
+if errorlevel 1 (
+    echo [X] npm tidak ditemukan meskipun Node.js terpasang.
+    exit /b 1
+)
+
+for /f "delims=" %%v in ('node -v') do set "NODE_VER=%%v"
+for /f "delims=" %%v in ('call npm -v') do set "NPM_VER=%%v"
+echo [V] Node.js !NODE_VER! dan npm v!NPM_VER! siap digunakan.
+
+:: Deteksi otomatis psql.exe (PATH maupun folder instalasi standar PostgreSQL 12-18)
+call :CARI_PSQL
+if defined PSQL_EXE (
+    echo [V] PostgreSQL CLI ^(psql^) terdeteksi: !PSQL_EXE!
+) else (
+    echo [i] PostgreSQL lokal ^(psql^) belum terdeteksi di komputer ini.
+    echo     Catatan: Mode Cloud Supabase tetap dapat berjalan langsung tanpa PostgreSQL lokal.
+)
+echo.
+exit /b 0
+
+:: ============================================================================
+:: SUBROUTINE: DETEKSI OTOMATIS PSQL.EXE
+:: ============================================================================
+:CARI_PSQL
+set "PSQL_EXE="
+for /f "delims=" %%p in ('where psql 2^>nul') do (
+    if not defined PSQL_EXE set "PSQL_EXE=%%p"
+)
+if defined PSQL_EXE exit /b 0
+
+for %%v in (18 17 16 15 14 13 12) do (
+    if not defined PSQL_EXE (
+        if exist "C:\Program Files\PostgreSQL\%%v\bin\psql.exe" (
+            set "PSQL_EXE=C:\Program Files\PostgreSQL\%%v\bin\psql.exe"
+            set "PATH=C:\Program Files\PostgreSQL\%%v\bin;!PATH!"
+        )
+    )
+    if not defined PSQL_EXE (
+        if exist "C:\Program Files (x86)\PostgreSQL\%%v\bin\psql.exe" (
+            set "PSQL_EXE=C:\Program Files (x86)\PostgreSQL\%%v\bin\psql.exe"
+            set "PATH=C:\Program Files (x86)\PostgreSQL\%%v\bin;!PATH!"
+        )
+    )
+)
+exit /b 0
+
+:: ============================================================================
+:: SUBROUTINE: PASTIKAN MODUL TERPASANG OTOMATIS SEBELUM RUNNING
+:: ============================================================================
+:PASTIKAN_MODUL_TERPASANG
+set "MOD_CEK=%~1"
+set "LBL_CEK=%~2"
+if not exist "!ROOT_DIR!!MOD_CEK!\node_modules" (
+    echo [i] Dependensi !LBL_CEK! belum terpasang. Memasang otomatis sekarang...
+    call :INSTALL_SATU_MODUL "!MOD_CEK!" "!LBL_CEK!"
+    exit /b !errorlevel!
+)
+exit /b 0
+
+:: ============================================================================
+:: SUBROUTINE: PASANG SELURUH DEPENDENSI (BACKEND, WEBSITE, MOBILE)
+:: ============================================================================
+:PASANG_SEMUA_DEPENDENSI
+echo.
+echo ===============================================================================
+echo [*] Memasang seluruh dependensi Node.js (Backend, Website, dan Mobile)...
+echo ===============================================================================
+
+call :INSTALL_SATU_MODUL "backend" "[1/3] Backend API"
+if errorlevel 1 exit /b 1
+
+call :INSTALL_SATU_MODUL "website" "[2/3] Website Portal (React + Vite)"
+if errorlevel 1 exit /b 1
+
+call :INSTALL_SATU_MODUL "mobile" "[3/3] Mobile App (Vue + Ionic + Capacitor)"
+if errorlevel 1 exit /b 1
+
+echo.
+echo [V] Seluruh dependensi Backend, Website, dan Mobile berhasil terpasang.
+exit /b 0
+
+:INSTALL_SATU_MODUL
+set "FOLDER_MOD=%~1"
+set "LABEL_MOD=%~2"
+echo.
+echo !LABEL_MOD! ^(!FOLDER_MOD!^)...
+if not exist "!ROOT_DIR!!FOLDER_MOD!\package.json" (
+    echo [X] Berkas !FOLDER_MOD!\package.json tidak ditemukan.
+    exit /b 1
+)
+
+pushd "!ROOT_DIR!!FOLDER_MOD!"
+call npm install --no-audit --no-fund
+if errorlevel 1 (
+    echo [i] Pemasangan standar menemui kendala peer-dependency. Mencoba ulang dengan --legacy-peer-deps...
+    call npm install --legacy-peer-deps --no-audit --no-fund
+    if errorlevel 1 (
+        popd
+        echo [X] GAGAL memasang dependensi pada folder !FOLDER_MOD!.
+        exit /b 1
+    )
+)
+popd
+echo [V] !LABEL_MOD! selesai dipasang.
+exit /b 0
+
+:: ============================================================================
+:: SUBROUTINE: SIAPKAN BERKAS .ENV OTOMATIS (BACKEND, WEBSITE, MOBILE)
+:: ============================================================================
+:SIAPKAN_ENV_OTOMATIS
+echo.
+echo [*] Memeriksa ^& menyiapkan berkas konfigurasi lingkungan ^(.env^)...
+
+:: 1. Website .env
+if not exist "!ROOT_DIR!website\.env" (
+    if exist "!ROOT_DIR!website\.env.example" (
+        copy /y "!ROOT_DIR!website\.env.example" "!ROOT_DIR!website\.env" >nul
+        echo [V] Berkas website\.env dibuat otomatis dari website\.env.example.
+    )
+) else (
+    echo [V] Berkas website\.env sudah tersedia.
+)
+
+:: 2. Mobile .env
+if not exist "!ROOT_DIR!mobile\.env" (
+    if exist "!ROOT_DIR!mobile\.env.example" (
+        copy /y "!ROOT_DIR!mobile\.env.example" "!ROOT_DIR!mobile\.env" >nul
+        echo [V] Berkas mobile\.env dibuat otomatis dari mobile\.env.example.
+    )
+) else (
+    echo [V] Berkas mobile\.env sudah tersedia.
+)
+
+:: 3. Backend .env
+if not exist "!ROOT_DIR!backend\.env" (
+    if "!MODE_CLI!"=="" (
+        if "!DB_PASS!"=="" (
+            set /p DB_PASS="    Masukkan password PostgreSQL lokal untuk backend\.env [kosongkan jika mode Cloud / tanpa sandi]: "
+        )
+    )
+    (
+        echo PORT=3000
+        echo JWT_SECRET=sipatokaan_kunci_rahasia_kedinasan_pemerintah_kota_manado_2026
+        echo DB_HOST=!DB_HOST!
+        echo DB_PORT=!DB_PORT!
+        echo DB_USER=!DB_USER!
+        echo DB_PASSWORD=!DB_PASS!
+        echo DB_NAME=!DB_NAME!
+        echo DB_SSL=false
+    ) > "!ROOT_DIR!backend\.env"
+    echo [V] Berkas backend\.env berhasil dibuat otomatis.
+) else (
+    echo [V] Berkas backend\.env sudah tersedia.
+)
+exit /b 0
+
+:: ============================================================================
+:: SUBROUTINE: VERIFIKASI KELENGKAPAN MODUL INTI
+:: ============================================================================
+:VERIFIKASI_MODUL
+echo.
+echo [*] Memverifikasi kesiapan seluruh requirement proyek...
+set "ADA_KURANG=0"
+
+if not exist "!ROOT_DIR!backend\node_modules\express" (echo [X] Modul backend\express belum terpasang. & set "ADA_KURANG=1")
+if not exist "!ROOT_DIR!backend\node_modules\pg" (echo [X] Modul backend\pg belum terpasang. & set "ADA_KURANG=1")
+if not exist "!ROOT_DIR!backend\node_modules\bcrypt" (echo [X] Modul backend\bcrypt belum terpasang. & set "ADA_KURANG=1")
+if not exist "!ROOT_DIR!website\node_modules\vite" (echo [X] Modul website\vite belum terpasang. & set "ADA_KURANG=1")
+if not exist "!ROOT_DIR!website\node_modules\react" (echo [X] Modul website\react belum terpasang. & set "ADA_KURANG=1")
+if not exist "!ROOT_DIR!website\node_modules\leaflet" (echo [X] Modul website\leaflet belum terpasang. & set "ADA_KURANG=1")
+if not exist "!ROOT_DIR!mobile\node_modules\vite" (echo [X] Modul mobile\vite belum terpasang. & set "ADA_KURANG=1")
+if not exist "!ROOT_DIR!mobile\node_modules\vue" (echo [X] Modul mobile\vue belum terpasang. & set "ADA_KURANG=1")
+if not exist "!ROOT_DIR!mobile\node_modules\leaflet" (echo [X] Modul mobile\leaflet belum terpasang. & set "ADA_KURANG=1")
+if not exist "!ROOT_DIR!backend\.env" (echo [X] Berkas backend\.env belum tersedia. & set "ADA_KURANG=1")
+if not exist "!ROOT_DIR!website\.env" (echo [X] Berkas website\.env belum tersedia. & set "ADA_KURANG=1")
+if not exist "!ROOT_DIR!mobile\.env" (echo [X] Berkas mobile\.env belum tersedia. & set "ADA_KURANG=1")
+
+if "!ADA_KURANG!"=="1" (
+    echo [X] Masih ada requirement yang kurang. Pilih menu [1] untuk memasang ulang.
+    exit /b 1
+)
+echo [V] Seluruh requirement Backend, Website, Mobile, dan berkas .env SIAP 100%%.
+exit /b 0
+
+:: ============================================================================
+:: SUBROUTINE: INISIALISASI DATABASE POSTGRESQL MANDIRI (AMAN ^& OPSIONAL)
+:: ============================================================================
+:SETUP_DATABASE_PG
+echo.
+echo ===============================================================================
+echo [*] Inisialisasi Database PostgreSQL Mandiri ^(sipatokaan_db^)...
+echo ===============================================================================
+call :CARI_PSQL
+
+if not defined PSQL_EXE (
+    echo [i] PostgreSQL ^(psql.exe^) belum terpasang di komputer ini.
+    where winget >nul 2>nul
+    if not errorlevel 1 (
+        set "JAWAB_PG=n"
+        set /p JAWAB_PG="    Pasang PostgreSQL 16 otomatis via winget sekarang? [y/N - pilih N jika pakai Cloud Supabase]: "
+        if /i "!JAWAB_PG!"=="y" (
+            echo [*] Memasang PostgreSQL 16 melalui winget...
+            winget install --id PostgreSQL.PostgreSQL.16 -e --accept-source-agreements --accept-package-agreements
+            call :CARI_PSQL
+        )
+    )
+)
+
+if not defined PSQL_EXE (
+    echo [i] Melewati inisialisasi PostgreSQL lokal ^(mode Cloud Supabase tetap aktif^).
+    echo     Bila ingin memakai server lokal nanti, pasang PostgreSQL lalu jalankan menu [2]
+    echo     atau impor manual berkas: backend\database\setup_postgresql_mandiri.sql
+    exit /b 0
+)
+
+if "!AUTO_MODE!"=="1" (
+    set "LANJUT_DB=y"
+    set /p LANJUT_DB="    Inisialisasi database PostgreSQL lokal sekarang? [Y/n - pilih n jika pakai Cloud Supabase]: "
+    if /i "!LANJUT_DB!"=="n" (
+        echo [i] Inisialisasi PostgreSQL lokal dilewati.
+        exit /b 0
+    )
+)
+
+set "INPUT_USER="
+set /p INPUT_USER="    Username PostgreSQL [default: !DB_USER!]: "
+if not "!INPUT_USER!"=="" set "DB_USER=!INPUT_USER!"
+
+set "INPUT_DB="
+set /p INPUT_DB="    Nama basis data [default: !DB_NAME!]: "
+if not "!INPUT_DB!"=="" set "DB_NAME=!INPUT_DB!"
+
+set "INPUT_PASS="
+set /p INPUT_PASS="    Password PostgreSQL untuk user '!DB_USER!' [kosongkan jika tanpa sandi]: "
+set "DB_PASS=!INPUT_PASS!"
+set "PGPASSWORD=!DB_PASS!"
+
+echo [*] Memeriksa koneksi ke PostgreSQL ^(!DB_HOST!:!DB_PORT!^)...
+"!PSQL_EXE!" -U "!DB_USER!" -h "!DB_HOST!" -p "!DB_PORT!" -d postgres -c "SELECT 1;" >nul 2>nul
+if errorlevel 1 (
+    echo [X] Gagal terhubung ke PostgreSQL lokal. Pastikan layanan PostgreSQL aktif dan sandi benar.
+    set "PGPASSWORD="
+    exit /b 0
+)
+
+echo [*] Memastikan basis data '!DB_NAME!' tersedia...
+"!PSQL_EXE!" -U "!DB_USER!" -h "!DB_HOST!" -p "!DB_PORT!" -d postgres -c "CREATE DATABASE \"!DB_NAME!\";" >nul 2>nul
+
+:: Lindungi data lama jika tabel pengguna sudah ada
+set "SUDAH_ADA_TABEL="
+for /f "usebackq delims=" %%r in (`"!PSQL_EXE!" -U "!DB_USER!" -h "!DB_HOST!" -p "!DB_PORT!" -d "!DB_NAME!" -t -A -c "SELECT to_regclass('public.pengguna');" 2^>nul`) do (
+    set "SUDAH_ADA_TABEL=%%r"
+)
+
+if /i "!SUDAH_ADA_TABEL!"=="pengguna" (
+    set "RESET_DB=n"
+    set /p RESET_DB="    Database '!DB_NAME!' sudah berisi tabel. Reset ulang seluruh tabel? [y/N]: "
+    if /i not "!RESET_DB!"=="y" (
+        echo [V] Database lokal '!DB_NAME!' dipertahankan tanpa menghapus data lama.
+        set "PGPASSWORD="
+        exit /b 0
+    )
+)
+
 echo [*] Mengimpor skema tabel, akun resmi, dan master data pangan...
-psql -U %DB_USER% -h %DB_HOST% -p %DB_PORT% -d "%DB_NAME%" -f "backend\database\setup_postgresql_mandiri.sql"
+"!PSQL_EXE!" -v ON_ERROR_STOP=1 -U "!DB_USER!" -h "!DB_HOST!" -p "!DB_PORT!" -d "!DB_NAME!" -f "!ROOT_DIR!backend\database\setup_postgresql_mandiri.sql"
+if errorlevel 1 (
+    echo [X] Terjadi kendala saat mengimpor skema SQL. Periksa pesan galat di atas.
+    set "PGPASSWORD="
+    exit /b 1
+)
 
-echo [V] Database PostgreSQL mandiri siap digunakan!
-echo.
-if "%PILIHAN%"=="5" goto BUILD_WEBSITE
-goto MENU_UTAMA
+set "PGPASSWORD="
+echo [V] Database PostgreSQL mandiri '!DB_NAME!' berhasil diinisialisasi.
+exit /b 0
 
-:: --- SUBROUTINE: BUILD WEBSITE ---
-:BUILD_WEBSITE
+:: ============================================================================
+:: SUBROUTINE: KOMPILASI WEBSITE PRODUKSI (VITE BUILD)
+:: ============================================================================
+:KOMPILASI_WEBSITE
 echo.
 echo ===============================================================================
-echo [*] Mengompilasi Website SIPATOKAAN (Vite Production Build)...
+echo [*] Mengompilasi Website SIPATOKAAN ^(Vite Production Build^)...
 echo ===============================================================================
-cd website && call npm run build && cd ..
-echo [V] Kompilasi aset website berhasil disimpan di folder 'website\dist'.
-echo.
-if "%PILIHAN%"=="5" goto JALANKAN_BACKEND
-goto MENU_UTAMA
+pushd "!ROOT_DIR!website"
+call npm run build
+set "BUILD_ERR=!errorlevel!"
+popd
+if not "!BUILD_ERR!"=="0" (
+    echo [X] Kompilasi Website gagal dengan kode !BUILD_ERR!.
+    exit /b !BUILD_ERR!
+)
+if not exist "!ROOT_DIR!website\dist\index.html" (
+    echo [X] Hasil build website\dist\index.html tidak ditemukan.
+    exit /b 1
+)
+echo [V] Kompilasi aset Website berhasil disimpan di folder 'website\dist'.
+exit /b 0
 
-:: --- SUBROUTINE: JALANKAN BACKEND ---
-:JALANKAN_BACKEND
+:: ============================================================================
+:: SUBROUTINE: DETEKSI IP LAN UNTUK KONEKSI APK ANDROID (NODE.JS TANPA PIPE/REDIR)
+:: ============================================================================
+:CARI_IP_LAN
+set "IP_LAN=localhost"
+for /f "usebackq delims=" %%i in (`node -e "const n=require('os').networkInterfaces();let ip='';for(const k in n){const kl=k.toLowerCase();if(kl.includes('vethernet'))continue;if(kl.includes('wsl'))continue;if(kl.includes('virtual'))continue;if(kl.includes('vbox'))continue;if(kl.includes('vmware'))continue;if(kl.includes('docker'))continue;for(const a of n[k]){if(a.family==='IPv4'){if(a.internal===false){if(a.address.startsWith('192.168.56.'))continue;if(ip==='')ip=a.address;}}}}if(ip)console.log(ip);" 2^>nul`) do (
+    if not "%%i"=="" set "IP_LAN=%%i"
+)
+exit /b 0
+
+:: ============================================================================
+:: SUBROUTINE: JALANKAN BACKEND SAJA DI JENDELA SAAT INI
+:: ============================================================================
+:JALANKAN_BACKEND_SINKRON
+call :CARI_IP_LAN
 echo.
 echo ===============================================================================
 echo [*] Menjalankan Server API Backend SIPATOKAAN...
 echo ===============================================================================
-cd backend
-if not exist .env (
-    echo [*] Membuat berkas konfigurasi .env otomatis...
-    set /p INPUT_PASS="Masukkan password PostgreSQL [kosongkan jika tidak ada]: "
-    (
-        echo PORT=3000
-        echo JWT_SECRET=sipatokaan_kunci_rahasia_kedinasan_pemerintah_kota_manado_2026
-        echo DB_HOST=localhost
-        echo DB_PORT=5432
-        echo DB_USER=postgres
-        echo DB_PASSWORD=%INPUT_PASS%
-        echo DB_NAME=sipatokaan_db
-        echo DB_SSL=false
-    ) > .env
-)
-echo [*] Server Dual-Mode PostgreSQL Lokal berjalan pada: http://localhost:3000
-echo [*] Adapter REST/RPC Lokal  : http://localhost:3000/rest/v1
-echo [*] Stream Realtime SSE     : http://localhost:3000/api/realtime/stream
-echo [*] Cek Kesehatan Database  : http://localhost:3000/api/kesehatan
-echo [*] Tekan Ctrl+C untuk menghentikan server.
+echo [*] Server API Lokal         : http://localhost:3000
+echo [*] Alamat LAN ^(untuk APK^)   : http://!IP_LAN!:3000
+echo [*] Adapter REST/RPC Lokal   : http://localhost:3000/rest/v1
+echo [*] Stream Realtime SSE      : http://localhost:3000/api/realtime/stream
+echo [*] Cek Kesehatan Database   : http://localhost:3000/api/kesehatan
+echo [*] Tekan Ctrl+C untuk menghentikan server dan kembali ke menu.
 echo.
+pushd "!ROOT_DIR!backend"
 call npm start
-cd ..
-goto MENU_UTAMA
+popd
+exit /b 0
 
-:: --- SUBROUTINE: SETUP SEMUA ---
-:SETUP_SEMUA
-goto PASANG_DEPENDENSI
+:: ============================================================================
+:: SUBROUTINE: JALANKAN WEBSITE + BACKEND SEKALIGUS ^& BUKA BROWSER
+:: ============================================================================
+:JALANKAN_WEBSITE_DAN_BACKEND
+call :CARI_IP_LAN
+if not exist "!ROOT_DIR!website\dist\index.html" (
+    call :KOMPILASI_WEBSITE
+    if errorlevel 1 exit /b 1
+)
 
-:KELUAR
-echo [*] Menutup skrip setup. Semoga sukses dengan penyerahan proyek SIPATOKAAN!
-exit /b
+echo.
+echo ===============================================================================
+echo [*] Menjalankan Backend API ^(Port 3000^) ^& Website Portal ^(Port 4173^)...
+echo ===============================================================================
+start "SIPATOKAAN - Backend API (Port 3000)" /D "!ROOT_DIR!backend" cmd /k "npm start"
+start "SIPATOKAAN - Website Portal (Port 4173)" /D "!ROOT_DIR!website" cmd /k "npm run preview -- --host 0.0.0.0 --port 4173"
 
+echo [*] Menunggu layanan aktif...
+ping -n 4 127.0.0.1 >nul
+
+echo.
+echo [V] SIPATOKAAN BERHASIL DIJALANKAN.
+echo     - Website Portal (Lokal) : http://localhost:4173
+echo     - Website Portal (LAN)   : http://!IP_LAN!:4173
+echo     - Backend API (Lokal)    : http://localhost:3000
+echo     - Backend API (APK HP)   : http://!IP_LAN!:3000
+echo     - Cek Kesehatan Backend  : http://localhost:3000/api/kesehatan
+echo.
+echo [*] Membuka Website SIPATOKAAN di peramban utama...
+start "" "http://localhost:4173"
+pause
+exit /b 0
