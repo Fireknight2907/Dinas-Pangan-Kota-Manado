@@ -905,12 +905,12 @@
               <div class="m-staf-sec-head">
                 <div>
                   <h3>📨 Status Pengajuan Harga Terbaru</h3>
-                  <small>Hasil verifikasi Kepala Bidang atas paket pasar Anda</small>
+                  <small>Hasil verifikasi Kepala Bidang atas pengajuan harga pangan Anda</small>
                 </div>
               </div>
 
               <div v-if="ringkasanBerandaStafMobile.pengajuanTerbaru.length === 0" class="m-empty-box">
-                Belum ada paket pengajuan harga tercatat.
+                Belum ada pengajuan harga pangan tercatat.
               </div>
               <div v-else class="m-staf-market-list">
                 <div v-for="p in pagMobile('beranda-staf-sub', ringkasanBerandaStafMobile.pengajuanTerbaru, 3).items" :key="p.id" class="m-staf-sub-card">
@@ -1043,7 +1043,7 @@
               <div class="stat-box-card" @click="subTabVerifKabidMobile = 'antrean'; menuPetugas = 'verif-harga'" style="cursor: pointer;">
                 <div class="stat-val" style="color: #b45309;">{{ ringkasanBerandaKabidMobile.kpi.menungguVerifikasiPaket }}</div>
                 <div class="stat-lbl">Menunggu Verif</div>
-                <div class="stat-sub">paket pengajuan pasar</div>
+                <div class="stat-sub">pengajuan harga pangan</div>
               </div>
               <div class="stat-box-card" @click="bukaModalStatusPasarMobile('kabid')" style="cursor: pointer;">
                 <div class="stat-val">{{ ringkasanBerandaKabidMobile.kpi.pasarSelesaiHariIni }}/{{ ringkasanBerandaKabidMobile.kpi.totalPasar }}</div>
@@ -1067,17 +1067,17 @@
               </div>
             </div>
 
-            <!-- Antrean Verifikasi Paket Harga -->
+            <!-- Antrean Pengajuan Harga Pangan -->
             <div class="m-staf-ops-section">
               <div class="m-staf-sec-head">
                 <div>
-                  <h3>📦 Antrean Verifikasi Paket Harga</h3>
-                  <small>Pengajuan resmi Staf siap disetujui sekaligus / ditolak</small>
+                  <h3>📦 Antrean Pengajuan Harga Pangan</h3>
+                  <small>Usulan resmi Staf siap disetujui atau ditolak</small>
                 </div>
                 <button type="button" class="m-btn-link-inline" @click="subTabVerifKabidMobile = 'antrean'; menuPetugas = 'verif-harga'">Buka →</button>
               </div>
               <div v-if="ringkasanBerandaKabidMobile.antreanPengajuanTerbaru.length === 0" class="m-empty-box">
-                Tidak ada antrean paket pengajuan yang tertunda saat ini.
+                Tidak ada antrean pengajuan harga pangan yang tertunda saat ini.
               </div>
               <div v-else class="m-staf-market-list">
                 <div v-for="p in pagMobile('beranda-kabid-antre', ringkasanBerandaKabidMobile.antreanPengajuanTerbaru, 3).items" :key="p.id" class="m-staf-sub-card">
@@ -2517,7 +2517,7 @@
             <div v-if="daftarPengajuanDiajukanMobile.length > 1" class="m-kabid-bulk-box">
               <div>
                 <strong>⚡ Verifikasi Cepat Sekaligus</strong>
-                <small>{{ daftarPengajuanDiajukanMobile.length }} paket pengajuan pasar menunggu persetujuan</small>
+                <small>{{ daftarPengajuanDiajukanMobile.length }} pengajuan harga pangan menunggu persetujuan</small>
               </div>
               <button
                 type="button"
@@ -2525,21 +2525,21 @@
                 :disabled="sedangAjukanBatchMobile"
                 @click="setujuiSemuaAntreanMobile"
               >
-                {{ sedangAjukanBatchMobile ? '⏳ Memproses...' : `✓ Setujui Semua Paket (${daftarPengajuanDiajukanMobile.length})` }}
+                {{ sedangAjukanBatchMobile ? '⏳ Memproses...' : `✓ Setujui Semua (${daftarPengajuanDiajukanMobile.length})` }}
               </button>
             </div>
 
-            <!-- Paket Pengajuan Pasar -->
+            <!-- Pengajuan Harga Pangan -->
             <div class="m-staf-ops-section" style="margin-bottom: 14px;">
               <div class="m-staf-sec-head">
                 <div>
-                  <h3>📦 Paket Pengajuan Pasar ({{ daftarPengajuanDiajukanMobile.length }})</h3>
-                  <small>Klik Tinjau untuk cek perubahan, atau Setujui semua item pasar</small>
+                  <h3>📦 Pengajuan Harga Pangan ({{ daftarPengajuanDiajukanMobile.length }})</h3>
+                  <small>Ketuk Tinjau untuk cek perubahan, Setujui untuk menerbitkan, atau Tolak dengan catatan</small>
                 </div>
               </div>
 
               <div v-if="daftarPengajuanDiajukanMobile.length === 0" class="m-empty-box">
-                Tidak ada paket pengajuan pasar yang tertunda saat ini.
+                Tidak ada pengajuan harga pangan yang tertunda saat ini.
               </div>
               <div v-else class="m-staf-market-list">
                 <div v-for="p in pagMobile('kabid-antrean', daftarPengajuanDiajukanMobile, 4).items" :key="p.id" class="m-verif-batch-card">
@@ -2587,7 +2587,7 @@
                 </div>
                 <BarPaginasiMobile
                   :hasil-paginasi="pagMobile('kabid-antrean', daftarPengajuanDiajukanMobile, 4)"
-                  label-satuan="paket"
+                  label-satuan="pengajuan"
                   @ganti-halaman="aturHalMobile('kabid-antrean', $event)"
                 />
               </div>
@@ -2805,11 +2805,11 @@
               <div class="m-staf-sec-head">
                 <div>
                   <h3>🗂️ Riwayat Keputusan Verifikasi ({{ daftarKeputusanVerifMobile.length }})</h3>
-                  <small>Paket disetujui, ditolak, atau terbit langsung Kabid</small>
+                  <small>Pengajuan harga pangan disetujui, ditolak, atau terbit langsung Kabid</small>
                 </div>
               </div>
               <div v-if="daftarKeputusanVerifMobile.length === 0" class="m-empty-box">
-                Belum ada riwayat keputusan verifikasi paket.
+                Belum ada riwayat keputusan verifikasi pengajuan harga pangan.
               </div>
               <div v-else class="m-staf-market-list">
                 <div v-for="p in pagMobile('kabid-riwayat-verif', daftarKeputusanVerifMobile, 4).items" :key="p.id" class="m-staf-sub-card">
@@ -2827,7 +2827,7 @@
                   </div>
                   <div style="margin-top: 6px;">
                     <button type="button" class="btn-m-edit" style="width: 100%;" @click="detailPengajuanBatchMobile = p">
-                      👁️ Lihat Rincian Paket
+                      👁️ Lihat Rincian Pengajuan
                     </button>
                   </div>
                 </div>
@@ -6505,18 +6505,18 @@
       </div>
     </div>
 
-    <!-- MODAL RINCIAN PAKET PENGAJUAN HARGA BATCH (STAF / KABID) -->
-    <div v-if="detailPengajuanBatchMobile" class="m-mp-backdrop" @click="detailPengajuanBatchMobile = null">
-      <div class="m-mp-sheet" @click.stop>
+    <!-- // Modul: Modal Rincian Pengajuan Harga Pangan (Tinjau Kabid & Lihat Staf — Overlay Fixed z-22000) -->
+    <div v-if="detailPengajuanBatchMobile" class="m-market-picker-overlay m-mp-backdrop" @click.self="detailPengajuanBatchMobile = null">
+      <div class="m-market-picker-sheet m-mp-sheet" @click.stop>
         <div class="m-mp-header">
           <div>
-            <h4>📋 Rincian Pengajuan Harga</h4>
+            <h4>📋 Rincian Pengajuan Harga Pangan</h4>
             <p>📍 {{ detailPengajuanBatchMobile.nama_pasar }} · 📅 {{ detailPengajuanBatchMobile.tanggal_tampil }}</p>
           </div>
           <button type="button" class="m-mp-close" @click="detailPengajuanBatchMobile = null">✕</button>
         </div>
 
-        <div style="padding: 12px 16px; max-height: 60vh; overflow-y: auto;">
+        <div style="padding: 12px 16px; max-height: 60vh; overflow-y: auto; flex: 1; min-height: 0;">
           <div
             v-if="detailPengajuanBatchMobile.catatan_verifikasi"
             :class="['m-staf-sub-note', detailPengajuanBatchMobile.status === 'Ditolak' ? 'is-reject' : '']"
@@ -6553,7 +6553,7 @@
           </button>
         </div>
 
-        <div class="m-mp-footer" v-else-if="isStaf">
+        <div class="m-mp-footer" v-else-if="peranAktif === 'Staf'">
           <button
             v-if="detailPengajuanBatchMobile.status === 'Diverifikasi'"
             type="button"
@@ -6571,20 +6571,26 @@
             {{ detailPengajuanBatchMobile.status === 'Ditolak' ? '🔄 Muat ke Form untuk Revisi' : '✏️ Buka di Form untuk Diubah' }}
           </button>
         </div>
+
+        <div class="m-mp-footer" v-else>
+          <button type="button" class="m-mp-apply-btn" style="background: #475569;" @click="detailPengajuanBatchMobile = null">
+            Tutup
+          </button>
+        </div>
       </div>
     </div>
 
-    <!-- MODAL TOLAK PAKET PENGAJUAN BATCH DENGAN CATATAN (KABID) -->
-    <div v-if="modalTolakBatchMobile.buka && modalTolakBatchMobile.pengajuan" class="m-mp-backdrop" @click="modalTolakBatchMobile = { buka: false, pengajuan: null, catatan: '' }">
-      <div class="m-mp-sheet" @click.stop>
+    <!-- // Modul: Modal Tolak Pengajuan Harga Pangan dengan Catatan (Kabid — Overlay Fixed z-22000) -->
+    <div v-if="modalTolakBatchMobile.buka && modalTolakBatchMobile.pengajuan" class="m-market-picker-overlay m-mp-backdrop" @click.self="modalTolakBatchMobile = { buka: false, pengajuan: null, catatan: '' }">
+      <div class="m-market-picker-sheet m-mp-sheet" @click.stop>
         <div class="m-mp-header">
           <div>
-            <h4>✕ Tolak Pengajuan Pasar</h4>
+            <h4>✕ Tolak Pengajuan Harga Pangan</h4>
             <p>{{ modalTolakBatchMobile.pengajuan.nama_pasar }} · {{ modalTolakBatchMobile.pengajuan.tanggal_tampil }}</p>
           </div>
           <button type="button" class="m-mp-close" @click="modalTolakBatchMobile = { buka: false, pengajuan: null, catatan: '' }">✕</button>
         </div>
-        <form @submit.prevent="eksekusiTolakBatchMobile" style="padding: 14px 16px;">
+        <form @submit.prevent="eksekusiTolakBatchMobile" style="padding: 14px 16px max(22px, env(safe-area-inset-bottom, 18px)) 16px; overflow-y: auto;">
           <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 6px; color: #334155;">
             Catatan / Alasan Revisi untuk Staf *
           </label>
@@ -10295,7 +10301,7 @@ const setujuiPengajuanBatchMobile = async (pengajuan: DokumenPengajuanHarga) => 
 const setujuiSemuaAntreanMobile = async () => {
   const jmlPaket = daftarPengajuanDiajukanMobile.value.length;
   if (jmlPaket === 0) return;
-  if (!confirm(`Setujui & terbitkan seluruh ${jmlPaket} paket pengajuan pasar sekaligus?`)) return;
+  if (!confirm(`Setujui & terbitkan seluruh ${jmlPaket} pengajuan harga pangan sekaligus?`)) return;
   sedangAjukanBatchMobile.value = true;
   try {
     const hasil = await pengajuanHargaMobileService.setujuiSemuaAntrean({
@@ -10304,7 +10310,7 @@ const setujuiSemuaAntreanMobile = async () => {
       daftarHargaAktif: semuaKomoditas.value,
       catatanVerifikasi: `Disetujui massal oleh Kepala Bidang (${userAktif.value?.nama || 'Kabid'})`
     });
-    pesanSuksesMobile.value = `✅ ${hasil.jumlahPaketDisetujui} paket pasar (${hasil.totalItemTerbit} komoditas) berhasil diterbitkan!`;
+    pesanSuksesMobile.value = `✅ ${hasil.jumlahPaketDisetujui} pengajuan harga pangan (${hasil.totalItemTerbit} komoditas) berhasil diterbitkan!`;
     setTimeout(() => { pesanSuksesMobile.value = ''; }, 4500);
     await muatData();
     await muatStatsDashboard();
@@ -10324,10 +10330,11 @@ const eksekusiTolakBatchMobile = async () => {
       modalTolakBatchMobile.value.pengajuan.id,
       modalTolakBatchMobile.value.catatan
     );
-    pesanSuksesMobile.value = `ℹ️ Pengajuan ${modalTolakBatchMobile.value.pengajuan.nama_pasar} dikembalikan ke Staf dengan catatan revisi.`;
+    pesanSuksesMobile.value = `ℹ️ Pengajuan harga pangan ${modalTolakBatchMobile.value.pengajuan.nama_pasar} dikembalikan ke Staf dengan catatan revisi.`;
     setTimeout(() => { pesanSuksesMobile.value = ''; }, 4000);
     modalTolakBatchMobile.value = { buka: false, pengajuan: null, catatan: '' };
     await muatData();
+    await muatStatsDashboard();
     muatNotifikasiDinamisMobile();
   } catch (err: any) {
     alert('Gagal menolak pengajuan: ' + (err?.message || 'Terjadi kesalahan'));
@@ -11249,7 +11256,7 @@ const muatNotifikasiDinamisMobile = () => {
       notifs.push({
         id: 'notif-kabid-draft',
         judul: '📝 Verifikasi Harga Pangan',
-        pesan: `Terdapat ${batchCount} paket pengajuan pasar dari Staf menunggu verifikasi Anda.`,
+        pesan: `Terdapat ${batchCount} pengajuan harga pangan dari Staf menunggu verifikasi Anda.`,
         waktu: 'Terkini',
         target: 'verif-harga'
       });
@@ -11312,7 +11319,7 @@ const muatNotifikasiDinamisMobile = () => {
     notifs.push({
       id: 'notif-staf-status',
       judul: '📢 Status Publikasi Komoditas',
-      pesan: `${terbitCount} komoditas terbit.${batchMenunggu > 0 ? ` ${batchMenunggu} paket pengajuan menunggu verifikasi Kepala Bidang.` : ' Tidak ada pengajuan tertunda.'}`,
+      pesan: `${terbitCount} komoditas terbit.${batchMenunggu > 0 ? ` ${batchMenunggu} pengajuan harga pangan menunggu verifikasi Kepala Bidang.` : ' Tidak ada pengajuan tertunda.'}`,
       waktu: 'Terkini',
       target: 'input-harga-daftar'
     });
@@ -14872,23 +14879,25 @@ const eksekusiGantiFotoProfil = () => {
 .m-flat-badge-exp { background: #dc2626; color: #fff; font-size: 0.62rem; font-weight: 700; padding: 2px 6px; border-radius: 999px; }
 .m-flat-conv-hint { font-size: 0.66rem; color: #0369a1; font-weight: 600; margin-bottom: 6px; }
 
-/* Modal Multi-Select Pasar Mobile */
-.m-market-picker-overlay {
+/* Modal Multi-Select Pasar & Modal Rincian/Tolak Pengajuan Harga Pangan Mobile */
+.m-market-picker-overlay,
+.m-mp-backdrop {
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.6);
-  z-index: 19000;
+  z-index: 22000;
   display: flex;
   align-items: flex-end;
   justify-content: center;
 }
 
-.m-market-picker-sheet {
+.m-market-picker-sheet,
+.m-mp-sheet {
   background: #ffffff;
   width: 100%;
   max-width: 520px;
-  max-height: 80vh;
-  max-height: 80dvh;
+  max-height: 85vh;
+  max-height: 85dvh;
   border-radius: 18px 18px 0 0;
   display: flex;
   flex-direction: column;

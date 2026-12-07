@@ -559,7 +559,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
         notifs.push({
           id: 'notif-kabid-draft',
           judul: '📝 Verifikasi Harga Pangan',
-          pesan: `Terdapat ${batchMenunggu > 0 ? `${batchMenunggu} paket pengajuan pasar` : ''}${batchMenunggu > 0 && draftCount > 0 ? ' & ' : ''}${draftCount > 0 ? `${draftCount} draf satuan` : ''} dari staf menunggu verifikasi Anda.`,
+          pesan: `Terdapat ${batchMenunggu > 0 ? `${batchMenunggu} pengajuan harga pangan` : ''}${batchMenunggu > 0 && draftCount > 0 ? ' & ' : ''}${draftCount > 0 ? `${draftCount} draf satuan` : ''} dari staf menunggu verifikasi Anda.`,
           waktu: 'Terkini',
           target: 'verif-harga'
         });
@@ -626,7 +626,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
       notifs.push({
         id: 'notif-staf-status',
         judul: '📢 Status Publikasi Komoditas',
-        pesan: `${terbitCount} komoditas terbit.${menungguBatch + draftCount > 0 ? ` ${menungguBatch} paket pengajuan${draftCount > 0 ? ` & ${draftCount} draf lama` : ''} menunggu verifikasi Kabid.` : ' Tidak ada pengajuan tertunda.'}`,
+        pesan: `${terbitCount} komoditas terbit.${menungguBatch + draftCount > 0 ? ` ${menungguBatch} pengajuan harga pangan${draftCount > 0 ? ` & ${draftCount} draf lama` : ''} menunggu verifikasi Kabid.` : ' Tidak ada pengajuan tertunda.'}`,
         waktu: 'Terkini',
         target: 'input-harga-daftar'
       });
@@ -1134,7 +1134,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
         setSubTabPengajuanStaf('daftar');
         tampilkanPesan(
           hasil.ditimpa
-            ? `🔄 Paket pengajuan "${hasil.namaPasar}" (${hasil.tanggalTampil}) berhasil diperbarui/ditimpa (${hasil.jumlahItem} komoditas) dan menunggu verifikasi Kepala Bidang!`
+            ? `🔄 Pengajuan harga pangan "${hasil.namaPasar}" (${hasil.tanggalTampil}) berhasil diperbarui/ditimpa (${hasil.jumlahItem} komoditas) dan menunggu verifikasi Kepala Bidang!`
             : `✅ Berhasil mengajukan ${hasil.jumlahItem} komoditas untuk ${hasil.namaPasar} (${hasil.tanggalTampil}) ke Kepala Bidang! Harga publik tetap aktif sampai disetujui.`
         );
       }
@@ -1158,7 +1158,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
     try {
       await pengajuanHargaService.setujuiPengajuanBatch(pengajuan, daftarHarga);
       setDetailPengajuanBatch(null);
-      tampilkanPesan(`✅ Paket pengajuan ${pengajuan.nama_pasar} (${pengajuan.items?.length || 0} komoditas) resmi diverifikasi dan terbit ke masyarakat!`);
+      tampilkanPesan(`✅ Pengajuan harga pangan ${pengajuan.nama_pasar} (${pengajuan.items?.length || 0} komoditas) resmi diverifikasi dan terbit ke masyarakat!`);
       await muatDataDashboard();
     } catch (error) {
       alert('Gagal menyetujui pengajuan: ' + (error?.message || 'Terjadi kesalahan'));
@@ -1173,7 +1173,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
     if (jmlPaket === 0) return;
 
     const konfirm = window.confirm(
-      `Setujui & Terbitkan Seluruh Paket Pengajuan?\n\nJumlah paket pasar menunggu: ${jmlPaket} paket\n\nSemua komoditas pada paket tersebut akan langsung terbit ke halaman masyarakat (anti-duplikat) dan tercatat ke riwayat harga.`
+      `Setujui & Terbitkan Seluruh Pengajuan Harga Pangan?\n\nJumlah pengajuan menunggu: ${jmlPaket} pengajuan\n\nSemua komoditas pada pengajuan tersebut akan langsung terbit ke halaman masyarakat (anti-duplikat) dan tercatat ke riwayat harga.`
     );
     if (!konfirm) return;
 
@@ -1186,7 +1186,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
         catatanVerifikasi: `Disetujui massal oleh Kepala Bidang (${userState?.nama || 'Kabid'})`
       });
       tampilkanPesan(
-        `✅ Selesai! ${hasil.jumlahPaketDisetujui} paket pasar (${hasil.totalItemTerbit} komoditas) berhasil diverifikasi & diterbitkan ke masyarakat.`
+        `✅ Selesai! ${hasil.jumlahPaketDisetujui} pengajuan harga pangan (${hasil.totalItemTerbit} komoditas) berhasil diverifikasi & diterbitkan ke masyarakat.`
       );
       await muatDataDashboard();
     } catch (error) {
@@ -2402,7 +2402,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 <div className="staf-ops-card-head">
                   <div>
                     <h3 className="staf-ops-card-title">📨 Status Pengajuan Harga Terbaru</h3>
-                    <p className="staf-ops-card-sub">Pantau hasil verifikasi Kepala Bidang atas paket pengajuan per pasar Anda.</p>
+                    <p className="staf-ops-card-sub">Pantau hasil verifikasi Kepala Bidang atas pengajuan harga pangan Anda.</p>
                   </div>
                   <button
                     type="button"
@@ -2651,7 +2651,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 <div className="stat-number-big">{ringkasanBerandaKabid.kpi.menungguVerifikasiPaket}</div>
                 <div className="stat-title-label">Menunggu Verifikasi</div>
                 <div className="stat-caption-sub">
-                  paket pengajuan pasar dari staf
+                  pengajuan harga pangan dari staf
                 </div>
               </div>
 
@@ -4271,7 +4271,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 <p className="dashboard-main-subheading">
                   {isSuperadmin
                     ? 'Pusat kendali harga terpadu: setujui/tolak pengajuan harga staf, catat & terbitkan harga langsung per pasar tanpa antre, dan pantau seluruh harga terbit beserta riwayat verifikasi.'
-                    : <>Tinjau dan setujui paket pengajuan harga per pasar dari staf (bisa 1 klik sekaligus), atau gunakan tab <strong>Catat &amp; Terbitkan Langsung</strong> bila staf berhalangan.</>}
+                    : <>Tinjau dan setujui pengajuan harga pangan dari staf (bisa 1 klik sekaligus), atau gunakan tab <strong>Catat &amp; Terbitkan Langsung</strong> bila staf berhalangan.</>}
                 </p>
               </div>
 
@@ -4319,10 +4319,10 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                     <div className="kabid-bulk-banner">
                       <div>
                         <strong style={{ color: '#0f172a', fontSize: '0.95rem' }}>
-                          ⚡ Verifikasi Cepat — {daftarPengajuanDiajukan.length} paket pasar menunggu persetujuan
+                          ⚡ Verifikasi Cepat — {daftarPengajuanDiajukan.length} pengajuan harga pangan menunggu persetujuan
                         </strong>
                         <p style={{ margin: '3px 0 0 0', fontSize: '0.8rem', color: '#475569' }}>
-                          Tidak perlu klik satu per satu: tinjau sekilas lalu setujui per paket pasar atau terbitkan seluruh paket dalam 1 klik.
+                          Tidak perlu klik satu per satu: tinjau sekilas lalu setujui per pengajuan atau terbitkan seluruhnya dalam 1 klik.
                         </p>
                       </div>
                       <button
@@ -4331,27 +4331,27 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                         disabled={sedangMenyimpan}
                         onClick={handleSetujuiSemuaAntreanKabid}
                       >
-                        {sedangMenyimpan ? '⏳ Memproses...' : `✓ Setujui Semua Paket (${totalAntreanKabid})`}
+                        {sedangMenyimpan ? '⏳ Memproses...' : `✓ Setujui Semua (${totalAntreanKabid})`}
                       </button>
                     </div>
                   )}
 
-                  {/* BAGIAN A: TABEL DAFTAR PENGAJUAN PAKET PER PASAR (RINGKAS SEPERTI STAF) */}
+                  {/* BAGIAN A: TABEL DAFTAR PENGAJUAN HARGA PANGAN */}
                   <div className="verif-section-card">
                     <div className="verif-section-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                       <div>
                         <h3 style={{ margin: 0, color: '#8b1e1e', fontSize: '1.02rem' }}>
-                          📦 Daftar Paket Pengajuan Pasar ({daftarPengajuanDiajukan.length})
+                          📦 Daftar Pengajuan Harga Pangan ({daftarPengajuanDiajukan.length})
                         </h3>
                         <small style={{ color: '#64748b' }}>
-                          Klik <strong>Tinjau</strong> untuk melihat rincian perubahan harga lama vs baru, atau klik <strong>Setujui</strong> untuk langsung menerbitkan semua komoditas pasar tersebut.
+                          Klik <strong>Tinjau</strong> untuk melihat rincian perubahan harga lama vs baru, atau klik <strong>Setujui</strong> untuk langsung menerbitkan semua komoditas tersebut.
                         </small>
                       </div>
                     </div>
 
                     {daftarPengajuanDiajukan.length === 0 ? (
                       <div className="staf-empty-box">
-                        Tidak ada paket pengajuan pasar yang tertunda saat ini.
+                        Tidak ada pengajuan harga pangan yang tertunda saat ini.
                       </div>
                     ) : (
                       <div className="pengajuan-daftar-table-wrap">
@@ -4795,7 +4795,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                     </div>
                     {riwayatKeputusanKabid.length === 0 ? (
                       <div className="staf-empty-box">
-                        Belum ada riwayat keputusan persetujuan atau penolakan paket pengajuan harga.
+                        Belum ada riwayat keputusan persetujuan atau penolakan pengajuan harga pangan.
                       </div>
                     ) : (() => {
                       const pagRiwayatKabid = paginasiAdminService.paginasi(
@@ -9118,7 +9118,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px', marginBottom: '14px', gap: '12px' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '1.08rem', color: '#0f172a' }}>
-                  📋 Rincian Paket Pengajuan Harga
+                  📋 Rincian Pengajuan Harga Pangan
                 </h3>
                 <p style={{ margin: '4px 0 0 0', fontSize: '0.84rem', color: '#475569' }}>
                   📍 <strong>{detailPengajuanBatch.nama_pasar}</strong> · 📅 {detailPengajuanBatch.tanggal_tampil} · 👤 {detailPengajuanBatch.nama_petugas}
@@ -9208,7 +9208,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
               </div>
             )}
 
-            {isStaf && (
+            {peran === 'Staf' && (
               <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap' }}>
                 {detailPengajuanBatch.status === 'Diverifikasi' ? (
                   <button
@@ -9225,7 +9225,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                     onClick={() => handleBukaDokumenUntukUbah(detailPengajuanBatch)}
                   >
                     {detailPengajuanBatch.status === 'Ditolak'
-                      ? '🔄 Muat Paket untuk Revisi'
+                      ? '🔄 Muat Pengajuan untuk Revisi'
                       : '✏️ Buka di Form untuk Diubah'}
                   </button>
                 )}
@@ -9247,9 +9247,9 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
             style={{ background: '#ffffff', borderRadius: '16px', maxWidth: '480px', width: '100%', padding: '22px', boxShadow: '0 20px 45px rgba(0,0,0,0.25)' }}
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 style={{ margin: '0 0 6px 0', color: '#991b1b' }}>✕ Tolak Pengajuan Harga Pasar</h3>
+            <h3 style={{ margin: '0 0 6px 0', color: '#991b1b' }}>✕ Tolak Pengajuan Harga Pangan</h3>
             <p style={{ margin: '0 0 14px 0', fontSize: '0.84rem', color: '#475569' }}>
-              Paket <strong>{modalTolakBatch.pengajuan.nama_pasar}</strong> ({modalTolakBatch.pengajuan.tanggal_tampil}) akan dikembalikan ke Staf untuk direvisi. Harga publik yang sudah terbit tetap aman.
+              Pengajuan harga pangan <strong>{modalTolakBatch.pengajuan.nama_pasar}</strong> ({modalTolakBatch.pengajuan.tanggal_tampil}) akan dikembalikan ke Staf untuk direvisi. Harga publik yang sudah terbit tetap aman.
             </p>
             <form onSubmit={handleEksekusiTolakBatch}>
               <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: '6px', color: '#334155' }}>
