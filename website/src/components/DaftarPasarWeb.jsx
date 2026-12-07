@@ -306,9 +306,8 @@ export default function DaftarPasarWeb({ daftarHargaTerbit = [], onLihatHargaPas
                   style={{ width: '100%', height: '100%' }}
                 >
                   <TileLayer
-                    attribution='&copy; OpenStreetMap &copy; CARTO'
-                    subdomains="abcd"
-                    url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                   />
                   {targetPeta && <PengarahPetaPasar targetKoordinat={targetPeta} zoom={16} />}
 

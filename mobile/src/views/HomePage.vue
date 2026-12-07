@@ -6909,10 +6909,14 @@ const bersihkanPetaPickerGpmMobile = () => {
   }
 };
 
-const inisialisasiPetaPickerGpmMobile = () => {
+const inisialisasiPetaPickerGpmMobile = (percobaan: number = 0) => {
   nextTick(() => {
     const el = document.getElementById('petaPickerGpmMobile');
     if (!el) return;
+    if ((el.offsetWidth === 0 || el.offsetHeight === 0) && percobaan < 6) {
+      setTimeout(() => inisialisasiPetaPickerGpmMobile(percobaan + 1), 160);
+      return;
+    }
 
     bersihkanPetaPickerGpmMobile();
     if ((el as any)._leaflet_id) {
@@ -6947,29 +6951,37 @@ const inisialisasiPetaPickerGpmMobile = () => {
   });
 };
 
-const inisialisasiPetaGpm = () => {
+const bersihkanPetaGpmPublik = () => {
+  if (bersihkanResizePetaGpm) {
+    bersihkanResizePetaGpm();
+    bersihkanResizePetaGpm = null;
+  }
+  if (mapInstance) {
+    try {
+      mapInstance.remove();
+    } catch { /* abaikan */ }
+    mapInstance = null;
+  }
+};
+
+const inisialisasiPetaGpm = (percobaan: number = 0) => {
   nextTick(() => {
     const el = document.getElementById('petaGpmMobile');
-    if (!el) return;
+    const dataAcara = daftarAcaraGPMPublikAktif.value;
+    if (!el || !dataAcara || dataAcara.length === 0) return;
 
-    if (bersihkanResizePetaGpm) {
-      bersihkanResizePetaGpm();
-      bersihkanResizePetaGpm = null;
+    // Tunggu kontainer Ionic selesai transisi agar tidak terinisialisasi pada ukuran 0x0
+    if ((el.offsetWidth === 0 || el.offsetHeight === 0) && percobaan < 8) {
+      setTimeout(() => inisialisasiPetaGpm(percobaan + 1), 160);
+      return;
     }
-    if (mapInstance) {
-      try {
-        mapInstance.remove();
-      } catch { /* abaikan */ }
-      mapInstance = null;
-    }
+
+    bersihkanPetaGpmPublik();
 
     // Bersihkan _leaflet_id agar Leaflet tidak memicu error container already initialized
     if ((el as any)._leaflet_id) {
       delete (el as any)._leaflet_id;
     }
-
-    const dataAcara = daftarAcaraGPMPublikAktif.value;
-    if (!dataAcara || dataAcara.length === 0) return;
 
     try {
       const pusatAwal = acaraGPMDipilih.value && dataAcara.some(a => a.id === acaraGPMDipilih.value?.id)
@@ -7013,6 +7025,10 @@ const inisialisasiPetaGpm = () => {
         });
         markers.push(marker);
       });
+
+      sidikPetaGpmTerakhir = dataAcara
+        .map((a) => `${a.id}|${a.latitude}|${a.longitude}|${a.kuota_maksimal}|${a.antrean_terisi}|${a.status}`)
+        .join(';');
 
       bersihkanResizePetaGpm = layananPetaLeafletService.jadwalkanPerbaikanUkuran(mapInstance, el);
     } catch (e) {
@@ -8521,7 +8537,10 @@ let sidikPetaGpmTerakhir = '';
 watch([tabAktif, subTabGPMPublik, tiketGPMHasil, userAktif], ([tab, sub, tiket, usr]) => {
   if (!usr && tab === 'gpm' && sub === 'aktif' && !tiket) {
     sidikPetaGpmTerakhir = '';
-    setTimeout(inisialisasiPetaGpm, 240);
+    setTimeout(() => inisialisasiPetaGpm(0), 220);
+  } else {
+    bersihkanPetaGpmPublik();
+    sidikPetaGpmTerakhir = '';
   }
   if (tab === 'harga') sinkronisasiRealtimeService.picuSinkronMenu('harga');
   else if (tab === 'gpm') sinkronisasiRealtimeService.picuSinkronMenu('gpm');
@@ -8530,7 +8549,7 @@ watch([tabAktif, subTabGPMPublik, tiketGPMHasil, userAktif], ([tab, sub, tiket, 
 
 watch([menuPetugas, modeKelolaGpmMobile, userAktif], ([menu, mode, usr]) => {
   if (usr && menu === 'kelola-gpm' && mode === 'buat') {
-    setTimeout(inisialisasiPetaPickerGpmMobile, 220);
+    setTimeout(() => inisialisasiPetaPickerGpmMobile(0), 220);
   } else {
     bersihkanPetaPickerGpmMobile();
   }
@@ -8546,13 +8565,15 @@ watch(daftarAcaraGPMPublikAktif, (daftarBaru) => {
   if (daftarBaru.length > 0 && (!acaraGPMDipilih.value || !daftarBaru.some(a => a.id === acaraGPMDipilih.value?.id))) {
     acaraGPMDipilih.value = daftarBaru[0];
   }
-  if (tabAktif.value === 'gpm' && subTabGPMPublik.value === 'aktif' && !tiketGPMHasil.value) {
+  if (!userAktif.value && tabAktif.value === 'gpm' && subTabGPMPublik.value === 'aktif' && !tiketGPMHasil.value) {
     const sidikBaru = daftarBaru
       .map((a) => `${a.id}|${a.latitude}|${a.longitude}|${a.kuota_maksimal}|${a.antrean_terisi}|${a.status}`)
       .join(';');
-    if (sidikBaru !== sidikPetaGpmTerakhir) {
-      sidikPetaGpmTerakhir = sidikBaru;
-      inisialisasiPetaGpm();
+    if (daftarBaru.length === 0) {
+      bersihkanPetaGpmPublik();
+      sidikPetaGpmTerakhir = '';
+    } else if (!mapInstance || sidikBaru !== sidikPetaGpmTerakhir) {
+      inisialisasiPetaGpm(0);
     }
   }
 });
