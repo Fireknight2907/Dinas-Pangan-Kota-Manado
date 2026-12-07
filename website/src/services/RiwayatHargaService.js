@@ -33,7 +33,7 @@ export class RiwayatHargaService {
             const res = await supabaseClient.getRiwayatHarga({
                 namaKomoditas,
                 rentangHari,
-                batas: 500
+                batas: 2000
             });
             dataMentah = Array.isArray(res) ? res : [];
         } catch (err) {
@@ -60,11 +60,29 @@ export class RiwayatHargaService {
             }
         }
 
-        // Saring berdasarkan pasar yang dipilih pengguna
+        // Saring ketat berdasarkan komoditas, pasar, dan batas rentang kalender WITA
+        const namaTarget = String(namaKomoditas || '').toLowerCase().trim();
         const setPasar = new Set((pasarTerpilih || []).map((p) => p.toLowerCase().trim()));
+        const hariAngka = Number(rentangHari);
+        let batasMulaiMs = null;
+        if (hariAngka > 0) {
+            const hariIniWitaISO = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Makassar' });
+            const awalHariIniWita = new Date(`${hariIniWitaISO}T00:00:00+08:00`);
+            batasMulaiMs = awalHariIniWita.getTime() - Math.max(0, hariAngka - 1) * 86400000;
+        }
+
         const riwayatTersaring = dataMentah.filter((row) => {
-            if (setPasar.size === 0) return true;
-            return setPasar.has((row.nama_pasar || '').toLowerCase().trim());
+            if (namaTarget && String(row.nama_komoditas || '').toLowerCase().trim() !== namaTarget) {
+                return false;
+            }
+            if (setPasar.size > 0 && !setPasar.has((row.nama_pasar || '').toLowerCase().trim())) {
+                return false;
+            }
+            if (batasMulaiMs !== null) {
+                const waktuMs = new Date(row.dicatat_pada || 0).getTime();
+                if (Number.isNaN(waktuMs) || waktuMs < batasMulaiMs) return false;
+            }
+            return true;
         });
 
         // Urutkan kronologis naik (untuk grafik) dan susun metrik ringkasan riil

@@ -71,6 +71,64 @@ export class BerandaKadisMobileService {
     return berandaKabidMobileService.apakahAcaraMasukPeriode(acara, periode);
   }
 
+  // // Modul: Penyaringan Harga Terbit Sesuai Periode Filter Beranda Kadis (Bulan Ini / Tahun Ini / Semua)
+  apakahHargaMasukPeriode(itemHarga: any, periode: PeriodeLaporanKabid = 'tahun_ini'): boolean {
+    if (periode === 'semua') return true;
+    const bulanMap: Record<string, number> = {
+      januari: 1, jan: 1, februari: 2, feb: 2, maret: 3, mar: 3,
+      april: 4, apr: 4, mei: 5, juni: 6, jun: 6, juli: 7, jul: 7,
+      agustus: 8, agu: 8, agt: 8, september: 9, sep: 9,
+      oktober: 10, okt: 10, november: 11, nov: 11, desember: 12, des: 12
+    };
+    const { tahun, bulan } = berandaKabidMobileService.ambilInfoWaktuWITA();
+    const kandidat = [itemHarga?.tanggal_penetapan, itemHarga?.diperbarui_pada, itemHarga?.dibuat_pada];
+
+    for (const mentah of kandidat) {
+      if (!mentah) continue;
+      const teks = String(mentah).trim();
+      if (!teks) continue;
+
+      let thnItem = 0;
+      let blnItem = 0;
+
+      const cocokIso = teks.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (cocokIso) {
+        if (teks.includes('T')) {
+          const d = new Date(teks);
+          if (!Number.isNaN(d.getTime())) {
+            const isoWita = d.toLocaleDateString('sv-SE', { timeZone: 'Asia/Makassar' });
+            const bag = isoWita.split('-');
+            thnItem = Number(bag[0]);
+            blnItem = Number(bag[1]);
+          }
+        } else {
+          thnItem = Number(cocokIso[1]);
+          blnItem = Number(cocokIso[2]);
+        }
+      } else {
+        const cocokId = teks.match(/(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/);
+        if (cocokId && bulanMap[cocokId[2].toLowerCase()]) {
+          thnItem = Number(cocokId[3]);
+          blnItem = bulanMap[cocokId[2].toLowerCase()];
+        } else {
+          const d = new Date(teks);
+          if (!Number.isNaN(d.getTime())) {
+            const isoWita = d.toLocaleDateString('sv-SE', { timeZone: 'Asia/Makassar' });
+            const bag = isoWita.split('-');
+            thnItem = Number(bag[0]);
+            blnItem = Number(bag[1]);
+          }
+        }
+      }
+
+      if (thnItem > 0 && blnItem > 0) {
+        if (periode === 'bulan_ini') return thnItem === tahun && blnItem === bulan;
+        return thnItem === tahun;
+      }
+    }
+    return false;
+  }
+
   hitungRingkasanKadis(params: {
     daftarHarga?: ItemHargaPangan[];
     daftarPasarLengkap?: ItemMasterPasar[];
@@ -92,7 +150,8 @@ export class BerandaKadisMobileService {
     const labelPeriodeAktif = this.labelPeriode(periode);
 
     const semuaHarga = Array.isArray(daftarHarga) ? daftarHarga : [];
-    const hargaTerbitList = semuaHarga.filter((h) => String(h.status || '').toLowerCase() === 'terbit');
+    const hargaTerbitSemua = semuaHarga.filter((h) => String(h.status || '').toLowerCase() === 'terbit');
+    const hargaTerbitList = hargaTerbitSemua.filter((h) => this.apakahHargaMasukPeriode(h, periode));
     const komoditasUnik = new Set(
       hargaTerbitList.map((h) => String(h.nama_komoditas || '').trim().toLowerCase()).filter(Boolean)
     );

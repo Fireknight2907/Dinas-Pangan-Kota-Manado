@@ -37,9 +37,10 @@ class ModelRiwayatHarga {
 
         const hariAngka = Number(rentangHari);
         if (hariAngka > 0) {
-            const batasTanggal = new Date();
-            batasTanggal.setDate(batasTanggal.getDate() - hariAngka);
-            query = query.gte('dicatat_pada', batasTanggal.toISOString());
+            const hariIniWitaISO = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Makassar' });
+            const awalHariIniWita = new Date(`${hariIniWitaISO}T00:00:00+08:00`);
+            const batasMulai = new Date(awalHariIniWita.getTime() - Math.max(0, hariAngka - 1) * 86400000);
+            query = query.gte('dicatat_pada', batasMulai.toISOString());
         }
 
         const { data, error } = await query;

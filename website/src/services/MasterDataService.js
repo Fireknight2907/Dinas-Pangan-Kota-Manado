@@ -539,9 +539,15 @@ export class MasterDataService {
             const nama = String(item.nama_komoditas).trim();
             const kunci = nama.toLowerCase();
             if (!petaHarga.has(kunci)) {
-                petaHarga.set(kunci, { namaAsli: nama, pasarSet: new Set() });
+                petaHarga.set(kunci, {
+                    namaAsli: nama,
+                    satuan: String(item.satuan || '').trim(),
+                    pasarSet: new Set()
+                });
             }
-            if (item.nama_pasar) petaHarga.get(kunci).pasarSet.add(String(item.nama_pasar).trim());
+            const entri = petaHarga.get(kunci);
+            if (!entri.satuan && item.satuan) entri.satuan = String(item.satuan).trim();
+            if (item.nama_pasar) entri.pasarSet.add(String(item.nama_pasar).trim());
         });
 
         const kunciMaster = new Set();
@@ -555,6 +561,7 @@ export class MasterDataService {
                 const infoHarga = petaHarga.get(kunci);
                 return {
                     nama,
+                    satuan: String(k.satuan_bawaan || infoHarga?.satuan || '1 KG').trim() || '1 KG',
                     punyaDataHarga: Boolean(infoHarga),
                     jumlahPasar: infoHarga ? infoHarga.pasarSet.size : 0
                 };
@@ -566,6 +573,7 @@ export class MasterDataService {
             if (!kunciMaster.has(kunci)) {
                 arsipDiLuarMaster.push({
                     nama: info.namaAsli,
+                    satuan: info.satuan || '1 KG',
                     punyaDataHarga: true,
                     jumlahPasar: info.pasarSet.size
                 });

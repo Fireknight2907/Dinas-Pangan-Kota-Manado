@@ -1220,7 +1220,7 @@
                 @click="subTabLaporanKadisMobile = 'harga'; menuPetugas = 'laporan-gpm'"
               >
                 <div class="stat-val" style="color: #8b1e1e;">{{ ringkasanBerandaKadisMobile.kpi.jumlahKomoditasUnik }}</div>
-                <div class="stat-lbl">Komoditas Terpantau</div>
+                <div class="stat-lbl">Komoditas Terpantau ({{ ringkasanBerandaKadisMobile.labelPeriode }})</div>
                 <div class="stat-sub">{{ ringkasanBerandaKadisMobile.kpi.totalHargaTerbit }} harga terbit · {{ ringkasanBerandaKadisMobile.kpi.pasarTerpantau }}/{{ ringkasanBerandaKadisMobile.kpi.totalPasarMaster }} pasar</div>
               </div>
               <div
@@ -1293,7 +1293,7 @@
               <div class="m-staf-sec-head">
                 <div>
                   <h3>⚖️ Sorotan Disparitas Harga Pasar</h3>
-                  <small>Komoditas dengan selisih harga tertinggi antar pasar (terbit)</small>
+                  <small>Rata-rata &amp; selisih harga antar pasar ({{ ringkasanBerandaKadisMobile.labelPeriode }})</small>
                 </div>
                 <button
                   type="button"
@@ -1304,7 +1304,7 @@
                 </button>
               </div>
               <div v-if="ringkasanBerandaKadisMobile.sorotanDisparitasHarga.length === 0" class="m-empty-box">
-                Belum ada data harga pangan terbit untuk dianalisis.
+                Belum ada data harga pangan terbit pada periode {{ ringkasanBerandaKadisMobile.labelPeriode }}.
               </div>
               <div v-else class="m-staf-market-list">
                 <div v-for="item in ringkasanBerandaKadisMobile.sorotanDisparitasHarga" :key="item.nama_komoditas" class="m-staf-sub-card">
@@ -3841,11 +3841,11 @@
             <p class="staff-view-desc">Pemantauan visual pergerakan dan stabilitas harga komoditas pangan Kota Manado dari riwayat resmi basis data</p>
           </div>
 
-          <!-- Filter Selector Kadis -->
+          <!-- Filter Selector Kadis (Ketat Sesuai Komoditas, Satuan, Pasar & Periode) -->
           <div class="staff-form-panel">
             <div class="m-kadis-filter-grid">
               <div class="s-field">
-                <label>Komoditas Pangan (Sinkron Master Admin)</label>
+                <label>Komoditas &amp; Satuan (Master Admin)</label>
                 <select v-model="komoditasTren" @change="muatTrenKadis" :disabled="pilihanKomoditasKadisMobile.semuaNamaValid.length === 0">
                   <option v-if="pilihanKomoditasKadisMobile.semuaNamaValid.length === 0" value="">Belum ada komoditas di Master Admin</option>
                   <template v-else>
@@ -3855,7 +3855,7 @@
                       :label="'🌾 ' + grup.kelompok"
                     >
                       <option v-for="item in grup.items" :key="item.nama" :value="item.nama">
-                        {{ item.punyaDataHarga ? `${item.nama} (${item.jumlahPasar} pasar)` : `${item.nama} — Belum ada harga` }}
+                        {{ item.punyaDataHarga ? `${item.nama} (${formatSatuanTampil(item.satuan)}) — ${item.jumlahPasar} pasar` : `${item.nama} (${formatSatuanTampil(item.satuan)}) — Belum ada harga` }}
                       </option>
                     </optgroup>
                     <optgroup
@@ -3867,7 +3867,7 @@
                         :key="item.nama"
                         :value="item.nama"
                       >
-                        {{ item.nama }} ({{ item.jumlahPasar }} pasar)
+                        {{ item.nama }} ({{ formatSatuanTampil(item.satuan) }}) — {{ item.jumlahPasar }} pasar
                       </option>
                     </optgroup>
                   </template>
@@ -3891,6 +3891,15 @@
                 </select>
               </div>
             </div>
+
+            <div v-if="dataTren" style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px;">
+              <span style="background: #fef2f2; color: #8b1e1e; border: 1px solid #fecaca; padding: 4px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 800;">
+                ⚖️ Satuan: {{ formatSatuanTampil(dataTren.satuan) }}
+              </span>
+              <span style="background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; padding: 4px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;">
+                📅 {{ dataTren.labelRentangTanggal }}
+              </span>
+            </div>
           </div>
 
           <div v-if="sedangMuatTrenMobile" class="staff-form-panel" style="margin-top: 14px; text-align: center; color: #64748b; font-size: 0.85rem;">
@@ -3899,42 +3908,67 @@
 
           <div v-else-if="!dataTren || !dataTren.adaData" class="staff-form-panel" style="margin-top: 14px; text-align: center; color: #64748b;">
             <div style="font-size: 1.6rem; margin-bottom: 6px;">📉</div>
-            <strong style="color: #1e293b; display: block; margin-bottom: 4px;">Belum Ada Data Harga / Riwayat</strong>
-            <p style="margin: 0; font-size: 0.8rem;">
-              Grafik menampilkan 100% catatan harga resmi dari basis data (tanpa data buatan). Pilih komoditas atau pasar lain.
+            <strong style="color: #1e293b; display: block; margin-bottom: 4px;">Belum Ada Data Resmi pada Filter Ini</strong>
+            <p style="margin: 0 0 10px 0; font-size: 0.78rem; line-height: 1.5;">
+              Tidak ditemukan catatan resmi untuk <strong>{{ komoditasTren || 'komoditas ini' }}</strong> ({{ formatSatuanTampil(dataTren?.satuan) }}) pada <strong>{{ pasarTren === 'Semua' ? 'Semua Pasar' : pasarTren }}</strong> selama <strong>{{ dataTren?.labelPeriode || periodeTren }}</strong> ({{ dataTren?.labelRentangTanggal || '-' }}).
             </p>
+            <div style="display: flex; justify-content: center; gap: 6px; flex-wrap: wrap;">
+              <button v-if="periodeTren !== '30hari'" type="button" class="btn-m-edit" @click="periodeTren = '30hari'; muatTrenKadis()">
+                📅 Coba 30 Hari
+              </button>
+              <button v-if="periodeTren !== '3bulan'" type="button" class="btn-m-edit" @click="periodeTren = '3bulan'; muatTrenKadis()">
+                📆 Coba 3 Bulan
+              </button>
+              <button v-if="pasarTren !== 'Semua'" type="button" class="btn-m-edit" @click="pasarTren = 'Semua'; muatTrenKadis()">
+                🏪 Semua Pasar
+              </button>
+            </div>
           </div>
 
           <template v-else>
-            <!-- Metric Cards -->
+            <!-- Metric Cards dengan Satuan, Periode Filter, & Sumber Data Transparan -->
             <div class="staff-stats-grid" style="margin-top: 14px;">
               <div class="stat-box-card">
-                <div class="stat-val" style="font-size: 1.15rem;">{{ formatRupiah(dataTren.hargaTerkini) }}</div>
-                <div class="stat-lbl">Harga Terkini</div>
-                <div class="stat-sub">
-                  <span :class="['m-trend-tag', 'trend-' + dataTren.statusTren.toLowerCase()]">
+                <div class="stat-val" style="font-size: 1.05rem; color: #8b1e1e;">{{ formatRupiah(dataTren.hargaTerkini) }}</div>
+                <div class="stat-lbl">Harga Terkini (/{{ formatSatuanTampil(dataTren.satuan) }})</div>
+                <div class="stat-sub" style="line-height: 1.35;">
+                  <div>{{ dataTren.titikTerkini ? `${dataTren.titikTerkini.tanggal} · ${dataTren.titikTerkini.pasar}` : 'catatan terbaru' }}</div>
+                  <span :class="['m-trend-tag', 'trend-' + dataTren.statusTren.toLowerCase()]" style="margin-top: 4px; display: inline-block;">
                     {{ dataTren.statusTren === 'Naik' ? '▲' : dataTren.statusTren === 'Turun' ? '▼' : '●' }} {{ dataTren.persentase }}% ({{ dataTren.statusTren }})
                   </span>
                 </div>
               </div>
               <div class="stat-box-card">
-                <div class="stat-val" style="font-size: 1.15rem;">{{ formatRupiah(dataTren.rataRata) }}</div>
-                <div class="stat-lbl">Rata-Rata Periode</div>
-                <div class="stat-sub">dari {{ dataTren.titikData.length }} catatan</div>
+                <div class="stat-val" style="font-size: 1.05rem;">{{ formatRupiah(dataTren.rataRata) }}</div>
+                <div class="stat-lbl">Rata-Rata ({{ dataTren.labelPeriode }})</div>
+                <div class="stat-sub">per {{ formatSatuanTampil(dataTren.satuan) }} · {{ dataTren.titikData.length }} titik resmi</div>
               </div>
               <div class="stat-box-card">
-                <div class="stat-val" style="font-size: 1.15rem;">{{ formatRupiah(dataTren.hargaTertinggi) }}</div>
-                <div class="stat-lbl">Harga Tertinggi</div>
-                <div class="stat-sub">puncak fluktuasi</div>
+                <div class="stat-val" style="font-size: 1.05rem;">{{ formatRupiah(dataTren.hargaTertinggi) }}</div>
+                <div class="stat-lbl">Tertinggi (/{{ formatSatuanTampil(dataTren.satuan) }})</div>
+                <div class="stat-sub">{{ dataTren.titikTertinggi?.tanggal || 'puncak' }} · Rentang {{ formatRupiah(dataTren.selisihFluktuasi || 0) }}</div>
               </div>
               <div class="stat-box-card">
-                <div class="stat-val" style="font-size: 1.15rem;">{{ formatRupiah(dataTren.hargaTerendah) }}</div>
-                <div class="stat-lbl">Harga Terendah</div>
-                <div class="stat-sub">titik minimum</div>
+                <div class="stat-val" style="font-size: 1.05rem;">{{ formatRupiah(dataTren.hargaTerendah) }}</div>
+                <div class="stat-lbl">Terendah (/{{ formatSatuanTampil(dataTren.satuan) }})</div>
+                <div class="stat-sub">{{ dataTren.titikTerendah?.tanggal || 'minimum' }} · Fluktuasi {{ dataTren.persenFluktuasi || '0' }}%</div>
               </div>
             </div>
 
-            <!-- Ekspor & Cetak Analisis Tren (Kadis) -->
+            <!-- // Modul: Kartu Transparansi Sumber Data & Rumus Perhitungan Kadis Mobile -->
+            <div v-if="dataTren.penjelasan" class="staff-form-panel" style="margin-top: 12px; background: #f8fafc; border-color: #cbd5e1; padding: 12px;">
+              <div style="font-size: 0.78rem; font-weight: 800; color: #0f172a; margin-bottom: 6px;">
+                ℹ️ Sumber Data &amp; Dasar Perhitungan ({{ formatSatuanTampil(dataTren.satuan) }})
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 5px; font-size: 0.73rem; color: #334155; line-height: 1.45;">
+                <div><strong>• Sumber:</strong> {{ dataTren.penjelasan.sumberData }}</div>
+                <div><strong>• Harga Terkini:</strong> {{ dataTren.penjelasan.hargaTerkini }}</div>
+                <div><strong>• Rata-Rata:</strong> {{ dataTren.penjelasan.rataRata }}</div>
+                <div><strong>• Fluktuasi &amp; Tren:</strong> {{ dataTren.penjelasan.fluktuasi }} {{ dataTren.penjelasan.statusTren }}</div>
+              </div>
+            </div>
+
+            <!-- Ekspor, Cetak, & Tombol Modal Rincian Riwayat (Waktu Tercatat Dipindah ke Modal) -->
             <div class="m-export-box" style="margin-top: 12px;">
               <div class="m-kabid-export-btns">
                 <button
@@ -3952,15 +3986,28 @@
                   🖨️ Cetak PDF Tren
                 </button>
               </div>
-              <p class="export-hint">Ekspor riwayat fluktuasi harga resmi (tanpa data buatan) lengkap dengan pengesahan Kepala Dinas.</p>
+              <button
+                type="button"
+                class="btn-m-edit"
+                style="width: 100%; margin-top: 8px; padding: 9px 12px; font-weight: 800;"
+                @click="aturHalMobile('kadis-tren-log', 1); modalRiwayatTrenKadisMobile = true"
+              >
+                📋 Lihat Rincian Riwayat Waktu Tercatat ({{ dataTren.titikData.length }} titik)
+              </button>
+              <p class="export-hint">Ekspor riwayat fluktuasi harga resmi lengkap dengan satuan &amp; pengesahan Kepala Dinas.</p>
             </div>
 
-            <!-- SVG Interactive Line & Point Chart (100% Riil) -->
+            <!-- SVG Interactive Line & Point Chart (100% Riil, Satuan Jelas, Tanpa Tabel Waktu Tercatat di Halaman Utama) -->
             <div class="staff-form-panel" style="margin-top: 14px;">
               <div class="panel-title-row" style="justify-content: space-between; flex-wrap: wrap; gap: 6px;">
                 <div style="display: flex; align-items: center; gap: 6px;">
                   <span class="plus-icon-red">📈</span>
-                  <h3>Pergerakan Harga {{ dataTren.namaKomoditas }}</h3>
+                  <div>
+                    <h3 style="margin: 0;">{{ dataTren.namaKomoditas }} ({{ formatSatuanTampil(dataTren.satuan) }})</h3>
+                    <small style="font-size: 0.7rem; color: #64748b; display: block;">
+                      {{ dataTren.pasar === 'Semua' ? 'Semua Pasar' : dataTren.pasar }} · {{ dataTren.labelPeriode }} ({{ dataTren.labelRentangTanggal }})
+                    </small>
+                  </div>
                 </div>
                 <span :style="{
                   fontSize: '0.7rem',
@@ -3970,28 +4017,34 @@
                   background: dataTren.sumber === 'riwayat' ? '#dcfce7' : '#fef3c7',
                   color: dataTren.sumber === 'riwayat' ? '#166534' : '#92400e'
                 }">
-                  {{ dataTren.sumber === 'riwayat' ? `Riwayat Resmi (${dataTren.jumlahCatatan})` : `Harga Terkini (${dataTren.jumlahCatatan})` }}
+                  {{ dataTren.sumber === 'riwayat' ? `Riwayat Resmi (${dataTren.jumlahCatatan})` : `Harga Terbit (${dataTren.jumlahCatatan})` }}
                 </span>
               </div>
 
               <p v-if="dataTren.titikData.length === 1" style="font-size: 0.76rem; color: #475569; background: #f8fafc; padding: 8px 10px; border-radius: 6px; margin: 6px 0 10px 0;">
-                ℹ️ Baru terdapat 1 catatan harga resmi pada rentang ini. Garis tren akan terbentuk otomatis saat ada pembaruan harga berikutnya.
+                ℹ️ Baru terdapat 1 titik harga resmi pada rentang {{ dataTren.labelPeriode }}. Garis tren akan terbentuk otomatis saat ada pembaruan harga berikutnya.
               </p>
 
-              <div class="m-svg-chart-container">
-                <svg viewBox="0 0 500 220" class="m-svg-chart">
-                  <line x1="56" y1="30" x2="480" y2="30" stroke="#f1f5f9" stroke-width="1" />
-                  <line x1="56" y1="80" x2="480" y2="80" stroke="#f1f5f9" stroke-width="1" />
-                  <line x1="56" y1="130" x2="480" y2="130" stroke="#f1f5f9" stroke-width="1" />
-                  <line x1="56" y1="180" x2="480" y2="180" stroke="#e2e8f0" stroke-width="1" />
+              <div class="m-svg-chart-container" style="overflow-x: auto; -webkit-overflow-scrolling: touch;">
+                <svg
+                  :viewBox="`0 0 ${lebarSvgTrenMobile(dataTren.titikData)} 225`"
+                  class="m-svg-chart"
+                  :style="{ minWidth: `${lebarSvgTrenMobile(dataTren.titikData)}px`, height: '225px' }"
+                >
+                  <text x="58" y="15" text-anchor="end" font-size="8.5" fill="#8b1e1e" font-weight="700">
+                    Rp/{{ formatSatuanTampil(dataTren.satuan) }}
+                  </text>
+                  <line x1="64" y1="30" :x2="lebarSvgTrenMobile(dataTren.titikData) - 18" y2="30" stroke="#f1f5f9" stroke-width="1" />
+                  <line x1="64" y1="105" :x2="lebarSvgTrenMobile(dataTren.titikData) - 18" y2="105" stroke="#f1f5f9" stroke-width="1" />
+                  <line x1="64" y1="180" :x2="lebarSvgTrenMobile(dataTren.titikData) - 18" y2="180" stroke="#e2e8f0" stroke-width="1" />
 
-                  <text x="50" y="34" text-anchor="end" font-size="9" fill="#64748b" font-weight="600">
+                  <text x="58" y="34" text-anchor="end" font-size="9" fill="#64748b" font-weight="600">
                     {{ (dataTren.hargaTertinggi / 1000).toFixed(1).replace(/\.0$/, '') }}k
                   </text>
-                  <text x="50" y="109" text-anchor="end" font-size="9" fill="#64748b" font-weight="600">
+                  <text x="58" y="109" text-anchor="end" font-size="9" fill="#64748b" font-weight="600">
                     {{ (((dataTren.hargaTertinggi + dataTren.hargaTerendah) / 2) / 1000).toFixed(1).replace(/\.0$/, '') }}k
                   </text>
-                  <text x="50" y="184" text-anchor="end" font-size="9" fill="#64748b" font-weight="600">
+                  <text x="58" y="184" text-anchor="end" font-size="9" fill="#64748b" font-weight="600">
                     {{ (dataTren.hargaTerendah / 1000).toFixed(1).replace(/\.0$/, '') }}k
                   </text>
 
@@ -3999,7 +4052,7 @@
                     v-if="dataTren.titikData.length >= 2"
                     fill="none"
                     stroke="#8b1e1e"
-                    stroke-width="3.5"
+                    stroke-width="3.2"
                     stroke-linecap="round"
                     stroke-linejoin="round"
                     :points="hitungTitikSVG(dataTren.titikData)"
@@ -4008,22 +4061,22 @@
                   <g v-for="(titik, idx) in hitungKoordinatTitik(dataTren.titikData)" :key="idx">
                     <circle :cx="titik.x" :cy="titik.y" r="5" fill="#8b1e1e" stroke="#ffffff" stroke-width="2" />
                     <text
-                      v-if="dataTren.titikData.length <= 7 || idx === 0 || idx === dataTren.titikData.length - 1 || idx % Math.ceil(dataTren.titikData.length / 6) === 0"
+                      v-if="dataTren.titikData.length <= 8 || idx === 0 || idx === dataTren.titikData.length - 1 || idx % Math.ceil(dataTren.titikData.length / 7) === 0"
                       :x="titik.x"
                       :y="titik.y - 10"
                       text-anchor="middle"
-                      font-size="10"
+                      font-size="9.5"
                       font-weight="700"
                       fill="#1e293b"
                     >
                       {{ (titik.harga / 1000).toFixed(1).replace(/\.0$/, '') }}k
                     </text>
                     <text
-                      v-if="dataTren.titikData.length <= 7 || idx === 0 || idx === dataTren.titikData.length - 1 || idx % Math.ceil(dataTren.titikData.length / 6) === 0"
+                      v-if="dataTren.titikData.length <= 8 || idx === 0 || idx === dataTren.titikData.length - 1 || idx % Math.ceil(dataTren.titikData.length / 7) === 0"
                       :x="titik.x"
-                      y="200"
+                      y="204"
                       text-anchor="middle"
-                      font-size="9.5"
+                      font-size="9"
                       fill="#64748b"
                     >
                       {{ titik.tanggal }}
@@ -4031,31 +4084,9 @@
                   </g>
                 </svg>
               </div>
-
-              <!-- Rincian Catatan Riwayat Riil -->
-              <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 6px;">
-                <div
-                  v-for="(t, i) in pagMobile('kadis-tren-log', [...dataTren.titikData].reverse(), 8).items"
-                  :key="i"
-                  style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; background: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 0.78rem;"
-                >
-                  <div>
-                    <strong style="color: #0f172a; display: block;">{{ t.pasar }}</strong>
-                    <span style="color: #64748b; font-size: 0.72rem;">{{ t.tanggalLengkap }}</span>
-                  </div>
-                  <div style="text-align: right;">
-                    <strong style="color: #8b1e1e; display: block;">{{ formatRupiah(t.harga) }}</strong>
-                    <span :style="{ fontSize: '0.7rem', fontWeight: '700', color: t.selisih > 0 ? '#dc2626' : t.selisih < 0 ? '#166534' : '#64748b' }">
-                      {{ t.selisih > 0 ? `▲ +${formatRupiah(t.selisih)}` : t.selisih < 0 ? `▼ ${formatRupiah(t.selisih)}` : '▬ Tetap' }}
-                    </span>
-                  </div>
-                </div>
-                <BarPaginasiMobile
-                  :hasil-paginasi="pagMobile('kadis-tren-log', [...dataTren.titikData].reverse(), 8)"
-                  label-satuan="catatan"
-                  @ganti-halaman="aturHalMobile('kadis-tren-log', $event)"
-                />
-              </div>
+              <p style="margin: 8px 0 0 0; font-size: 0.7rem; color: #64748b; text-align: center;">
+                Geser grafik ke samping bila titik banyak · Ketuk tombol <strong>Lihat Rincian Riwayat</strong> di atas untuk melihat daftar lengkap waktu tercatat.
+              </p>
             </div>
           </template>
         </div>
@@ -6507,6 +6538,57 @@
       </div>
     </div>
 
+    <!-- ===============================================================================
+         // Modul: MODAL RINCIAN RIWAYAT WAKTU TERCATAT GRAFIK KADIS (MOBILE)
+         =============================================================================== -->
+    <div v-if="modalRiwayatTrenKadisMobile && dataTren" class="server-config-modal-overlay" @click.self="modalRiwayatTrenKadisMobile = false">
+      <div class="server-config-modal-card" style="max-height: 84vh; display: flex; flex-direction: column;">
+        <div class="server-modal-header">
+          <div class="server-modal-title-wrap">
+            <span class="server-icon-pulse">📋</span>
+            <div>
+              <h3 class="server-m-title">Rincian Riwayat: {{ dataTren.namaKomoditas }} ({{ formatSatuanTampil(dataTren.satuan) }})</h3>
+              <p class="server-m-sub">{{ dataTren.pasar === 'Semua' ? 'Semua Pasar' : dataTren.pasar }} · {{ dataTren.labelPeriode }} ({{ dataTren.labelRentangTanggal }})</p>
+            </div>
+          </div>
+          <button type="button" class="btn-close-modal-icon" @click="modalRiwayatTrenKadisMobile = false">✕</button>
+        </div>
+
+        <div class="server-modal-body" style="overflow-y: auto; flex: 1;">
+          <div style="display: flex; flex-direction: column; gap: 7px;">
+            <div
+              v-for="(t, i) in pagMobile('kadis-tren-log', [...dataTren.titikData].reverse(), 8).items"
+              :key="i"
+              style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 9px 11px; background: #f8fafc; border-radius: 9px; border: 1px solid #e2e8f0; font-size: 0.78rem;"
+            >
+              <div style="min-width: 0; flex: 1;">
+                <strong style="color: #0f172a; display: block;">{{ t.pasar }}</strong>
+                <span style="color: #475569; font-size: 0.72rem; display: block;">🕒 {{ t.tanggalLengkap }}</span>
+                <span v-if="t.keterangan" style="color: #64748b; font-size: 0.69rem; display: block; margin-top: 2px;">{{ t.keterangan }}</span>
+              </div>
+              <div style="text-align: right; flex-shrink: 0;">
+                <strong style="color: #8b1e1e; display: block;">{{ formatRupiah(t.harga) }} / {{ formatSatuanTampil(dataTren.satuan) }}</strong>
+                <span :style="{ fontSize: '0.7rem', fontWeight: '700', color: t.selisih > 0 ? '#dc2626' : t.selisih < 0 ? '#166534' : '#64748b' }">
+                  {{ t.selisih > 0 ? `▲ +${formatRupiah(t.selisih)}` : t.selisih < 0 ? `▼ ${formatRupiah(t.selisih)}` : '▬ Tetap / Awal' }}
+                </span>
+              </div>
+            </div>
+            <BarPaginasiMobile
+              :hasil-paginasi="pagMobile('kadis-tren-log', [...dataTren.titikData].reverse(), 8)"
+              label-satuan="catatan"
+              @ganti-halaman="aturHalMobile('kadis-tren-log', $event)"
+            />
+          </div>
+        </div>
+
+        <div class="server-modal-footer">
+          <button type="button" class="btn-cancel-server" style="width: 100%;" @click="modalRiwayatTrenKadisMobile = false">
+            Tutup
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- MODAL MULTI-SELECT WILAYAH PASAR (PUBLIK MOBILE — TERSARING KECAMATAN) -->
     <div v-if="modalPilihPasarBuka" class="m-market-picker-overlay" @click.self="modalPilihPasarBuka = false">
       <div class="m-market-picker-sheet">
@@ -8178,6 +8260,7 @@ const periodeTren = ref('7hari');
 const pasarTren = ref('Semua');
 const dataTren = ref<DataTrenKomoditas | null>(null);
 const sedangMuatTrenMobile = ref(false);
+const modalRiwayatTrenKadisMobile = ref(false);
 const daftarRekapGPMKadis = ref<ItemRekapGPM[]>([]);
 
 // State Modal Detail Pendaftar Warga (Mobile)
@@ -8206,7 +8289,10 @@ const _daftarKomoditasTersediaKadis = computed(() => pilihanKomoditasKadisMobile
 const daftarPasarTersediaKadis = computed(() => {
   return Array.from(new Set([
     ...daftarPasar.value,
-    ...semuaKomoditas.value.map((i: any) => i.nama_pasar).filter(Boolean)
+    ...semuaKomoditas.value
+      .filter((i: any) => String(i?.status || '').toLowerCase() === 'terbit')
+      .map((i: any) => i.nama_pasar)
+      .filter(Boolean)
   ])).sort((a, b) => a.localeCompare(b, 'id-ID'));
 });
 
@@ -11323,13 +11409,15 @@ const muatTrenKadis = async () => {
     komoditasTren.value = '';
   }
 
+  aturHalMobile('kadis-tren-log', 1);
   sedangMuatTrenMobile.value = true;
   try {
     dataTren.value = await laporanMobileService.ambilDataTrenKomoditas(
       komoditasTren.value,
       periodeTren.value,
       pasarTren.value,
-      semuaKomoditas.value
+      semuaKomoditas.value,
+      daftarMasterKomoditas.value
     );
   } catch (err) {
     console.error('Gagal memuat tren grafik pangan Kadis mobile:', err);
@@ -11627,28 +11715,39 @@ const bukaNotifTarget = (target?: string) => {
   modalNotifMobileBuka.value = false;
 };
 
+const lebarSvgTrenMobile = (titikData: any[]) => {
+  const n = Array.isArray(titikData) ? titikData.length : 0;
+  return Math.max(500, n * 56);
+};
+
 const hitungKoordinatTitik = (titikData: any[]) => {
   if (!titikData || titikData.length === 0) return [];
+  const totalW = lebarSvgTrenMobile(titikData);
+  const padL = 74;
+  const padR = 26;
+  const plotW = totalW - padL - padR;
+
   if (titikData.length === 1) {
     const d = titikData[0];
     return [{
-      x: 250,
+      x: Math.round(padL + plotW / 2),
       y: 105,
       harga: d.harga,
       tanggal: d.tanggal,
       pasar: d.pasar
     }];
   }
-  const hargaList = titikData.map(d => d.harga);
+  const hargaList = titikData.map((d) => Number(d.harga) || 0);
   const min = Math.min(...hargaList);
   const max = Math.max(...hargaList);
   const range = max === min ? 1 : max - min;
   const count = titikData.length;
-  const stepX = (450 - 50) / (count - 1);
+  const stepX = plotW / (count - 1);
 
   return titikData.map((d, i) => {
-    const x = Math.round(50 + i * stepX);
-    const y = max === min ? 105 : Math.round(160 - ((d.harga - min) / range) * 110);
+    const x = Math.round(padL + i * stepX);
+    // Selaras penuh dengan gridline y=30 (hargaTertinggi) s/d y=180 (hargaTerendah)
+    const y = max === min ? 105 : Math.round(180 - (((Number(d.harga) || 0) - min) / range) * 150);
     return {
       x,
       y,

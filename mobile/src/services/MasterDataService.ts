@@ -47,6 +47,7 @@ export interface GrupMasterKomoditasDropdown {
 
 export interface OpsiKomoditasKadisItem {
   nama: string;
+  satuan: string;
   punyaDataHarga: boolean;
   jumlahPasar: number;
 }
@@ -575,14 +576,20 @@ export class MasterDataMobileService {
     const hargaTerbit = (Array.isArray(daftarHarga) ? daftarHarga : []).filter(
       (i) => String(i?.status || '').toLowerCase() === 'terbit' && i?.nama_komoditas
     );
-    const petaHarga = new Map<string, { namaAsli: string; pasarSet: Set<string> }>();
+    const petaHarga = new Map<string, { namaAsli: string; satuan: string; pasarSet: Set<string> }>();
     hargaTerbit.forEach((item) => {
       const nama = String(item.nama_komoditas).trim();
       const kunci = nama.toLowerCase();
       if (!petaHarga.has(kunci)) {
-        petaHarga.set(kunci, { namaAsli: nama, pasarSet: new Set<string>() });
+        petaHarga.set(kunci, {
+          namaAsli: nama,
+          satuan: String(item.satuan || '').trim(),
+          pasarSet: new Set<string>()
+        });
       }
-      if (item.nama_pasar) petaHarga.get(kunci)!.pasarSet.add(String(item.nama_pasar).trim());
+      const entri = petaHarga.get(kunci)!;
+      if (!entri.satuan && item.satuan) entri.satuan = String(item.satuan).trim();
+      if (item.nama_pasar) entri.pasarSet.add(String(item.nama_pasar).trim());
     });
 
     const kunciMaster = new Set<string>();
@@ -596,6 +603,7 @@ export class MasterDataMobileService {
         const infoHarga = petaHarga.get(kunci);
         return {
           nama,
+          satuan: String(k.satuan_bawaan || infoHarga?.satuan || '1 KG').trim() || '1 KG',
           punyaDataHarga: Boolean(infoHarga),
           jumlahPasar: infoHarga ? infoHarga.pasarSet.size : 0
         };
@@ -607,6 +615,7 @@ export class MasterDataMobileService {
       if (!kunciMaster.has(kunci)) {
         arsipDiLuarMaster.push({
           nama: info.namaAsli,
+          satuan: info.satuan || '1 KG',
           punyaDataHarga: true,
           jumlahPasar: info.pasarSet.size
         });

@@ -230,6 +230,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
   const [pasarTren, setPasarTren] = useState('Semua');
   const [dataTren, setDataTren] = useState(null);
   const [sedangMuatTren, setSedangMuatTren] = useState(false);
+  const [modalRiwayatTrenKadis, setModalRiwayatTrenKadis] = useState(false);
   const [periodeBerandaKadis, setPeriodeBerandaKadis] = useState('tahun_ini');
   const [subTabLaporanKadis, setSubTabLaporanKadis] = useState('gpm'); // 'gpm' | 'harga'
   const [filterLaporanGPMKadis, setFilterLaporanGPMKadis] = useState({
@@ -380,6 +381,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
   useEffect(() => {
     if (!isKadis) return;
     let masihAktif = true;
+    aturHal('kadis-tren-log', 1);
     const muatTren = async () => {
       setSedangMuatTren(true);
       try {
@@ -387,7 +389,8 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
           komoditasTren,
           periodeTren,
           pasarTren,
-          daftarHarga
+          daftarHarga,
+          daftarMasterKomoditas
         );
         if (masihAktif) setDataTren(tren);
       } catch (err) {
@@ -399,7 +402,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
     };
     muatTren();
     return () => { masihAktif = false; };
-  }, [isKadis, komoditasTren, periodeTren, pasarTren, daftarHarga]);
+  }, [isKadis, komoditasTren, periodeTren, pasarTren, daftarHarga, daftarMasterKomoditas]);
 
   const muatDataDashboard = async ({ senyap = false } = {}) => {
     try {
@@ -2958,7 +2961,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
               <div className="stat-card-white" style={{ cursor: 'pointer' }} onClick={() => setMenuAktif('grafik-pangan')}>
                 <div className="stat-icon-square icon-pink">🏷️</div>
                 <div className="stat-number-big">{ringkasanBerandaKadis.kpi.jumlahKomoditasUnik}</div>
-                <div className="stat-title-label">Komoditas Terpantau</div>
+                <div className="stat-title-label">Komoditas Terpantau ({ringkasanBerandaKadis.labelPeriode})</div>
                 <div className="stat-caption-sub">
                   {ringkasanBerandaKadis.kpi.totalHargaTerbit} harga terbit di {ringkasanBerandaKadis.kpi.pasarTerpantau}/{ringkasanBerandaKadis.kpi.totalPasarMaster} pasar
                 </div>
@@ -3076,13 +3079,13 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 )}
               </section>
 
-              {/* Kanan: Sorotan Disparitas Harga Antar Pasar (100% Data Riil Terbit) */}
+              {/* Kanan: Sorotan Disparitas Harga Antar Pasar (100% Data Riil Terbit sesuai Periode Filter) */}
               <section className="staf-ops-card">
                 <div className="staf-ops-card-head">
                   <div>
-                    <h3 className="staf-ops-card-title">⚖️ Sorotan Disparitas Harga Antar Pasar</h3>
+                    <h3 className="staf-ops-card-title">⚖️ Sorotan Disparitas Harga Antar Pasar ({ringkasanBerandaKadis.labelPeriode})</h3>
                     <p className="staf-ops-card-sub">
-                      Komoditas resmi terbit dengan perbedaan harga tertinggi–terendah lintas pasar Manado.
+                      Rata-rata &amp; rentang harga komoditas resmi terbit lintas pasar Manado pada periode {ringkasanBerandaKadis.labelPeriode}.
                     </p>
                   </div>
                   <button
@@ -3098,7 +3101,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                 </div>
 
                 {ringkasanBerandaKadis.sorotanDisparitasHarga.length === 0 ? (
-                  <div className="staf-empty-box">Belum ada data harga resmi terbit di basis data.</div>
+                  <div className="staf-empty-box">Belum ada data harga resmi terbit pada periode {ringkasanBerandaKadis.labelPeriode}.</div>
                 ) : (
                   <div className="staf-submission-list">
                     {ringkasanBerandaKadis.sorotanDisparitasHarga.map((item) => (
@@ -6832,6 +6835,17 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
               <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                 <button
                   type="button"
+                  className="kabid-btn-outline"
+                  disabled={!dataTren || !dataTren.adaData}
+                  onClick={() => {
+                    aturHal('kadis-tren-log', 1);
+                    setModalRiwayatTrenKadis(true);
+                  }}
+                >
+                  📋 Rincian Riwayat ({dataTren?.titikData?.length || 0})
+                </button>
+                <button
+                  type="button"
                   className="kabid-btn-excel"
                   disabled={!dataTren || !dataTren.adaData}
                   onClick={() => {
@@ -6861,10 +6875,10 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
               </div>
             </div>
 
-            {/* Filter Komoditas, Pasar & Periode (100% Data Riil Database) */}
-            <div style={{ background: '#ffffff', padding: '18px 24px', borderRadius: '12px', border: '1px solid #e2e8f0', marginBottom: '20px', display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
+            {/* Filter Komoditas, Pasar & Periode (100% Data Riil Database — Ketat Sesuai Filter) */}
+            <div style={{ background: '#ffffff', padding: '18px 24px', borderRadius: '12px', border: '1px solid #e2e8f0', marginBottom: '20px', display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '4px' }}>Komoditas (Sinkron Master Admin)</label>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '4px' }}>Komoditas &amp; Satuan (Master Admin)</label>
                 <select
                   value={komoditasTren}
                   onChange={(e) => setKomoditasTren(e.target.value)}
@@ -6880,8 +6894,8 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                           {grup.items.map((item) => (
                             <option key={item.nama} value={item.nama}>
                               {item.punyaDataHarga
-                                ? `${item.nama} (${item.jumlahPasar} pasar)`
-                                : `${item.nama} — Belum ada data harga`}
+                                ? `${item.nama} (${formatSatuanTampil(item.satuan)}) — ${item.jumlahPasar} pasar`
+                                : `${item.nama} (${formatSatuanTampil(item.satuan)}) — Belum ada harga`}
                             </option>
                           ))}
                         </optgroup>
@@ -6890,7 +6904,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                         <optgroup label="📂 Arsip (Di Luar Master Admin)">
                           {pilihanKomoditasKadis.arsipDiLuarMaster.map((item) => (
                             <option key={item.nama} value={item.nama}>
-                              {item.nama} ({item.jumlahPasar} pasar)
+                              {item.nama} ({formatSatuanTampil(item.satuan)}) — {item.jumlahPasar} pasar
                             </option>
                           ))}
                         </optgroup>
@@ -6910,8 +6924,8 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                   <option value="Semua">Semua Pasar</option>
                   {Array.from(new Set([
                     ...daftarPasar,
-                    ...daftarHarga.map(i => i.nama_pasar).filter(Boolean)
-                  ])).sort((a, b) => a.localeCompare(b, 'id-ID')).map(p => (
+                    ...daftarHarga.filter((i) => String(i?.status || '').toLowerCase() === 'terbit').map((i) => i.nama_pasar).filter(Boolean)
+                  ])).sort((a, b) => a.localeCompare(b, 'id-ID')).map((p) => (
                     <option key={p} value={p}>{p}</option>
                   ))}
                 </select>
@@ -6919,10 +6933,11 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '4px' }}>Rentang Waktu</label>
-                <div style={{ display: 'flex', gap: '6px' }}>
-                  {['7hari', '30hari', '3bulan'].map(p => (
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  {['7hari', '30hari', '3bulan'].map((p) => (
                     <button
                       key={p}
+                      type="button"
                       onClick={() => setPeriodeTren(p)}
                       style={{
                         padding: '8px 14px',
@@ -6935,14 +6950,25 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                         fontSize: '0.82rem'
                       }}
                     >
-                      {p === '7hari' ? '7 Hari Terakhir' : p === '30hari' ? '30 Hari Terakhir' : '3 Bulan'}
+                      {p === '7hari' ? '7 Hari Terakhir' : p === '30hari' ? '30 Hari Terakhir' : '3 Bulan Terakhir'}
                     </button>
                   ))}
                 </div>
               </div>
+
+              {dataTren && (
+                <div style={{ marginLeft: 'auto', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <span style={{ background: '#fef2f2', color: '#8b1e1e', border: '1px solid #fecaca', padding: '5px 10px', borderRadius: '999px', fontSize: '0.76rem', fontWeight: 800 }}>
+                    ⚖️ Satuan: {formatSatuanTampil(dataTren.satuan)}
+                  </span>
+                  <span style={{ background: '#f8fafc', color: '#334155', border: '1px solid #cbd5e1', padding: '5px 10px', borderRadius: '999px', fontSize: '0.76rem', fontWeight: 700 }}>
+                    📅 {dataTren.labelRentangTanggal}
+                  </span>
+                </div>
+              )}
             </div>
 
-            {/* Metrik & Grafik Tren 100% Riil dari Tabel riwayat_harga_pangan */}
+            {/* Metrik & Grafik Tren 100% Riil & Ketat Sesuai Filter */}
             {sedangMuatTren ? (
               <div style={{ background: '#ffffff', padding: '32px', borderRadius: '12px', border: '1px solid #e2e8f0', textAlign: 'center', color: '#64748b' }}>
                 ⏳ Memuat data riwayat fluktuasi harga dari basis data...
@@ -6950,38 +6976,61 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
             ) : !dataTren || !dataTren.adaData ? (
               <div style={{ background: '#ffffff', padding: '32px', borderRadius: '12px', border: '1px dashed #cbd5e1', textAlign: 'center', color: '#64748b' }}>
                 <div style={{ fontSize: '1.8rem', marginBottom: '8px' }}>📉</div>
-                <strong style={{ color: '#1e293b', display: 'block', marginBottom: '4px' }}>
-                  Belum Ada Data Harga / Riwayat untuk Pilihan Ini
+                <strong style={{ color: '#1e293b', display: 'block', marginBottom: '6px' }}>
+                  Belum Ada Data Harga Resmi pada Filter Ini
                 </strong>
-                <span style={{ fontSize: '0.84rem' }}>
-                  Grafik menampilkan 100% catatan harga resmi dari basis data (tanpa data buatan). Pilih komoditas/pasar lain atau tunggu penetapan harga dari bidang terkait.
+                <span style={{ fontSize: '0.84rem', display: 'block', maxWidth: '580px', margin: '0 auto 12px auto', lineHeight: 1.55 }}>
+                  Tidak ditemukan catatan resmi untuk <strong>{komoditasTren || 'komoditas ini'}</strong> ({formatSatuanTampil(dataTren?.satuan)}) pada <strong>{pasarTren === 'Semua' ? 'Semua Pasar' : pasarTren}</strong> dalam rentang <strong>{dataTren?.labelPeriode || periodeTren}</strong> ({dataTren?.labelRentangTanggal || '-'}). Sistem hanya menampilkan data yang benar-benar masuk periode filter (tanpa data di luar periode).
                 </span>
+                <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  {periodeTren !== '30hari' && (
+                    <button type="button" className="kabid-btn-outline" onClick={() => setPeriodeTren('30hari')}>
+                      📅 Coba 30 Hari Terakhir
+                    </button>
+                  )}
+                  {periodeTren !== '3bulan' && (
+                    <button type="button" className="kabid-btn-outline" onClick={() => setPeriodeTren('3bulan')}>
+                      📆 Coba 3 Bulan Terakhir
+                    </button>
+                  )}
+                  {pasarTren !== 'Semua' && (
+                    <button type="button" className="kabid-btn-outline" onClick={() => setPasarTren('Semua')}>
+                      🏪 Tampilkan Semua Pasar
+                    </button>
+                  )}
+                </div>
               </div>
             ) : (
               <>
-                <div className="dashboard-stat-cards-grid" style={{ marginBottom: '24px' }}>
+                <div className="dashboard-stat-cards-grid" style={{ marginBottom: '16px' }}>
                   <div className="stat-card-white">
-                    <div className="stat-title-label">Harga Terkini</div>
+                    <div className="stat-title-label">Harga Terkini (/{formatSatuanTampil(dataTren.satuan)})</div>
                     <div className="stat-number-big" style={{ color: '#8b1e1e' }}>{formatRupiah(dataTren.hargaTerkini)}</div>
-                    <div className="stat-caption-sub">acuan terbaru tercatat</div>
-                  </div>
-
-                  <div className="stat-card-white">
-                    <div className="stat-title-label">Rata-rata Harga</div>
-                    <div className="stat-number-big">{formatRupiah(dataTren.rataRata)}</div>
-                    <div className="stat-caption-sub">dari {dataTren.titikData.length} catatan riil</div>
-                  </div>
-
-                  <div className="stat-card-white">
-                    <div className="stat-title-label">Rentang Fluktuasi</div>
-                    <div className="stat-number-big" style={{ fontSize: '1.25rem', marginTop: '6px' }}>
-                      {formatRupiah(dataTren.hargaTerendah)} - {formatRupiah(dataTren.hargaTertinggi)}
+                    <div className="stat-caption-sub">
+                      {dataTren.titikTerkini ? `${dataTren.titikTerkini.tanggal} · ${dataTren.titikTerkini.pasar}` : 'catatan terbaru pada periode'}
                     </div>
-                    <div className="stat-caption-sub">titik terendah s/d tertinggi</div>
                   </div>
 
                   <div className="stat-card-white">
-                    <div className="stat-title-label">Status Tren</div>
+                    <div className="stat-title-label">Rata-rata ({dataTren.labelPeriode})</div>
+                    <div className="stat-number-big">{formatRupiah(dataTren.rataRata)}</div>
+                    <div className="stat-caption-sub">
+                      per {formatSatuanTampil(dataTren.satuan)} · dari {dataTren.titikData.length} titik ({dataTren.labelRentangTanggal})
+                    </div>
+                  </div>
+
+                  <div className="stat-card-white">
+                    <div className="stat-title-label">Rentang Fluktuasi (/{formatSatuanTampil(dataTren.satuan)})</div>
+                    <div className="stat-number-big" style={{ fontSize: '1.18rem', marginTop: '6px' }}>
+                      {formatRupiah(dataTren.hargaTerendah)} – {formatRupiah(dataTren.hargaTertinggi)}
+                    </div>
+                    <div className="stat-caption-sub">
+                      Min {dataTren.titikTerendah?.tanggal || '-'} · Maks {dataTren.titikTertinggi?.tanggal || '-'} · Rentang {formatRupiah(dataTren.selisihFluktuasi || 0)} ({dataTren.persenFluktuasi || 0}%)
+                    </div>
+                  </div>
+
+                  <div className="stat-card-white">
+                    <div className="stat-title-label">Status Tren ({dataTren.labelPeriode})</div>
                     <div className="stat-number-big" style={{
                       color: dataTren.statusTren === 'Naik' ? '#dc2626' : dataTren.statusTren === 'Turun' ? '#166534' : '#2563eb',
                       fontSize: '1.4rem'
@@ -6989,44 +7038,77 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                       {dataTren.statusTren === 'Naik' ? '▲ Naik' : dataTren.statusTren === 'Turun' ? '▼ Turun' : '▬ Stabil'}
                     </div>
                     <div className="stat-caption-sub">
-                      selisih {dataTren.selisih > 0 ? '+' : ''}{formatRupiah(dataTren.selisih)} ({dataTren.persentase}%)
+                      {dataTren.selisih > 0 ? '+' : ''}{formatRupiah(dataTren.selisih)} ({dataTren.persentase}%) vs awal {dataTren.titikAwal?.tanggal || '-'}
                     </div>
                   </div>
                 </div>
 
-                {/* Visualisasi Grafik Tren Interaktif (100% Data Riil) */}
+                {/* // Modul: Kartu Transparansi Sumber Data & Rumus Perhitungan (Menjawab Asal Harga Terkini, Rata-rata, & Fluktuasi) */}
+                {dataTren.penjelasan && (
+                  <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '10px', padding: '14px 18px', marginBottom: '18px', fontSize: '0.8rem', color: '#334155', lineHeight: 1.55 }}>
+                    <div style={{ fontWeight: 800, color: '#0f172a', marginBottom: '6px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                      <span>ℹ️ Sumber Data &amp; Dasar Perhitungan Metrik ({dataTren.namaKomoditas} · Satuan {formatSatuanTampil(dataTren.satuan)})</span>
+                      <button
+                        type="button"
+                        className="staf-link-btn"
+                        style={{ fontSize: '0.78rem' }}
+                        onClick={() => {
+                          aturHal('kadis-tren-log', 1);
+                          setModalRiwayatTrenKadis(true);
+                        }}
+                      >
+                        📋 Buka Tabel Rincian Riwayat →
+                      </button>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '6px 18px' }}>
+                      <div><strong>• Sumber Data:</strong> {dataTren.penjelasan.sumberData}</div>
+                      <div><strong>• Harga Terkini:</strong> {dataTren.penjelasan.hargaTerkini}</div>
+                      <div><strong>• Nilai Rata-rata:</strong> {dataTren.penjelasan.rataRata}</div>
+                      <div><strong>• Fluktuasi &amp; Tren:</strong> {dataTren.penjelasan.fluktuasi} {dataTren.penjelasan.statusTren}</div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Visualisasi Grafik Tren Interaktif (100% Data Riil Sesuai Filter — Tanpa Tabel Waktu Tercatat di Halaman Utama) */}
                 <div style={{ background: '#ffffff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0', width: '100%', maxWidth: '100%', boxSizing: 'border-box', overflow: 'hidden' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
-                    <h3 style={{ margin: 0, color: '#1e293b', fontSize: '1.05rem' }}>
-                      Pergerakan Harga Komoditas: {dataTren.namaKomoditas} {dataTren.pasar !== 'Semua' ? `(${dataTren.pasar})` : '(Semua Pasar)'}
-                    </h3>
-                    <span style={{
-                      fontSize: '0.75rem',
-                      color: dataTren.sumber === 'riwayat' ? '#166534' : '#92400e',
-                      background: dataTren.sumber === 'riwayat' ? '#dcfce7' : '#fef3c7',
-                      padding: '4px 10px',
-                      borderRadius: '6px',
-                      fontWeight: 700
-                    }}>
-                      {dataTren.sumber === 'riwayat'
-                        ? `📊 Riwayat Perubahan Harga Resmi (${dataTren.jumlahCatatan} catatan)`
-                        : `📌 Harga Acuan Terkini (${dataTren.jumlahCatatan} pasar)`}
-                    </span>
+                    <div>
+                      <h3 style={{ margin: 0, color: '#1e293b', fontSize: '1.05rem' }}>
+                        Pergerakan Harga Komoditas: {dataTren.namaKomoditas} ({formatSatuanTampil(dataTren.satuan)}) — {dataTren.pasar !== 'Semua' ? dataTren.pasar : 'Semua Pasar'}
+                      </h3>
+                      <div style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '3px' }}>
+                        Periode aktif: <strong>{dataTren.labelPeriode}</strong> ({dataTren.labelRentangTanggal}) · Satuan resmi: <strong>{formatSatuanTampil(dataTren.satuan)}</strong>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                      <span style={{
+                        fontSize: '0.75rem',
+                        color: dataTren.sumber === 'riwayat' ? '#166534' : '#92400e',
+                        background: dataTren.sumber === 'riwayat' ? '#dcfce7' : '#fef3c7',
+                        padding: '4px 10px',
+                        borderRadius: '6px',
+                        fontWeight: 700
+                      }}>
+                        {dataTren.sumber === 'riwayat'
+                          ? `📊 Riwayat Perubahan Resmi (${dataTren.jumlahCatatan} catatan)`
+                          : `📌 Harga Terbit Periode Ini (${dataTren.jumlahCatatan} pasar)`}
+                      </span>
+                    </div>
                   </div>
 
                   {dataTren.titikData.length === 1 && (
                     <div style={{ fontSize: '0.8rem', color: '#475569', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '8px 12px', marginBottom: '12px' }}>
-                      ℹ️ Baru terdapat <strong>1 catatan harga resmi</strong> pada rentang waktu ini. Titik tren fluktuasi akan bertambah otomatis setiap kali terjadi pembaruan harga terbit oleh Kepala Bidang.
+                      ℹ️ Baru terdapat <strong>1 titik harga resmi</strong> pada rentang <strong>{dataTren.labelPeriode}</strong> ({dataTren.labelRentangTanggal}). Garis tren akan bertambah otomatis setiap kali terjadi pembaruan harga terbit oleh Kepala Bidang.
                     </div>
                   )}
 
                   {(() => {
                     const pts = dataTren.titikData;
-                    const W = Math.max(560, pts.length * 64);
-                    const H = 240;
-                    const padL = 72;
+                    const W = Math.max(580, pts.length * 64);
+                    const H = 250;
+                    const padL = 78;
                     const padR = 24;
-                    const padT = 24;
+                    const padT = 30;
                     const padB = 42;
                     const plotW = W - padL - padR;
                     const plotH = H - padT - padB;
@@ -7038,11 +7120,11 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                       x: pts.length === 1 ? padL + plotW / 2 : padL + (i / (pts.length - 1)) * plotW,
                       y: pts.length === 1 ? padT + plotH / 2 : padT + plotH - ((t.harga - minH) / range) * plotH
                     }));
-                    const polylinePoints = coords.map(c => `${c.x},${c.y}`).join(' ');
+                    const polylinePoints = coords.map((c) => `${c.x},${c.y}`).join(' ');
                     const areaPoints = coords.length >= 2
                       ? `${coords[0].x},${padT + plotH} ${polylinePoints} ${coords[coords.length - 1].x},${padT + plotH}`
                       : '';
-                    const yTicks = [0, 0.25, 0.5, 0.75, 1].map(r => ({
+                    const yTicks = [0, 0.25, 0.5, 0.75, 1].map((r) => ({
                       y: padT + plotH - r * plotH,
                       val: Math.round(minH + r * (maxH === minH ? 0 : range))
                     }));
@@ -7050,7 +7132,10 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
 
                     return (
                       <div style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '6px' }}>
-                        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', minWidth: `${W}px`, height: '240px', background: '#f8fafc', borderRadius: '8px', display: 'block' }}>
+                        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', minWidth: `${W}px`, height: '250px', background: '#f8fafc', borderRadius: '8px', display: 'block' }}>
+                          <text x={padL - 8} y={14} textAnchor="end" fontSize="9.5" fill="#8b1e1e" fontWeight="700">
+                            {`Rp / ${formatSatuanTampil(dataTren.satuan)}`}
+                          </text>
                           {yTicks.map((tk, i) => (
                             <g key={i}>
                               <line x1={padL} y1={tk.y} x2={W - padR} y2={tk.y} stroke={i === 0 ? '#cbd5e1' : '#e2e8f0'} strokeWidth="1" />
@@ -7077,7 +7162,7 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                             return (
                               <g key={idx}>
                                 <circle cx={c.x} cy={c.y} r="5" fill="#8b1e1e" stroke="#ffffff" strokeWidth="2">
-                                  <title>{`${c.tanggalLengkap} · ${c.pasar}: ${formatRupiah(c.harga)}`}</title>
+                                  <title>{`${c.tanggalLengkap} · ${c.pasar}: ${formatRupiah(c.harga)} / ${formatSatuanTampil(dataTren.satuan)}`}</title>
                                 </circle>
                                 {showLbl && (
                                   <>
@@ -7096,41 +7181,87 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                       </div>
                     );
                   })()}
-                  <div style={{ fontSize: '0.72rem', color: '#94a3b8', textAlign: 'right', marginTop: '6px' }}>
-                    💡 Arahkan kursor pada titik grafik untuk melihat detail waktu &amp; pasar. Geser ke samping jika grafik lebar.
-                  </div>
-
-                  {/* Tabel Rincian Catatan Riwayat Riil */}
-                  <div style={{ marginTop: '18px', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem', minWidth: '520px' }}>
-                      <thead>
-                        <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left' }}>
-                          <th style={{ padding: '8px 10px' }}>Waktu Tercatat</th>
-                          <th style={{ padding: '8px 10px' }}>Pasar</th>
-                          <th style={{ padding: '8px 10px' }}>Harga Tercatat</th>
-                          <th style={{ padding: '8px 10px' }}>Perubahan</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {paginasiAdminService.paginasi([...dataTren.titikData].reverse(), ambilHal('kadis-tren-log'), 10).items.map((t, i) => (
-                          <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                            <td style={{ padding: '8px 10px', color: '#475569' }}>{t.tanggalLengkap}</td>
-                            <td style={{ padding: '8px 10px', fontWeight: 600 }}>{t.pasar}</td>
-                            <td style={{ padding: '8px 10px', fontWeight: 800, color: '#8b1e1e' }}>{formatRupiah(t.harga)}</td>
-                            <td style={{ padding: '8px 10px', fontWeight: 700, color: t.selisih > 0 ? '#dc2626' : t.selisih < 0 ? '#166534' : '#64748b' }}>
-                              {t.selisih > 0 ? `▲ +${formatRupiah(t.selisih)}` : t.selisih < 0 ? `▼ ${formatRupiah(t.selisih)}` : '▬ Tetap / Baru'}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    <BarPaginasiRingkas
-                      hasilPaginasi={paginasiAdminService.paginasi([...dataTren.titikData].reverse(), ambilHal('kadis-tren-log'), 10)}
-                      onGantiHalaman={(h) => aturHal('kadis-tren-log', h)}
-                      labelSatuan="catatan tren"
-                    />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginTop: '10px' }}>
+                    <span style={{ fontSize: '0.73rem', color: '#64748b' }}>
+                      💡 Arahkan kursor pada titik grafik untuk melihat detail waktu, pasar, &amp; harga per {formatSatuanTampil(dataTren.satuan)}.
+                    </span>
+                    <button
+                      type="button"
+                      className="kabid-btn-outline"
+                      onClick={() => {
+                        aturHal('kadis-tren-log', 1);
+                        setModalRiwayatTrenKadis(true);
+                      }}
+                    >
+                      📋 Lihat Rincian Riwayat ({dataTren.titikData.length} titik)
+                    </button>
                   </div>
                 </div>
+
+                {/* // Modul: Modal Rincian Riwayat Waktu Tercatat Kadis (Dipisahkan dari Tampilan Utama Grafik) */}
+                {modalRiwayatTrenKadis && (
+                  <div
+                    className="modal-overlay-dark"
+                    style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', zIndex: 10050, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}
+                    onClick={() => setModalRiwayatTrenKadis(false)}
+                  >
+                    <div
+                      style={{ background: '#ffffff', borderRadius: '14px', width: '100%', maxWidth: '860px', maxHeight: '86vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 24px 60px rgba(15, 23, 42, 0.35)' }}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', background: '#f8fafc' }}>
+                        <div>
+                          <h3 style={{ margin: 0, fontSize: '1.02rem', color: '#0f172a' }}>
+                            📋 Rincian Riwayat Harga: {dataTren.namaKomoditas} ({formatSatuanTampil(dataTren.satuan)})
+                          </h3>
+                          <p style={{ margin: '4px 0 0 0', fontSize: '0.78rem', color: '#64748b' }}>
+                            {dataTren.pasar === 'Semua' ? 'Semua Pasar' : dataTren.pasar} · Periode: {dataTren.labelPeriode} ({dataTren.labelRentangTanggal})
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setModalRiwayatTrenKadis(false)}
+                          style={{ border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', borderRadius: '8px', padding: '6px 12px', fontWeight: 700, cursor: 'pointer', fontSize: '0.82rem' }}
+                        >
+                          ✕ Tutup
+                        </button>
+                      </div>
+                      <div style={{ padding: '16px 20px', overflowY: 'auto', flex: 1 }}>
+                        <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem', minWidth: '580px' }}>
+                            <thead>
+                              <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left' }}>
+                                <th style={{ padding: '8px 10px' }}>Waktu Tercatat</th>
+                                <th style={{ padding: '8px 10px' }}>Pasar</th>
+                                <th style={{ padding: '8px 10px' }}>Harga Tercatat (/{formatSatuanTampil(dataTren.satuan)})</th>
+                                <th style={{ padding: '8px 10px' }}>Perubahan</th>
+                                <th style={{ padding: '8px 10px' }}>Keterangan</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {paginasiAdminService.paginasi([...dataTren.titikData].reverse(), ambilHal('kadis-tren-log'), 10).items.map((t, i) => (
+                                <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                  <td style={{ padding: '8px 10px', color: '#475569' }}>{t.tanggalLengkap}</td>
+                                  <td style={{ padding: '8px 10px', fontWeight: 600 }}>{t.pasar}</td>
+                                  <td style={{ padding: '8px 10px', fontWeight: 800, color: '#8b1e1e' }}>{formatRupiah(t.harga)} / {formatSatuanTampil(dataTren.satuan)}</td>
+                                  <td style={{ padding: '8px 10px', fontWeight: 700, color: t.selisih > 0 ? '#dc2626' : t.selisih < 0 ? '#166534' : '#64748b' }}>
+                                    {t.selisih > 0 ? `▲ +${formatRupiah(t.selisih)}` : t.selisih < 0 ? `▼ ${formatRupiah(t.selisih)}` : '▬ Tetap / Awal'}
+                                  </td>
+                                  <td style={{ padding: '8px 10px', color: '#64748b', fontSize: '0.76rem' }}>{t.keterangan || '-'}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                        <BarPaginasiRingkas
+                          hasilPaginasi={paginasiAdminService.paginasi([...dataTren.titikData].reverse(), ambilHal('kadis-tren-log'), 10)}
+                          onGantiHalaman={(h) => aturHal('kadis-tren-log', h)}
+                          labelSatuan="catatan tren"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
               </>
             )}
           </div>

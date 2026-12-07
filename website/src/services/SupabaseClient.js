@@ -121,21 +121,24 @@ class SupabaseRestClient {
   }
 
   // --- RIWAYAT HARGA PANGAN & METRIK PUBLIK (DATA RIIL DB) ---
-  async getRiwayatHarga({ namaKomoditas = '', rentangHari = 30, batas = 500 } = {}) {
-    const params = ['order=dicatat_pada.asc'];
+  async getRiwayatHarga({ namaKomoditas = '', rentangHari = 30, batas = 2000 } = {}) {
+    const params = ['order=dicatat_pada.desc'];
     if (namaKomoditas && namaKomoditas.trim() !== '') {
       params.push(`nama_komoditas=ilike.${encodeURIComponent(namaKomoditas.trim())}`);
     }
     const hariAngka = Number(rentangHari);
     if (hariAngka > 0) {
-      const batasTanggal = new Date();
-      batasTanggal.setDate(batasTanggal.getDate() - hariAngka);
-      params.push(`dicatat_pada=gte.${encodeURIComponent(batasTanggal.toISOString())}`);
+      // Batas awal kalender WITA (hari ini WITA mundur rentangHari - 1 hari pukul 00:00 WITA)
+      const hariIniWitaISO = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Makassar' });
+      const awalHariIniWita = new Date(`${hariIniWitaISO}T00:00:00+08:00`);
+      const batasMulai = new Date(awalHariIniWita.getTime() - Math.max(0, hariAngka - 1) * 86400000);
+      params.push(`dicatat_pada=gte.${encodeURIComponent(batasMulai.toISOString())}`);
     }
     if (batas > 0) {
       params.push(`limit=${Number(batas)}`);
     }
-    return this.request(`riwayat_harga_pangan?${params.join('&')}`);
+    const hasil = await this.request(`riwayat_harga_pangan?${params.join('&')}`);
+    return Array.isArray(hasil) ? [...hasil].reverse() : hasil;
   }
 
   async getRiwayatHargaTerbaru(batas = 400) {

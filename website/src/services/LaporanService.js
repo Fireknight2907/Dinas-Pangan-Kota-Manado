@@ -25,6 +25,109 @@ class LaporanService {
         return 30;
     }
 
+    // // Modul: Perhitungan Rentang Kalender WITA & Parser Tanggal Harga Pangan (OOP - Website)
+    hitungRentangPeriodeWITA(periode = '7hari') {
+        const rentangHari = this.konversiPeriodeKeHari(periode);
+        const labelPeriode = periode === '7hari'
+            ? '7 Hari Terakhir'
+            : periode === '30hari'
+                ? '30 Hari Terakhir'
+                : '3 Bulan Terakhir';
+
+        const skrg = new Date();
+        const tanggalAkhirISO = skrg.toLocaleDateString('sv-SE', { timeZone: 'Asia/Makassar' });
+        const awalHariIniWita = new Date(`${tanggalAkhirISO}T00:00:00+08:00`);
+        const batasMulai = new Date(awalHariIniWita.getTime() - Math.max(0, rentangHari - 1) * 86400000);
+        const tanggalMulaiISO = batasMulai.toLocaleDateString('sv-SE', { timeZone: 'Asia/Makassar' });
+        const batasAkhir = new Date(`${tanggalAkhirISO}T23:59:59.999+08:00`);
+
+        const fmtID = (iso) => {
+            const dt = new Date(`${iso}T12:00:00+08:00`);
+            return Number.isNaN(dt.getTime())
+                ? iso
+                : dt.toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', day: 'numeric', month: 'short', year: 'numeric' });
+        };
+
+        return {
+            rentangHari,
+            labelPeriode,
+            tanggalMulaiISO,
+            tanggalAkhirISO,
+            batasMulaiMs: batasMulai.getTime(),
+            batasAkhirMs: batasAkhir.getTime(),
+            labelRentangTanggal: `${fmtID(tanggalMulaiISO)} – ${fmtID(tanggalAkhirISO)}`
+        };
+    }
+
+    ekstrakTanggalIsoHarga(item) {
+        const bulanMap = {
+            januari: '01', jan: '01',
+            februari: '02', feb: '02',
+            maret: '03', mar: '03',
+            april: '04', apr: '04',
+            mei: '05',
+            juni: '06', jun: '06',
+            juli: '07', jul: '07',
+            agustus: '08', agu: '08', agt: '08',
+            september: '09', sep: '09',
+            oktober: '10', okt: '10',
+            november: '11', nov: '11',
+            desember: '12', des: '12'
+        };
+
+        const kandidat = [item?.tanggal_penetapan, item?.diperbarui_pada, item?.dibuat_pada];
+        for (const mentah of kandidat) {
+            if (!mentah) continue;
+            const teks = String(mentah).trim();
+            if (!teks) continue;
+
+            const cocokIso = teks.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (cocokIso) {
+                if (teks.includes('T')) {
+                    const d = new Date(teks);
+                    if (!Number.isNaN(d.getTime())) {
+                        return d.toLocaleDateString('sv-SE', { timeZone: 'Asia/Makassar' });
+                    }
+                }
+                return `${cocokIso[1]}-${cocokIso[2]}-${cocokIso[3]}`;
+            }
+
+            const cocokId = teks.match(/(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/);
+            if (cocokId) {
+                const mm = bulanMap[cocokId[2].toLowerCase()];
+                if (mm) {
+                    const dd = String(Number(cocokId[1])).padStart(2, '0');
+                    return `${cocokId[3]}-${mm}-${dd}`;
+                }
+            }
+
+            const d = new Date(teks);
+            if (!Number.isNaN(d.getTime())) {
+                return d.toLocaleDateString('sv-SE', { timeZone: 'Asia/Makassar' });
+            }
+        }
+        return '';
+    }
+
+    tentukanSatuanKomoditas(namaKomoditas = '', riwayatKronologis = [], dataHargaKoleksi = [], daftarMasterKomoditas = []) {
+        const target = String(namaKomoditas || '').toLowerCase().trim();
+        for (let i = riwayatKronologis.length - 1; i >= 0; i--) {
+            const s = String(riwayatKronologis[i]?.satuan || '').trim();
+            if (s) return analisisHargaService.normalisasiSatuan(s);
+        }
+        const dariHarga = (Array.isArray(dataHargaKoleksi) ? dataHargaKoleksi : []).find(
+            (h) => String(h?.nama_komoditas || '').toLowerCase().trim() === target && String(h?.satuan || '').trim()
+        );
+        if (dariHarga?.satuan) return analisisHargaService.normalisasiSatuan(dariHarga.satuan);
+
+        const dariMaster = (Array.isArray(daftarMasterKomoditas) ? daftarMasterKomoditas : []).find(
+            (m) => String(m?.nama_komoditas || '').toLowerCase().trim() === target && String(m?.satuan_bawaan || '').trim()
+        );
+        if (dariMaster?.satuan_bawaan) return analisisHargaService.normalisasiSatuan(dariMaster.satuan_bawaan);
+
+        return '1 KG';
+    }
+
     formatLabelTanggalTitik(isoString, tampilkanJam = false) {
         if (!isoString) return '-';
         const d = new Date(isoString);
@@ -126,48 +229,77 @@ class LaporanService {
         };
     }
 
-    // 1. Data Tren Fluktuasi Harga Komoditas Kadis — 100% RIIL dari tabel riwayat_harga_pangan Supabase
-    async ambilDataTrenKomoditas(namaKomoditas = '', periode = '7hari', namaPasar = 'Semua', dataHargaKoleksi = []) {
+    // 1. Data Tren Fluktuasi Harga Komoditas Kadis — 100% RIIL & Ketat Sesuai Filter (Komoditas, Pasar, Periode WITA)
+    async ambilDataTrenKomoditas(
+        namaKomoditas = '',
+        periode = '7hari',
+        namaPasar = 'Semua',
+        dataHargaKoleksi = [],
+        daftarMasterKomoditas = []
+    ) {
         const namaBersih = String(namaKomoditas || '').trim();
         const pasarBersih = String(namaPasar || 'Semua').trim() || 'Semua';
+        const infoPeriode = this.hitungRentangPeriodeWITA(periode);
+        const satuanDefault = this.tentukanSatuanKomoditas(namaBersih, [], dataHargaKoleksi, daftarMasterKomoditas);
 
         const hasilKosong = {
             adaData: false,
             sumber: 'kosong',
             jumlahCatatan: 0,
             namaKomoditas: namaBersih,
+            satuan: satuanDefault,
             periode,
+            labelPeriode: infoPeriode.labelPeriode,
+            labelRentangTanggal: infoPeriode.labelRentangTanggal,
             pasar: pasarBersih,
             hargaTerkini: 0,
             hargaAwal: 0,
             hargaTertinggi: 0,
             hargaTerendah: 0,
             rataRata: 0,
+            totalPenjumlahanHarga: 0,
             selisih: 0,
             persentase: 0,
+            selisihFluktuasi: 0,
+            persenFluktuasi: 0,
             statusTren: 'Stabil',
+            titikAwal: null,
+            titikTerkini: null,
+            titikTertinggi: null,
+            titikTerendah: null,
+            penjelasan: null,
             titikData: []
         };
 
         if (!namaBersih) return hasilKosong;
 
-        const rentangHari = this.konversiPeriodeKeHari(periode);
         const pasarTerpilih = pasarBersih !== 'Semua' ? [pasarBersih] : [];
 
         let riwayatKronologis = [];
         try {
             const hasilRiwayat = await riwayatHargaService.ambilRiwayatKomoditas(namaBersih, {
                 pasarTerpilih,
-                rentangHari
+                rentangHari: infoPeriode.rentangHari
             });
             if (Array.isArray(hasilRiwayat?.riwayatKronologis)) {
-                riwayatKronologis = hasilRiwayat.riwayatKronologis;
+                riwayatKronologis = hasilRiwayat.riwayatKronologis.filter((r) => {
+                    const waktuMs = new Date(r.dicatat_pada || 0).getTime();
+                    if (Number.isNaN(waktuMs)) return false;
+                    return waktuMs >= infoPeriode.batasMulaiMs && waktuMs <= infoPeriode.batasAkhirMs;
+                });
             }
         } catch (err) {
             console.warn('Gagal memuat riwayat_harga_pangan untuk grafik Kadis:', err?.message);
         }
 
-        // A. Prioritas Utama: Data historis riil dari tabel riwayat_harga_pangan
+        const satuanKomoditas = this.tentukanSatuanKomoditas(
+            namaBersih,
+            riwayatKronologis,
+            dataHargaKoleksi,
+            daftarMasterKomoditas
+        );
+
+        // A. Prioritas Utama: Data historis riil dari tabel riwayat_harga_pangan pada periode terpilih (tanpa pemotongan slice)
         if (riwayatKronologis.length > 0) {
             let titikData = [];
             if (pasarBersih === 'Semua') {
@@ -184,63 +316,76 @@ class LaporanService {
                         });
                     }
                     const bucket = perHari.get(kunciHari);
-                    const kunciPasar = String(r.nama_pasar || 'Pasar').trim().toLowerCase();
-                    bucket.hargaPerPasar.set(kunciPasar, Number(r.harga_baru) || 0);
+                    const namaPasarItem = String(r.nama_pasar || 'Pasar').trim();
+                    bucket.hargaPerPasar.set(namaPasarItem.toLowerCase(), {
+                        nama: namaPasarItem,
+                        harga: Number(r.harga_baru) || 0
+                    });
                 });
 
-                const daftarHariTerurut = Array.from(perHari.entries())
-                    .sort((a, b) => a[0].localeCompare(b[0]))
-                    .slice(-30);
+                const daftarHariTerurut = Array.from(perHari.entries()).sort((a, b) => a[0].localeCompare(b[0]));
 
                 let hargaSebelumnya = null;
                 titikData = daftarHariTerurut.map(([, b], idx) => {
-                    const nilaiPasar = Array.from(b.hargaPerPasar.values()).filter((v) => v > 0);
-                    const rataHari = nilaiPasar.length > 0
-                        ? Math.round(nilaiPasar.reduce((acc, v) => acc + v, 0) / nilaiPasar.length)
+                    const entriValid = Array.from(b.hargaPerPasar.values()).filter((e) => e.harga > 0);
+                    const rataHari = entriValid.length > 0
+                        ? Math.round(entriValid.reduce((acc, e) => acc + e.harga, 0) / entriValid.length)
                         : 0;
                     const hargaLama = idx > 0 && hargaSebelumnya !== null ? hargaSebelumnya : null;
                     const selisihHari = hargaLama !== null ? rataHari - hargaLama : 0;
                     hargaSebelumnya = rataHari;
-                    const jmlPasar = b.hargaPerPasar.size || 1;
+                    const jmlPasar = entriValid.length || 1;
+                    const daftarNamaPasar = entriValid.map((e) => e.nama);
                     return {
                         tanggal: b.label,
                         tanggalLengkap: `${b.label} (Rata-rata ${jmlPasar} pasar)`,
                         harga: rataHari,
                         hargaLama,
                         selisih: selisihHari,
-                        pasar: `Rata-rata (${jmlPasar} pasar)`,
+                        pasar: jmlPasar === 1 ? daftarNamaPasar[0] : `Rata-rata ${jmlPasar} pasar (${daftarNamaPasar.slice(0, 3).join(', ')}${jmlPasar > 3 ? ', dll.' : ''})`,
                         keterangan: idx === 0
                             ? 'Titik awal periode pantauan'
                             : selisihHari > 0
-                                ? 'Rata-rata kota naik dibanding hari sebelumnya'
+                                ? 'Rata-rata kota naik dibanding titik sebelumnya'
                                 : selisihHari < 0
-                                    ? 'Rata-rata kota turun dibanding hari sebelumnya'
+                                    ? 'Rata-rata kota turun dibanding titik sebelumnya'
                                     : 'Rata-rata kota stabil'
                     };
                 });
             } else {
-                const potongan = riwayatKronologis.slice(-30);
-                const hariUnik = new Set(potongan.map(r => this.formatLabelTanggalTitik(r.dicatat_pada, false)));
-                const pakaiJam = potongan.length > 1 && hariUnik.size < potongan.length;
+                const hariUnik = new Set(riwayatKronologis.map((r) => this.formatLabelTanggalTitik(r.dicatat_pada, false)));
+                const pakaiJam = riwayatKronologis.length > 1 && hariUnik.size < riwayatKronologis.length;
 
-                titikData = potongan.map((r) => ({
-                    tanggal: this.formatLabelTanggalTitik(r.dicatat_pada, pakaiJam),
-                    tanggalLengkap: r.dicatat_pada
-                        ? new Date(r.dicatat_pada).toLocaleString('id-ID', {
-                            day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
-                        })
-                        : '-',
-                    harga: Number(r.harga_baru) || 0,
-                    hargaLama: r.harga_lama !== null && r.harga_lama !== undefined ? Number(r.harga_lama) : null,
-                    selisih: Number(r.selisih) || 0,
-                    pasar: r.nama_pasar || '-',
-                    keterangan: r.keterangan || ''
-                }));
+                titikData = riwayatKronologis.map((r, idx) => {
+                    const hargaBaru = Number(r.harga_baru) || 0;
+                    const hargaSebelumnya = idx > 0
+                        ? Number(riwayatKronologis[idx - 1].harga_baru) || 0
+                        : (r.harga_lama !== null && r.harga_lama !== undefined ? Number(r.harga_lama) : null);
+                    const selisihHitung = idx > 0 && hargaSebelumnya !== null
+                        ? hargaBaru - hargaSebelumnya
+                        : (Number(r.selisih) || 0);
+                    return {
+                        tanggal: this.formatLabelTanggalTitik(r.dicatat_pada, pakaiJam),
+                        tanggalLengkap: r.dicatat_pada
+                            ? new Date(r.dicatat_pada).toLocaleString('id-ID', {
+                                timeZone: 'Asia/Makassar',
+                                day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+                            }) + ' WITA'
+                            : '-',
+                        harga: hargaBaru,
+                        hargaLama: hargaSebelumnya,
+                        selisih: selisihHitung,
+                        pasar: r.nama_pasar || pasarBersih,
+                        keterangan: r.keterangan || (idx === 0 ? 'Titik awal periode pantauan' : 'Pembaruan harga resmi terverifikasi')
+                    };
+                });
             }
 
             return this.hitungMetrikDariTitik({
                 namaKomoditas: namaBersih,
+                satuan: satuanKomoditas,
                 periode,
+                infoPeriode,
                 pasar: pasarBersih,
                 sumber: 'riwayat',
                 jumlahCatatan: riwayatKronologis.length,
@@ -248,73 +393,181 @@ class LaporanService {
             });
         }
 
-        // B. Snapshot riil saat ini dari tabel harga_pangan jika belum ada riwayat perubahan pada rentang ini
+        // B. Snapshot riil harga_pangan berstatus Terbit HANYA jika tanggal penetapan/pembaruan masuk rentang periode filter
         const sumberHarga = Array.isArray(dataHargaKoleksi) ? dataHargaKoleksi : [];
-        let cocok = sumberHarga.filter(i =>
-            (i.nama_komoditas || '').toLowerCase().trim() === namaBersih.toLowerCase()
-        );
-        if (pasarBersih !== 'Semua') {
-            cocok = cocok.filter(i => (i.nama_pasar || '').toLowerCase().trim() === pasarBersih.toLowerCase());
-        }
+        let cocok = sumberHarga.filter((i) => {
+            if (String(i?.status || '').toLowerCase() !== 'terbit') return false;
+            if ((i.nama_komoditas || '').toLowerCase().trim() !== namaBersih.toLowerCase()) return false;
+            if (pasarBersih !== 'Semua' && (i.nama_pasar || '').toLowerCase().trim() !== pasarBersih.toLowerCase()) {
+                return false;
+            }
+            const tglIso = this.ekstrakTanggalIsoHarga(i);
+            if (!tglIso) return false;
+            return tglIso >= infoPeriode.tanggalMulaiISO && tglIso <= infoPeriode.tanggalAkhirISO;
+        });
 
         if (cocok.length > 0) {
-            const titikData = cocok.map((c, idx) => ({
-                tanggal: cocok.length > 1
-                    ? (c.nama_pasar ? c.nama_pasar.replace(/^Pasar\s+/i, '') : `Pasar ${idx + 1}`)
-                    : (c.tanggal_penetapan || 'Terkini'),
-                tanggalLengkap: `${c.nama_pasar || '-'} (${c.tanggal_penetapan || 'Terkini'})`,
-                harga: Number(c.harga) || 0,
-                hargaLama: null,
-                selisih: 0,
-                pasar: c.nama_pasar || '-',
-                keterangan: 'Harga acuan terkini (belum ada riwayat perubahan pada periode ini)'
-            }));
+            let titikData = [];
+            if (pasarBersih === 'Semua') {
+                const perHari = new Map();
+                cocok.forEach((c) => {
+                    const tglIso = this.ekstrakTanggalIsoHarga(c);
+                    const dtLabel = this.formatLabelTanggalTitik(`${tglIso}T12:00:00+08:00`, false);
+                    if (!perHari.has(tglIso)) {
+                        perHari.set(tglIso, { label: dtLabel, hargaPerPasar: new Map() });
+                    }
+                    const namaP = String(c.nama_pasar || 'Pasar').trim();
+                    perHari.get(tglIso).hargaPerPasar.set(namaP.toLowerCase(), {
+                        nama: namaP,
+                        harga: Number(c.harga) || 0
+                    });
+                });
+                const terurut = Array.from(perHari.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+                let prev = null;
+                titikData = terurut.map(([, b], idx) => {
+                    const valid = Array.from(b.hargaPerPasar.values()).filter((e) => e.harga > 0);
+                    const rata = valid.length > 0 ? Math.round(valid.reduce((s, e) => s + e.harga, 0) / valid.length) : 0;
+                    const sel = prev !== null ? rata - prev : 0;
+                    prev = rata;
+                    const jml = valid.length || 1;
+                    const daftarNama = valid.map((e) => e.nama);
+                    return {
+                        tanggal: b.label,
+                        tanggalLengkap: `${b.label} (Harga terbit ${jml} pasar)`,
+                        harga: rata,
+                        hargaLama: idx > 0 ? rata - sel : null,
+                        selisih: sel,
+                        pasar: jml === 1 ? daftarNama[0] : `Rata-rata ${jml} pasar (${daftarNama.slice(0, 3).join(', ')}${jml > 3 ? ', dll.' : ''})`,
+                        keterangan: 'Harga resmi terbit dalam periode terpilih'
+                    };
+                });
+            } else {
+                const terurut = [...cocok].sort((a, b) =>
+                    this.ekstrakTanggalIsoHarga(a).localeCompare(this.ekstrakTanggalIsoHarga(b))
+                );
+                titikData = terurut.map((c) => {
+                    const tglIso = this.ekstrakTanggalIsoHarga(c);
+                    const labelTgl = this.formatLabelTanggalTitik(`${tglIso}T12:00:00+08:00`, false);
+                    return {
+                        tanggal: labelTgl,
+                        tanggalLengkap: `${labelTgl} (${c.nama_pasar || pasarBersih})`,
+                        harga: Number(c.harga) || 0,
+                        hargaLama: null,
+                        selisih: 0,
+                        pasar: c.nama_pasar || pasarBersih,
+                        keterangan: 'Harga resmi terbit dalam periode terpilih'
+                    };
+                });
+            }
 
             return this.hitungMetrikDariTitik({
                 namaKomoditas: namaBersih,
+                satuan: satuanKomoditas,
                 periode,
+                infoPeriode,
                 pasar: pasarBersih,
                 sumber: 'snapshot',
-                jumlahCatatan: titikData.length,
+                jumlahCatatan: cocok.length,
                 titikData
             });
         }
 
-        return hasilKosong;
+        return { ...hasilKosong, satuan: satuanKomoditas };
     }
 
-    hitungMetrikDariTitik({ namaKomoditas, periode, pasar, sumber, jumlahCatatan, titikData }) {
-        const hargaAngka = titikData.map(d => Number(d.harga) || 0);
-        const hargaAwal = hargaAngka[0] || 0;
-        const hargaTerkini = hargaAngka[hargaAngka.length - 1] || 0;
-        const hargaTertinggi = hargaAngka.length > 0 ? Math.max(...hargaAngka) : 0;
-        const hargaTerendah = hargaAngka.length > 0 ? Math.min(...hargaAngka) : 0;
-        const rataRata = hargaAngka.length > 0
-            ? Math.round(hargaAngka.reduce((acc, c) => acc + c, 0) / hargaAngka.length)
-            : 0;
+    hitungMetrikDariTitik({ namaKomoditas, satuan = '1 KG', periode, infoPeriode, pasar, sumber, jumlahCatatan, titikData }) {
+        const periodeMeta = infoPeriode || this.hitungRentangPeriodeWITA(periode);
+        const satuanRapi = analisisHargaService.normalisasiSatuan(satuan || '1 KG');
+        const hargaAngka = titikData.map((d) => Number(d.harga) || 0);
+        const totalPenjumlahanHarga = hargaAngka.reduce((acc, c) => acc + c, 0);
+
+        const titikAwal = titikData[0] || null;
+        const titikTerkini = titikData[titikData.length - 1] || null;
+        const hargaAwal = titikAwal ? Number(titikAwal.harga) || 0 : 0;
+        const hargaTerkini = titikTerkini ? Number(titikTerkini.harga) || 0 : 0;
+
+        let titikTertinggi = titikAwal;
+        let titikTerendah = titikAwal;
+        titikData.forEach((t) => {
+            if (!titikTertinggi || (Number(t.harga) || 0) > (Number(titikTertinggi.harga) || 0)) {
+                titikTertinggi = t;
+            }
+            if (!titikTerendah || (Number(t.harga) || 0) < (Number(titikTerendah.harga) || 0)) {
+                titikTerendah = t;
+            }
+        });
+
+        const hargaTertinggi = titikTertinggi ? Number(titikTertinggi.harga) || 0 : 0;
+        const hargaTerendah = titikTerendah ? Number(titikTerendah.harga) || 0 : 0;
+        const rataRata = hargaAngka.length > 0 ? Math.round(totalPenjumlahanHarga / hargaAngka.length) : 0;
 
         const selisih = hargaTerkini - hargaAwal;
         const persentase = hargaAwal > 0 ? Number(((selisih / hargaAwal) * 100).toFixed(1)) : 0;
+        const selisihFluktuasi = hargaTertinggi - hargaTerendah;
+        const persenFluktuasi = hargaTerendah > 0
+            ? Number(((selisihFluktuasi / hargaTerendah) * 100).toFixed(1))
+            : 0;
 
         let statusTren = 'Stabil';
         if (selisih > 0) statusTren = 'Naik';
         else if (selisih < 0) statusTren = 'Turun';
+
+        const ringkasTitik = (t) => (t ? {
+            tanggal: t.tanggal,
+            tanggalLengkap: t.tanggalLengkap,
+            harga: Number(t.harga) || 0,
+            pasar: t.pasar
+        } : null);
+
+        const cakupanPasar = pasar === 'Semua' ? 'seluruh pasar terpantau (rata-rata harian kota)' : pasar;
+        const sumberTeks = sumber === 'riwayat'
+            ? `Tabel resmi riwayat_harga_pangan (${jumlahCatatan} catatan verifikasi Kepala Bidang) pada ${cakupanPasar}, periode ${periodeMeta.labelPeriode} (${periodeMeta.labelRentangTanggal}).`
+            : `Tabel resmi harga_pangan berstatus Terbit (${jumlahCatatan} data pasar) yang ditetapkan pada periode ${periodeMeta.labelPeriode} (${periodeMeta.labelRentangTanggal}).`;
+
+        const penjelasan = {
+            sumberData: sumberTeks,
+            hargaTerkini: titikTerkini
+                ? `Diambil dari titik catatan terbaru pada ${titikTerkini.tanggalLengkap} (${titikTerkini.pasar}) sebesar ${this.formatRupiah(hargaTerkini)} / ${satuanRapi}.`
+                : '-',
+            rataRata: hargaAngka.length > 0
+                ? `Rata-rata seluruh ${hargaAngka.length} titik dalam periode ${periodeMeta.labelPeriode} (${periodeMeta.labelRentangTanggal}): ${this.formatRupiah(totalPenjumlahanHarga)} ÷ ${hargaAngka.length} = ${this.formatRupiah(rataRata)} / ${satuanRapi}.`
+                : '-',
+            fluktuasi: titikTerendah && titikTertinggi
+                ? `Rentang dari harga terendah ${this.formatRupiah(hargaTerendah)} (${titikTerendah.tanggal}) hingga tertinggi ${this.formatRupiah(hargaTertinggi)} (${titikTertinggi.tanggal}) dengan selisih rentang ${this.formatRupiah(selisihFluktuasi)} (${persenFluktuasi}%).`
+                : '-',
+            statusTren: titikAwal && titikTerkini
+                ? (titikData.length > 1
+                    ? `Selisih harga terkini ${this.formatRupiah(hargaTerkini)} (${titikTerkini.tanggal}) dibanding titik awal periode ${this.formatRupiah(hargaAwal)} (${titikAwal.tanggal}) = ${selisih > 0 ? '+' : ''}${this.formatRupiah(selisih)} (${selisih > 0 ? '+' : ''}${persentase}%).`
+                    : `Baru terdapat 1 titik resmi pada periode ${periodeMeta.labelPeriode} (${titikTerkini.tanggal}), sehingga tren tercatat Stabil (0%).`)
+                : '-'
+        };
 
         return {
             adaData: titikData.length > 0,
             sumber,
             jumlahCatatan,
             namaKomoditas,
+            satuan: satuanRapi,
             periode,
+            labelPeriode: periodeMeta.labelPeriode,
+            labelRentangTanggal: periodeMeta.labelRentangTanggal,
             pasar,
             hargaTerkini,
             hargaAwal,
             hargaTertinggi,
             hargaTerendah,
             rataRata,
+            totalPenjumlahanHarga,
             selisih,
             persentase: Math.abs(persentase),
+            selisihFluktuasi,
+            persenFluktuasi,
             statusTren,
+            titikAwal: ringkasTitik(titikAwal),
+            titikTerkini: ringkasTitik(titikTerkini),
+            titikTertinggi: ringkasTitik(titikTertinggi),
+            titikTerendah: ringkasTitik(titikTerendah),
+            penjelasan,
             titikData
         };
     }
@@ -1427,29 +1680,31 @@ class LaporanService {
             return false;
         }
         const meta = this.normalisasiOpsiLaporan(opsi, 'Kepala Dinas Pangan Kota Manado');
-        const labelPeriode = dataTren.periode === '7hari' ? '7 Hari Terakhir' : dataTren.periode === '30hari' ? '30 Hari Terakhir' : '3 Bulan Terakhir';
+        const labelPeriode = dataTren.labelPeriode || (dataTren.periode === '7hari' ? '7 Hari Terakhir' : dataTren.periode === '30hari' ? '30 Hari Terakhir' : '3 Bulan Terakhir');
+        const rentangTgl = dataTren.labelRentangTanggal ? ` (${dataTren.labelRentangTanggal})` : '';
+        const satuanTampil = analisisHargaService.normalisasiSatuan(dataTren.satuan || '1 KG');
 
         const baris = [
             { tinggi: 24, sel: [{ v: 'PEMERINTAH KOTA MANADO', s: 1 }] },
             { tinggi: 20, sel: [{ v: 'DINAS PANGAN KOTA MANADO', s: 2 }] },
             { tinggi: 17, sel: [{ v: `${this.alamatResmi} — Portal Resmi SIPATOKAAN`, s: 3 }] },
             { tinggi: 8, sel: [] },
-            { tinggi: 22, sel: [{ v: `LAPORAN ANALISIS TREN HARGA KOMODITAS: ${String(dataTren.namaKomoditas || '').toUpperCase()}`, s: 4 }] },
+            { tinggi: 22, sel: [{ v: `LAPORAN ANALISIS TREN HARGA KOMODITAS: ${String(dataTren.namaKomoditas || '').toUpperCase()} (${satuanTampil})`, s: 4 }] },
             {
                 tinggi: 20,
                 sel: [
-                    { v: 'Komoditas / Pasar', s: 5 },
-                    { v: `${dataTren.namaKomoditas} • ${dataTren.pasar === 'Semua' ? 'Semua Pasar Pantauan' : dataTren.pasar}`, s: 6 }, null,
+                    { v: 'Komoditas / Satuan / Pasar', s: 5 },
+                    { v: `${dataTren.namaKomoditas} (${satuanTampil}) • ${dataTren.pasar === 'Semua' ? 'Semua Pasar Pantauan' : dataTren.pasar}`, s: 6 }, null,
                     { v: 'Rentang Periode', s: 5 },
-                    { v: `${labelPeriode} (${meta.tanggalCetakWITA})`, s: 6 }, null
+                    { v: `${labelPeriode}${rentangTgl}`, s: 6 }, null
                 ]
             },
             {
                 tinggi: 20,
                 sel: [
                     { v: 'Harga Terkini / Rata-Rata', s: 5 },
-                    { v: `${this.formatRupiah(dataTren.hargaTerkini)} • Rata-rata ${this.formatRupiah(dataTren.rataRata)}`, s: 6 }, null,
-                    { v: 'Status Tren / Rentang', s: 5 },
+                    { v: `${this.formatRupiah(dataTren.hargaTerkini)}/${satuanTampil} • Rata-rata ${labelPeriode}: ${this.formatRupiah(dataTren.rataRata)}/${satuanTampil}`, s: 6 }, null,
+                    { v: 'Status Tren / Fluktuasi', s: 5 },
                     { v: `${dataTren.statusTren} (${dataTren.selisih > 0 ? '+' : ''}${this.formatRupiah(dataTren.selisih)} / ${dataTren.persentase}%) • Min ${this.formatRupiah(dataTren.hargaTerendah)} – Maks ${this.formatRupiah(dataTren.hargaTertinggi)}`, s: 6 }, null
                 ]
             },
@@ -1460,7 +1715,7 @@ class LaporanService {
                     { v: 'No', s: 7 },
                     { v: 'Waktu Tercatat', s: 7 },
                     { v: 'Pasar Pantauan', s: 7 },
-                    { v: 'Harga Tercatat (Rp)', s: 7 },
+                    { v: `Harga Tercatat (Rp / ${satuanTampil})`, s: 7 },
                     { v: 'Selisih (Rp)', s: 7 },
                     { v: 'Keterangan', s: 7 }
                 ]
@@ -1523,7 +1778,9 @@ class LaporanService {
             return false;
         }
         const meta = this.normalisasiOpsiLaporan(opsi, 'Kepala Dinas Pangan Kota Manado');
-        const labelPeriode = dataTren.periode === '7hari' ? '7 Hari Terakhir' : dataTren.periode === '30hari' ? '30 Hari Terakhir' : '3 Bulan Terakhir';
+        const labelPeriode = dataTren.labelPeriode || (dataTren.periode === '7hari' ? '7 Hari Terakhir' : dataTren.periode === '30hari' ? '30 Hari Terakhir' : '3 Bulan Terakhir');
+        const rentangTgl = dataTren.labelRentangTanggal ? ` (${dataTren.labelRentangTanggal})` : '';
+        const satuanTampil = analisisHargaService.normalisasiSatuan(dataTren.satuan || '1 KG');
         const logoUrl = `${window.location.origin}/logodinaspangan.png`;
 
         const rowsHtml = [...dataTren.titikData].reverse().map((t, idx) => `
@@ -1537,6 +1794,16 @@ class LaporanService {
             </tr>
         `).join('');
 
+        const penjelasanHtml = dataTren.penjelasan
+            ? `<div style="border:1px solid #cbd5e1;background:#f8fafc;border-radius:6px;padding:8px 10px;margin:0 0 12px 0;font-size:10px;line-height:1.5;color:#334155;">
+                <strong>Dasar Perhitungan &amp; Sumber Data:</strong><br/>
+                • <strong>Sumber:</strong> ${this.escapeHtml(dataTren.penjelasan.sumberData)}<br/>
+                • <strong>Harga Terkini:</strong> ${this.escapeHtml(dataTren.penjelasan.hargaTerkini)}<br/>
+                • <strong>Rata-Rata (${this.escapeHtml(labelPeriode)}):</strong> ${this.escapeHtml(dataTren.penjelasan.rataRata)}<br/>
+                • <strong>Fluktuasi &amp; Tren:</strong> ${this.escapeHtml(dataTren.penjelasan.fluktuasi)} ${this.escapeHtml(dataTren.penjelasan.statusTren)}
+              </div>`
+            : '';
+
         const html = `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8" /><title>Analisis Tren Harga - ${this.escapeHtml(dataTren.namaKomoditas)}</title><style>${this.bangunCssCetakA4('portrait')}</style></head><body>
           <div class="kop-surat">
             <img src="${this.escapeHtml(logoUrl)}" alt="Logo Dinas Pangan" class="kop-logo" />
@@ -1547,17 +1814,18 @@ class LaporanService {
             </div>
           </div>
           <div class="judul-dokumen">
-            <h1>Analisis Fluktuasi Harga Komoditas: ${this.escapeHtml(dataTren.namaKomoditas)}</h1>
-            <p>Pasar: ${this.escapeHtml(dataTren.pasar === 'Semua' ? 'Semua Pasar Pantauan' : dataTren.pasar)} • Periode: ${this.escapeHtml(labelPeriode)} • Dicetak: ${this.escapeHtml(meta.tanggalCetakWITA)}</p>
+            <h1>Analisis Fluktuasi Harga Komoditas: ${this.escapeHtml(dataTren.namaKomoditas)} (${this.escapeHtml(satuanTampil)})</h1>
+            <p>Pasar: ${this.escapeHtml(dataTren.pasar === 'Semua' ? 'Semua Pasar Pantauan' : dataTren.pasar)} • Periode: ${this.escapeHtml(labelPeriode)}${this.escapeHtml(rentangTgl)} • Dicetak: ${this.escapeHtml(meta.tanggalCetakWITA)}</p>
           </div>
           <div class="kpi-strip">
-            <div class="kpi-box"><div class="kpi-label">Harga Terkini</div><div class="kpi-nilai">${this.escapeHtml(this.formatRupiah(dataTren.hargaTerkini))}</div></div>
-            <div class="kpi-box"><div class="kpi-label">Rata-Rata</div><div class="kpi-nilai">${this.escapeHtml(this.formatRupiah(dataTren.rataRata))}</div></div>
-            <div class="kpi-box"><div class="kpi-label">Min – Maks</div><div class="kpi-nilai" style="font-size:11px;">${this.escapeHtml(this.formatRupiah(dataTren.hargaTerendah))} – ${this.escapeHtml(this.formatRupiah(dataTren.hargaTertinggi))}</div></div>
+            <div class="kpi-box"><div class="kpi-label">Harga Terkini / ${this.escapeHtml(satuanTampil)}</div><div class="kpi-nilai">${this.escapeHtml(this.formatRupiah(dataTren.hargaTerkini))}</div></div>
+            <div class="kpi-box"><div class="kpi-label">Rata-Rata (${this.escapeHtml(labelPeriode)})</div><div class="kpi-nilai">${this.escapeHtml(this.formatRupiah(dataTren.rataRata))}</div></div>
+            <div class="kpi-box"><div class="kpi-label">Rentang Fluktuasi</div><div class="kpi-nilai" style="font-size:11px;">${this.escapeHtml(this.formatRupiah(dataTren.hargaTerendah))} – ${this.escapeHtml(this.formatRupiah(dataTren.hargaTertinggi))}</div></div>
             <div class="kpi-box"><div class="kpi-label">Status Tren</div><div class="kpi-nilai">${this.escapeHtml(dataTren.statusTren)} (${dataTren.persentase}%)</div></div>
           </div>
+          ${penjelasanHtml}
           <table>
-            <thead><tr><th class="tengah" style="width:28px;">No</th><th>Waktu Tercatat</th><th>Pasar</th><th class="kanan">Harga</th><th class="kanan">Perubahan</th><th>Keterangan</th></tr></thead>
+            <thead><tr><th class="tengah" style="width:28px;">No</th><th>Waktu Tercatat</th><th>Pasar</th><th class="kanan">Harga (/${this.escapeHtml(satuanTampil)})</th><th class="kanan">Perubahan</th><th>Keterangan</th></tr></thead>
             <tbody>${rowsHtml}</tbody>
           </table>
           <div class="ttd-wrap"><div class="ttd-box">
