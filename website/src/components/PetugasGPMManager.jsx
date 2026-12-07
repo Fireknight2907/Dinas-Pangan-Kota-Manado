@@ -1933,8 +1933,9 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                   style={{ height: '100%', width: '100%' }}
                 >
                   <TileLayer
-                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                    attribution='&copy; OpenStreetMap'
+                    url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+                    subdomains="abcd"
+                    attribution='&copy; OpenStreetMap &copy; CARTO'
                   />
                   <PenentuTitikPeta
                     posisi={[formGPM.latitude, formGPM.longitude]}

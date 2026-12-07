@@ -1,9 +1,10 @@
 // ===================================================================================
-// Modul Layanan Geocoding & Pencarian Titik Peta OpenStreetMap (OOP - Mobile)
+// Modul Layanan Geocoding & Pencarian Titik Peta Multi-Provider (OOP - Mobile)
 // Fungsi: Menyediakan reverse geocoding (klik/geser pin peta -> isi alamat & tebak
-//         kecamatan otomatis), pencarian lokasi 2 arah di sekitar Kota Manado,
+//         kecamatan otomatis), pencarian lokasi 2 arah di sekitar Kota Manado
+//         (Photon Komoot ramah APK WebView + BigDataCloud + fallback Nominatim),
 //         validasi koordinat, perhitungan jarak GPS (Haversine), serta tautan
-//         navigasi Google Maps menggunakan peta Leaflet/OSM tanpa API key berbayar.
+//         navigasi Google Maps tanpa API key berbayar.
 // ===================================================================================
 
 export interface HasilReverseGeocode {
@@ -25,7 +26,9 @@ export interface KandidatLokasiPeta {
 }
 
 export class GeocodingMobileService {
-  private readonly baseUrl = 'https://nominatim.openstreetmap.org';
+  private readonly photonUrl = 'https://photon.komoot.io';
+  private readonly bigDataCloudUrl = 'https://api.bigdatacloud.net/data/reverse-geocode-client';
+  private readonly nominatimUrl = 'https://nominatim.openstreetmap.org';
   public readonly pusatManado = { lat: 1.4822, lng: 124.8489 };
   private readonly viewboxManado = '124.70,1.65,125.05,1.35';
 
@@ -71,10 +74,34 @@ export class GeocodingMobileService {
       .trim();
   }
 
-  cocokkanKecamatan(dataNominatim: any, daftarKecamatan: string[] = []): string {
-    const daftar = Array.isArray(daftarKecamatan) ? daftarKecamatan : [];
-    if (daftar.length === 0 || !dataNominatim) return '';
+  private susunAlamatPhoton(props: any): string {
+    if (!props) return '';
+    const bagian: string[] = [];
+    const tambah = (v: any) => {
+      const s = String(v || '').trim();
+      if (!s) return;
+      if (!bagian.some((b) => b.toLowerCase() === s.toLowerCase())) bagian.push(s);
+    };
+    if (props.street) {
+      tambah(props.housenumber ? `${props.street} No. ${props.housenumber}` : props.street);
+    } else if (props.name) {
+      tambah(props.name);
+    }
+    tambah(props.locality || props.district);
+    tambah(props.city || props.county || 'Kota Manado');
+    return bagian.join(', ');
+  }
 
+  private cocokkanKecamatanDariTeks(teksMentah: string, daftarKecamatan: string[] = []): string {
+    const daftar = Array.isArray(daftarKecamatan) ? daftarKecamatan : [];
+    const teks = String(teksMentah || '').toLowerCase();
+    if (daftar.length === 0 || !teks) return '';
+    const terurut = [...daftar].sort((a, b) => b.length - a.length);
+    return terurut.find((kec) => teks.includes(String(kec).toLowerCase())) || '';
+  }
+
+  cocokkanKecamatan(dataNominatim: any, daftarKecamatan: string[] = []): string {
+    if (!dataNominatim) return '';
     const addr = dataNominatim.address || {};
     const teksGabungan = [
       addr.city_district,
@@ -85,14 +112,23 @@ export class GeocodingMobileService {
       dataNominatim.display_name
     ]
       .filter(Boolean)
-      .join(' ')
-      .toLowerCase();
+      .join(' ');
+    return this.cocokkanKecamatanDariTeks(teksGabungan, daftarKecamatan);
+  }
 
-    if (!teksGabungan) return '';
-
-    const terurut = [...daftar].sort((a, b) => b.length - a.length);
-    const cocok = terurut.find((kec) => teksGabungan.includes(String(kec).toLowerCase()));
-    return cocok || '';
+  private async fetchJsonDenganTimeout(url: string, timeoutMs: number = 6500): Promise<any> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: { Accept: 'application/json' }
+      });
+      if (!res.ok) throw new Error(`Status ${res.status}`);
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async reverseGeocode(lat: number, lng: number, daftarKecamatan: string[] = []): Promise<HasilReverseGeocode> {
@@ -100,17 +136,57 @@ export class GeocodingMobileService {
       return { sukses: false, alamat: '', kecamatan: '', pesan: 'Koordinat tidak valid.' };
     }
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 7000);
-
+    // 1. Utama: Photon Reverse (CORS ramah APK Android WebView)
     try {
-      const url = `${this.baseUrl}/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1&accept-language=id`;
-      const res = await fetch(url, {
-        signal: controller.signal,
-        headers: { Accept: 'application/json' }
-      });
-      if (!res.ok) throw new Error(`Status ${res.status}`);
-      const data = await res.json();
+      const data = await this.fetchJsonDenganTimeout(
+        `${this.photonUrl}/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}`,
+        6000
+      );
+      const feat = Array.isArray(data?.features) ? data.features[0] : null;
+      const props = feat?.properties;
+      if (props) {
+        const alamat = this.susunAlamatPhoton(props);
+        const teksKec = [props.district, props.locality, props.name, props.city, props.county].filter(Boolean).join(' ');
+        const kecamatan = this.cocokkanKecamatanDariTeks(teksKec, daftarKecamatan);
+        if (alamat) {
+          return { sukses: true, alamat, kecamatan, displayName: alamat };
+        }
+      }
+    } catch {
+      /* lanjut ke cadangan */
+    }
+
+    // 2. Cadangan 1: BigDataCloud Free Reverse Geocode (selalu cepat & ramah mobile)
+    try {
+      const data = await this.fetchJsonDenganTimeout(
+        `${this.bigDataCloudUrl}?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lng)}&localityLanguage=id`,
+        6000
+      );
+      if (data) {
+        const bagian = [data.locality, data.city || 'Kota Manado'].filter(Boolean);
+        const alamat = bagian.join(', ');
+        const teksKec = [
+          data.locality,
+          data.city,
+          ...(Array.isArray(data?.localityInfo?.administrative)
+            ? data.localityInfo.administrative.map((a: any) => a?.name)
+            : [])
+        ]
+          .filter(Boolean)
+          .join(' ');
+        const kecamatan = this.cocokkanKecamatanDariTeks(teksKec, daftarKecamatan);
+        if (alamat) {
+          return { sukses: true, alamat, kecamatan, displayName: alamat };
+        }
+      }
+    } catch {
+      /* lanjut ke cadangan */
+    }
+
+    // 3. Cadangan 2: Nominatim OSM
+    try {
+      const url = `${this.nominatimUrl}/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1&accept-language=id`;
+      const data = await this.fetchJsonDenganTimeout(url, 6500);
       const alamat = this.susunAlamatRapi(data);
       const kecamatan = this.cocokkanKecamatan(data, daftarKecamatan);
       return {
@@ -128,8 +204,6 @@ export class GeocodingMobileService {
           ? 'Pencarian alamat otomatis timeout — silakan ketik alamat manual.'
           : 'Alamat otomatis tidak tersedia — silakan ketik alamat secara manual.'
       };
-    } finally {
-      clearTimeout(timeoutId);
     }
   }
 
@@ -139,19 +213,42 @@ export class GeocodingMobileService {
 
     const queryFinal = qBersih.toLowerCase().includes('manado')
       ? qBersih
-      : `${qBersih}, Manado, Sulawesi Utara`;
+      : `${qBersih}, Manado`;
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
-
+    // 1. Utama: Photon Komoot (cepat & tidak memblokir Android WebView)
     try {
-      const url = `${this.baseUrl}/search?format=jsonv2&q=${encodeURIComponent(queryFinal)}&countrycodes=id&viewbox=${this.viewboxManado}&limit=5&addressdetails=1&accept-language=id`;
-      const res = await fetch(url, {
-        signal: controller.signal,
-        headers: { Accept: 'application/json' }
-      });
-      if (!res.ok) return [];
-      const rows = await res.json();
+      const url = `${this.photonUrl}/api?q=${encodeURIComponent(queryFinal)}&lat=${this.pusatManado.lat}&lon=${this.pusatManado.lng}&limit=6`;
+      const data = await this.fetchJsonDenganTimeout(url, 7000);
+      const features = Array.isArray(data?.features) ? data.features : [];
+      const hasilPhoton: KandidatLokasiPeta[] = features
+        .map((f: any, idx: number) => {
+          const coords = f?.geometry?.coordinates || [];
+          const lng = Number(coords[0]);
+          const lat = Number(coords[1]);
+          const p = f?.properties || {};
+          const alamat = this.susunAlamatPhoton(p) || p.name || qBersih;
+          const teksKec = [p.district, p.locality, p.name, p.city, p.county].filter(Boolean).join(' ');
+          return {
+            id: String(p.osm_id || `${lat}-${lng}-${idx}`),
+            nama: p.name || p.street || qBersih,
+            alamat,
+            kecamatan: this.cocokkanKecamatanDariTeks(teksKec, daftarKecamatan),
+            latitude: lat,
+            longitude: lng,
+            displayName: alamat
+          };
+        })
+        .filter((r: KandidatLokasiPeta) => this.punyaKoordinatValid(r.latitude, r.longitude));
+
+      if (hasilPhoton.length > 0) return hasilPhoton;
+    } catch {
+      /* lanjut fallback Nominatim */
+    }
+
+    // 2. Cadangan: Nominatim OSM
+    try {
+      const url = `${this.nominatimUrl}/search?format=jsonv2&q=${encodeURIComponent(`${queryFinal}, Sulawesi Utara`)}&countrycodes=id&viewbox=${this.viewboxManado}&limit=5&addressdetails=1&accept-language=id`;
+      const rows = await this.fetchJsonDenganTimeout(url, 7500);
       if (!Array.isArray(rows)) return [];
 
       return rows
@@ -165,10 +262,8 @@ export class GeocodingMobileService {
           displayName: r.display_name || ''
         }))
         .filter((r: KandidatLokasiPeta) => this.punyaKoordinatValid(r.latitude, r.longitude));
-    } catch (_) {
+    } catch {
       return [];
-    } finally {
-      clearTimeout(timeoutId);
     }
   }
 

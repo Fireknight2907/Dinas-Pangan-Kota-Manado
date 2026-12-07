@@ -33,3 +33,12 @@ select,
 textarea {
   font-family: inherit;
 }
+
+/* Modul: Proteksi Render Tile Peta Leaflet dari Override CSS Global Ionic pada Android WebView */
+.leaflet-container .leaflet-tile-pane img,
+.leaflet-container img.leaflet-tile {
+  max-width: none !important;
+  max-height: none !important;
+  width: auto;
+  height: auto;
+}

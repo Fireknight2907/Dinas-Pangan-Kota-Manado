@@ -2353,14 +2353,74 @@
                 ⏱️ Acara otomatis terkunci &amp; berpindah ke Riwayat pada pukul <strong>{{ formGPMBaru.jam_selesai || '15:00' }} WITA</strong>.
               </div>
 
+              <!-- // Modul: Peta Interaktif Pemilihan Titik Lokasi GPM Baru (Leaflet + Cari Alamat + GPS Android) -->
+              <div class="m-gpm-picker-card">
+                <div class="m-gpm-picker-head">
+                  <strong>🗺️ Pilih Titik Lokasi GPM di Peta</strong>
+                  <span>Ketuk peta, geser pin, cari alamat, atau pakai GPS</span>
+                </div>
+                <div class="m-gpm-picker-search-row">
+                  <input
+                    type="text"
+                    v-model="kataCariPetaGpmMobile"
+                    placeholder="Cari lapangan, kelurahan, atau jalan di Manado..."
+                    @keyup.enter.prevent="cariLokasiPetaGpmMobile"
+                  />
+                  <button
+                    type="button"
+                    class="m-gpm-picker-btn"
+                    :disabled="sedangCariPetaGpmMobile"
+                    @click="cariLokasiPetaGpmMobile"
+                  >
+                    {{ sedangCariPetaGpmMobile ? '⏳' : '🔍 Cari' }}
+                  </button>
+                  <button
+                    type="button"
+                    class="m-gpm-picker-btn gps"
+                    :disabled="sedangGpsGpmBaruMobile"
+                    @click="gunakanGpsUntukGpmBaruMobile"
+                  >
+                    {{ sedangGpsGpmBaruMobile ? '⏳' : '📡 GPS' }}
+                  </button>
+                </div>
+                <div v-if="hasilCariPetaGpmMobile.length > 0" class="m-gpm-picker-results">
+                  <button
+                    v-for="item in hasilCariPetaGpmMobile"
+                    :key="item.id"
+                    type="button"
+                    class="m-gpm-picker-res-item"
+                    @click="terapkanHasilCariPetaGpmMobile(item)"
+                  >
+                    <strong>📍 {{ item.nama }}</strong>
+                    <span>{{ item.alamat }}</span>
+                  </button>
+                </div>
+                <div id="petaPickerGpmMobile" class="m-gpm-picker-map"></div>
+                <div v-if="infoGeocodeGpmMobile" class="m-gpm-picker-info">
+                  {{ infoGeocodeGpmMobile }}
+                </div>
+              </div>
+
               <div class="s-row-two">
                 <div class="s-field">
                   <label>Garis Lintang Peta</label>
-                  <input type="number" step="0.0001" v-model.number="formGPMBaru.latitude" required />
+                  <input
+                    type="number"
+                    step="0.000001"
+                    v-model.number="formGPMBaru.latitude"
+                    @change="sinkronPinPickerGpmDariInput"
+                    required
+                  />
                 </div>
                 <div class="s-field">
                   <label>Garis Bujur Peta</label>
-                  <input type="number" step="0.0001" v-model.number="formGPMBaru.longitude" required />
+                  <input
+                    type="number"
+                    step="0.000001"
+                    v-model.number="formGPMBaru.longitude"
+                    @change="sinkronPinPickerGpmDariInput"
+                    required
+                  />
                 </div>
               </div>
 
@@ -6717,6 +6777,9 @@ import { berandaAdminMobileService } from '../services/BerandaAdminService';
 import { tiketGPMMobileService } from '../services/TiketGPMService';
 // // Modul: Layanan GPS Native Android & Peramban (OOP - Mobile)
 import { layananGpsMobileService } from '../services/LayananGpsMobileService';
+// // Modul: Layanan Peta Leaflet Multi-Provider & Geocoding Manado (OOP - Mobile)
+import { layananPetaLeafletService } from '../services/LayananPetaLeafletService';
+import { geocodingMobileService, type KandidatLokasiPeta } from '../services/GeocodingService';
 // // Modul: Layanan Pejabat Penandatangan Resmi Laporan Mobile (OOP — Supabase)
 import {
   pejabatPenandatanganMobileService,
@@ -6728,12 +6791,171 @@ import {
 // ─── LEAFLET MAP MOBILE GPM (100% DATA RIIL DB, TANPA PIN DUMMY) ──
 let mapInstance: L.Map | null = null;
 let markers: L.Marker[] = [];
+let bersihkanResizePetaGpm: (() => void) | null = null;
+
+// ─── LEAFLET MAP PICKER FORM JADWALKAN GPM BARU (PETUGAS / ADMIN) ──
+let mapPickerGpm: L.Map | null = null;
+let markerPickerGpm: L.Marker | null = null;
+let bersihkanResizePickerGpm: (() => void) | null = null;
+const kataCariPetaGpmMobile = ref('');
+const sedangCariPetaGpmMobile = ref(false);
+const sedangGpsGpmBaruMobile = ref(false);
+const hasilCariPetaGpmMobile = ref<KandidatLokasiPeta[]>([]);
+const infoGeocodeGpmMobile = ref('Ketuk titik lokasi GPM pada peta untuk mengisi alamat & koordinat otomatis.');
+
+const pasangPinPickerGpmMobile = (lat: number, lng: number, pusatkan: boolean = true) => {
+  if (!mapPickerGpm) return;
+  const ikonMerah = L.divIcon({
+    className: 'gpm-pin-wrap',
+    html: '<div style="background:#b91c1c;color:#ffffff;border-radius:20px;padding:4px 10px;font-size:11px;font-weight:800;box-shadow:0 3px 10px rgba(185,28,28,0.45);border:2px solid #ffffff;white-space:nowrap;">📍 Titik GPM</div>',
+    iconSize: [112, 28],
+    iconAnchor: [56, 14]
+  });
+  if (markerPickerGpm) {
+    markerPickerGpm.setLatLng([lat, lng]);
+  } else {
+    markerPickerGpm = L.marker([lat, lng], { icon: ikonMerah, draggable: true }).addTo(mapPickerGpm);
+    markerPickerGpm.on('dragend', () => {
+      if (!markerPickerGpm) return;
+      const pos = markerPickerGpm.getLatLng();
+      pilihTitikPickerGpmMobile(pos.lat, pos.lng);
+    });
+  }
+  if (pusatkan) {
+    try {
+      mapPickerGpm.setView([lat, lng], Math.max(mapPickerGpm.getZoom(), 15), { animate: true });
+    } catch { /* abaikan */ }
+  }
+};
+
+const pilihTitikPickerGpmMobile = async (lat: number, lng: number) => {
+  formGPMBaru.value.latitude = Number(Number(lat).toFixed(6));
+  formGPMBaru.value.longitude = Number(Number(lng).toFixed(6));
+  pasangPinPickerGpmMobile(lat, lng, false);
+  hasilCariPetaGpmMobile.value = [];
+
+  infoGeocodeGpmMobile.value = '⏳ Mengambil alamat & kecamatan otomatis dari titik peta...';
+  const res = await geocodingMobileService.reverseGeocode(lat, lng, daftarKecamatanPilihanFormGPM.value);
+  if (res.sukses) {
+    if (res.alamat) formGPMBaru.value.lokasi = res.alamat;
+    if (res.kecamatan) formGPMBaru.value.kecamatan = res.kecamatan;
+    infoGeocodeGpmMobile.value = `✅ Titik terkunci (${lat.toFixed(5)}, ${lng.toFixed(5)}) — alamat otomatis terisi.`;
+  } else {
+    infoGeocodeGpmMobile.value = `📍 Titik terkunci (${lat.toFixed(5)}, ${lng.toFixed(5)}). Silakan isi/sesuaikan alamat manual.`;
+  }
+};
+
+const sinkronPinPickerGpmDariInput = () => {
+  const lat = Number(formGPMBaru.value.latitude);
+  const lng = Number(formGPMBaru.value.longitude);
+  if (geocodingMobileService.punyaKoordinatValid(lat, lng)) {
+    pasangPinPickerGpmMobile(lat, lng, true);
+  }
+};
+
+const cariLokasiPetaGpmMobile = async () => {
+  const q = kataCariPetaGpmMobile.value.trim() || formGPMBaru.value.lokasi.trim();
+  if (q.length < 2) {
+    infoGeocodeGpmMobile.value = 'Ketik minimal 2 huruf nama lapangan, kelurahan, atau jalan di Manado.';
+    return;
+  }
+  sedangCariPetaGpmMobile.value = true;
+  infoGeocodeGpmMobile.value = '🔍 Mencari titik lokasi di Kota Manado...';
+  try {
+    const kandidat = await geocodingMobileService.cariLokasiDiManado(q, daftarKecamatanPilihanFormGPM.value);
+    hasilCariPetaGpmMobile.value = kandidat;
+    infoGeocodeGpmMobile.value = kandidat.length > 0
+      ? `Ditemukan ${kandidat.length} lokasi — ketuk salah satu untuk pasang pin.`
+      : 'Lokasi tidak ditemukan — ketuk langsung posisi titik GPM pada peta.';
+  } finally {
+    sedangCariPetaGpmMobile.value = false;
+  }
+};
+
+const terapkanHasilCariPetaGpmMobile = (item: KandidatLokasiPeta) => {
+  formGPMBaru.value.latitude = Number(Number(item.latitude).toFixed(6));
+  formGPMBaru.value.longitude = Number(Number(item.longitude).toFixed(6));
+  if (item.alamat) formGPMBaru.value.lokasi = item.alamat;
+  if (item.kecamatan) formGPMBaru.value.kecamatan = item.kecamatan;
+  hasilCariPetaGpmMobile.value = [];
+  pasangPinPickerGpmMobile(item.latitude, item.longitude, true);
+  infoGeocodeGpmMobile.value = `✅ Titik dipindahkan ke "${item.nama}" (${item.latitude.toFixed(5)}, ${item.longitude.toFixed(5)}).`;
+};
+
+const gunakanGpsUntukGpmBaruMobile = async () => {
+  if (sedangGpsGpmBaruMobile.value) return;
+  sedangGpsGpmBaruMobile.value = true;
+  infoGeocodeGpmMobile.value = '📡 Membaca posisi GPS perangkat...';
+  try {
+    const pos = await layananGpsMobileService.ambilPosisiSaatIni(14000);
+    await pilihTitikPickerGpmMobile(pos.latitude, pos.longitude);
+    pasangPinPickerGpmMobile(pos.latitude, pos.longitude, true);
+  } catch (err: any) {
+    infoGeocodeGpmMobile.value = '⚠️ ' + (err?.message || 'Gagal membaca GPS. Pastikan GPS & izin lokasi aktif.');
+  } finally {
+    sedangGpsGpmBaruMobile.value = false;
+  }
+};
+
+const bersihkanPetaPickerGpmMobile = () => {
+  if (bersihkanResizePickerGpm) {
+    bersihkanResizePickerGpm();
+    bersihkanResizePickerGpm = null;
+  }
+  if (mapPickerGpm) {
+    try { mapPickerGpm.remove(); } catch { /* abaikan */ }
+    mapPickerGpm = null;
+    markerPickerGpm = null;
+  }
+};
+
+const inisialisasiPetaPickerGpmMobile = () => {
+  nextTick(() => {
+    const el = document.getElementById('petaPickerGpmMobile');
+    if (!el) return;
+
+    bersihkanPetaPickerGpmMobile();
+    if ((el as any)._leaflet_id) {
+      delete (el as any)._leaflet_id;
+    }
+
+    try {
+      const latAwal = geocodingMobileService.punyaKoordinatValid(formGPMBaru.value.latitude, formGPMBaru.value.longitude)
+        ? Number(formGPMBaru.value.latitude)
+        : geocodingMobileService.pusatManado.lat;
+      const lngAwal = geocodingMobileService.punyaKoordinatValid(formGPMBaru.value.latitude, formGPMBaru.value.longitude)
+        ? Number(formGPMBaru.value.longitude)
+        : geocodingMobileService.pusatManado.lng;
+
+      mapPickerGpm = L.map(el, {
+        zoomControl: true,
+        scrollWheelZoom: false,
+        attributionControl: false
+      }).setView([latAwal, lngAwal], 14);
+
+      layananPetaLeafletService.pasangLayerPetaAndal(mapPickerGpm, { maxZoom: 19 });
+      pasangPinPickerGpmMobile(latAwal, lngAwal, false);
+
+      mapPickerGpm.on('click', (e: L.LeafletMouseEvent) => {
+        pilihTitikPickerGpmMobile(e.latlng.lat, e.latlng.lng);
+      });
+
+      bersihkanResizePickerGpm = layananPetaLeafletService.jadwalkanPerbaikanUkuran(mapPickerGpm, el);
+    } catch (e) {
+      console.warn('Gagal memuat peta picker GPM baru mobile:', e);
+    }
+  });
+};
 
 const inisialisasiPetaGpm = () => {
   nextTick(() => {
     const el = document.getElementById('petaGpmMobile');
     if (!el) return;
 
+    if (bersihkanResizePetaGpm) {
+      bersihkanResizePetaGpm();
+      bersihkanResizePetaGpm = null;
+    }
     if (mapInstance) {
       try {
         mapInstance.remove();
@@ -6762,9 +6984,7 @@ const inisialisasiPetaGpm = () => {
         attributionControl: false
       }).setView([centerLat, centerLng], 13);
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19
-      }).addTo(mapInstance);
+      layananPetaLeafletService.pasangLayerPetaAndal(mapInstance, { maxZoom: 19 });
 
       markers = [];
       dataAcara.forEach((acara) => {
@@ -6794,12 +7014,7 @@ const inisialisasiPetaGpm = () => {
         markers.push(marker);
       });
 
-      setTimeout(() => {
-        if (mapInstance) mapInstance.invalidateSize();
-      }, 300);
-      setTimeout(() => {
-        if (mapInstance) mapInstance.invalidateSize();
-      }, 700);
+      bersihkanResizePetaGpm = layananPetaLeafletService.jadwalkanPerbaikanUkuran(mapInstance, el);
     } catch (e) {
       console.warn('Gagal memuat peta Leaflet mobile:', e);
     }
@@ -7248,8 +7463,16 @@ const kameraAktifMobile = ref(false);
 let html5QrMobileScanner: Html5Qrcode | null = null;
 
 const mulaiScanKameraMobile = async () => {
-  kameraAktifMobile.value = true;
   pesanScanErrorPetugas.value = '';
+  try {
+    await layananGpsMobileService.mintaIzinKameraAndroid(15000);
+  } catch (err: any) {
+    pesanScanErrorPetugas.value = err?.message || 'Izin kamera ditolak. Aktifkan izin Kamera di Pengaturan HP.';
+    kameraAktifMobile.value = false;
+    return;
+  }
+
+  kameraAktifMobile.value = true;
   setTimeout(async () => {
     try {
       const el = document.getElementById('mobileQrReader');
@@ -8295,14 +8518,22 @@ const daftarKategoriList = [
 
 let sidikPetaGpmTerakhir = '';
 
-watch([tabAktif, subTabGPMPublik, tiketGPMHasil], ([tab, sub, tiket]) => {
-  if (tab === 'gpm' && sub === 'aktif' && !tiket) {
+watch([tabAktif, subTabGPMPublik, tiketGPMHasil, userAktif], ([tab, sub, tiket, usr]) => {
+  if (!usr && tab === 'gpm' && sub === 'aktif' && !tiket) {
     sidikPetaGpmTerakhir = '';
-    setTimeout(inisialisasiPetaGpm, 220);
+    setTimeout(inisialisasiPetaGpm, 240);
   }
   if (tab === 'harga') sinkronisasiRealtimeService.picuSinkronMenu('harga');
   else if (tab === 'gpm') sinkronisasiRealtimeService.picuSinkronMenu('gpm');
   else if (tab === 'pasar') sinkronisasiRealtimeService.picuSinkronMenu('master');
+});
+
+watch([menuPetugas, modeKelolaGpmMobile, userAktif], ([menu, mode, usr]) => {
+  if (usr && menu === 'kelola-gpm' && mode === 'buat') {
+    setTimeout(inisialisasiPetaPickerGpmMobile, 220);
+  } else {
+    bersihkanPetaPickerGpmMobile();
+  }
 });
 
 watch(menuPetugas, () => {
@@ -8400,6 +8631,15 @@ onUnmounted(() => {
     timerJamGpmMobile = null;
   }
   hentikanScanKameraMobile();
+  if (bersihkanResizePetaGpm) {
+    bersihkanResizePetaGpm();
+    bersihkanResizePetaGpm = null;
+  }
+  if (mapInstance) {
+    try { mapInstance.remove(); } catch { /* abaikan */ }
+    mapInstance = null;
+  }
+  bersihkanPetaPickerGpmMobile();
 });
 
 // ===================== METHOD GPM MOBILE =====================
@@ -12845,6 +13085,130 @@ const eksekusiGantiFotoProfil = () => {
   z-index: 1;
   background: #f1f5f9;
   position: relative;
+}
+
+/* // Modul: Gaya Peta Picker Interaktif Jadwalkan GPM Baru Mobile */
+.m-gpm-picker-card {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 11px;
+  margin-bottom: 10px;
+}
+
+.m-gpm-picker-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+
+.m-gpm-picker-head strong {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.m-gpm-picker-head span {
+  font-size: 0.7rem;
+  color: #64748b;
+}
+
+.m-gpm-picker-search-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.m-gpm-picker-search-row input {
+  flex: 1;
+  min-width: 0;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 9px;
+  padding: 8px 10px;
+  font-size: 0.78rem;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.m-gpm-picker-btn {
+  border: none;
+  border-radius: 9px;
+  background: #1d4ed8;
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 0 11px;
+  white-space: nowrap;
+  min-height: 36px;
+}
+
+.m-gpm-picker-btn.gps {
+  background: #8b1e1e;
+}
+
+.m-gpm-picker-btn:disabled {
+  opacity: 0.6;
+}
+
+.m-gpm-picker-results {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 9px;
+  padding: 6px;
+  margin-bottom: 8px;
+  max-height: 150px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.m-gpm-picker-res-item {
+  text-align: left;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.m-gpm-picker-res-item strong {
+  font-size: 0.75rem;
+  color: #0f172a;
+}
+
+.m-gpm-picker-res-item span {
+  font-size: 0.68rem;
+  color: #64748b;
+}
+
+.m-gpm-picker-map {
+  width: 100%;
+  height: 230px;
+  min-height: 230px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1.5px solid #cbd5e1;
+  background: #e2e8f0;
+  position: relative;
+  z-index: 1;
+}
+
+.m-gpm-picker-info {
+  margin-top: 7px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 0.71rem;
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 .m-map-visual-card {

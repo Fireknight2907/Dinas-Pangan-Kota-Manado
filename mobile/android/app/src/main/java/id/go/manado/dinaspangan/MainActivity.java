@@ -22,6 +22,7 @@ import android.print.PrintManager;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
@@ -44,15 +45,21 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 public class MainActivity extends BridgeActivity {
     private static final int REQ_CODE_LOCATION = 7401;
+    private static final int REQ_CODE_CAMERA = 7402;
 
     private WebView activePrintWebView;
     private String pendingLocationCallbackId;
+    private String pendingCameraCallbackId;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (this.bridge != null && this.bridge.getWebView() != null) {
-            this.bridge.getWebView().addJavascriptInterface(new SipatokaanNativeBridge(), "SipatokaanAndroid");
+            WebView webView = this.bridge.getWebView();
+            WebSettings settings = webView.getSettings();
+            settings.setDomStorageEnabled(true);
+            settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+            webView.addJavascriptInterface(new SipatokaanNativeBridge(), "SipatokaanAndroid");
         }
     }
 
@@ -75,7 +82,26 @@ public class MainActivity extends BridgeActivity {
                 sendLocationResult(callbackId, false, 0, 0, 0,
                         "Izin lokasi ditolak. Aktifkan izin Lokasi untuk SIPATOKAAN di Pengaturan HP.");
             }
+        } else if (requestCode == REQ_CODE_CAMERA && pendingCameraCallbackId != null) {
+            String callbackId = pendingCameraCallbackId;
+            pendingCameraCallbackId = null;
+            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            sendCameraPermissionResult(callbackId, granted, granted ? "" : "Izin kamera ditolak. Aktifkan izin Kamera di Pengaturan HP.");
         }
+    }
+
+    private void sendCameraPermissionResult(final String callbackId, final boolean granted, final String errorMessage) {
+        runOnUiThread(() -> {
+            try {
+                if (this.bridge == null || this.bridge.getWebView() == null) return;
+                JSONObject obj = new JSONObject();
+                obj.put("callbackId", callbackId);
+                obj.put("granted", granted);
+                obj.put("error", errorMessage != null ? errorMessage : "");
+                String js = "window.__sipatokaanCamCallback && window.__sipatokaanCamCallback(" + obj.toString() + ");";
+                this.bridge.getWebView().evaluateJavascript(js, null);
+            } catch (Exception ignored) {}
+        });
     }
 
     // // Modul: Pengambilan Koordinat GPS Native Android (Fused / GPS / Jaringan + Timeout Aman)
@@ -230,6 +256,24 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public boolean isNativeReady() {
             return true;
+        }
+
+        @JavascriptInterface
+        public void requestCameraPermission(final String callbackId) {
+            runOnUiThread(() -> {
+                boolean camGranted = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA)
+                        == PackageManager.PERMISSION_GRANTED;
+                if (camGranted) {
+                    sendCameraPermissionResult(callbackId, true, "");
+                } else {
+                    pendingCameraCallbackId = callbackId;
+                    ActivityCompat.requestPermissions(
+                            MainActivity.this,
+                            new String[]{ Manifest.permission.CAMERA },
+                            REQ_CODE_CAMERA
+                    );
+                }
+            });
         }
 
         @JavascriptInterface

@@ -213,6 +213,7 @@ import { sinkronisasiRealtimeService } from '../services/SinkronisasiRealtimeSer
 import { formatDaftarPasarService } from '../services/FormatDaftarPasarService';
 import { paginasiAdminMobileService } from '../services/PaginasiAdminService';
 import { layananGpsMobileService } from '../services/LayananGpsMobileService';
+import { layananPetaLeafletService } from '../services/LayananPetaLeafletService';
 import BarPaginasiMobile from './BarPaginasiMobile.vue';
 
 const props = defineProps<{
@@ -234,6 +235,7 @@ const pasarTerpilihId = ref<string | null>(null);
 const halamanPasarPublik = ref(1);
 
 let mapPasar: L.Map | null = null;
+let bersihkanResizePetaPasar: (() => void) | null = null;
 let sidikPetaTerakhir = '';
 let berhentiSinkronPasar: (() => void) | null = null;
 
@@ -344,6 +346,10 @@ const renderPetaPasar = (paksaRender: boolean = false) => {
     const el = document.getElementById('petaDaftarPasarMobile');
     if (!el) return;
 
+    if (bersihkanResizePetaPasar) {
+      bersihkanResizePetaPasar();
+      bersihkanResizePetaPasar = null;
+    }
     if (mapPasar) {
       try { mapPasar.remove(); } catch { /* abaikan */ }
       mapPasar = null;
@@ -368,9 +374,7 @@ const renderPetaPasar = (paksaRender: boolean = false) => {
         attributionControl: false
       }).setView(pusat, targetDipilih ? 15 : 13);
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19
-      }).addTo(mapPasar);
+      layananPetaLeafletService.pasangLayerPetaAndal(mapPasar, { maxZoom: 19 });
 
       pasarBertitikPeta.value.forEach((pasar) => {
         const keyId = pasar.id || pasar.nama_pasar;
@@ -398,8 +402,7 @@ const renderPetaPasar = (paksaRender: boolean = false) => {
         });
       });
 
-      setTimeout(() => mapPasar?.invalidateSize(), 260);
-      setTimeout(() => mapPasar?.invalidateSize(), 650);
+      bersihkanResizePetaPasar = layananPetaLeafletService.jadwalkanPerbaikanUkuran(mapPasar, el);
     } catch (err) {
       console.warn('Gagal memuat peta Daftar Pasar Mobile:', err);
     }
@@ -455,6 +458,10 @@ onUnmounted(() => {
   if (berhentiSinkronPasar) {
     berhentiSinkronPasar();
     berhentiSinkronPasar = null;
+  }
+  if (bersihkanResizePetaPasar) {
+    bersihkanResizePetaPasar();
+    bersihkanResizePetaPasar = null;
   }
   if (mapPasar) {
     try { mapPasar.remove(); } catch { /* abaikan */ }

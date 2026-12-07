@@ -193,9 +193,10 @@ import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue';
 import L from 'leaflet';
 import { masterDataMobileService, type ItemMasterPasar } from '../services/MasterDataService';
 import { geocodingMobileService, type KandidatLokasiPeta } from '../services/GeocodingService';
-// // Modul: Layanan Paginasi & GPS Native Android Master Pasar Mobile (OOP)
+// // Modul: Layanan Paginasi, Peta Anti-Blokir & GPS Native Android Master Pasar Mobile (OOP)
 import { paginasiAdminMobileService } from '../services/PaginasiAdminService';
 import { layananGpsMobileService } from '../services/LayananGpsMobileService';
+import { layananPetaLeafletService } from '../services/LayananPetaLeafletService';
 
 const props = defineProps<{
   daftarPasarLengkap: ItemMasterPasar[];
@@ -248,6 +249,7 @@ const hasilPaginasiPasar = computed(() =>
 let mapAdmin: L.Map | null = null;
 let markerAktif: L.Marker | null = null;
 let markerLain: L.Marker[] = [];
+let bersihkanResizePetaAdmin: (() => void) | null = null;
 
 const jumlahBertitik = computed(() => (props.daftarPasarLengkap || []).filter((p) => p.punyaKoordinat).length);
 
@@ -304,6 +306,10 @@ const inisialisasiPetaAdmin = () => {
     const el = document.getElementById('petaAdminPasarMobile');
     if (!el) return;
 
+    if (bersihkanResizePetaAdmin) {
+      bersihkanResizePetaAdmin();
+      bersihkanResizePetaAdmin = null;
+    }
     if (mapAdmin) {
       try { mapAdmin.remove(); } catch { /* abaikan */ }
       mapAdmin = null;
@@ -321,9 +327,7 @@ const inisialisasiPetaAdmin = () => {
         attributionControl: false
       }).setView([geocodingMobileService.pusatManado.lat, geocodingMobileService.pusatManado.lng], 13);
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19
-      }).addTo(mapAdmin);
+      layananPetaLeafletService.pasangLayerPetaAndal(mapAdmin, { maxZoom: 19 });
 
       mapAdmin.on('click', (e: L.LeafletMouseEvent) => {
         pilihTitikDiPeta(e.latlng.lat, e.latlng.lng);
@@ -335,8 +339,7 @@ const inisialisasiPetaAdmin = () => {
         pasangPinAktif(Number(form.value.latitude), Number(form.value.longitude), true);
       }
 
-      setTimeout(() => mapAdmin?.invalidateSize(), 260);
-      setTimeout(() => mapAdmin?.invalidateSize(), 650);
+      bersihkanResizePetaAdmin = layananPetaLeafletService.jadwalkanPerbaikanUkuran(mapAdmin, el);
     } catch (err) {
       console.warn('Gagal memuat peta Admin Master Pasar Mobile:', err);
     }
@@ -518,6 +521,10 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  if (bersihkanResizePetaAdmin) {
+    bersihkanResizePetaAdmin();
+    bersihkanResizePetaAdmin = null;
+  }
   if (mapAdmin) {
     try { mapAdmin.remove(); } catch { /* abaikan */ }
     mapAdmin = null;
