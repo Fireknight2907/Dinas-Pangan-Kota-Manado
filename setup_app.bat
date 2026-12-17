@@ -30,7 +30,11 @@ set "IP_LAN=localhost"
 echo ===============================================================================
 echo     SISTEM INFORMASI PANGAN KOTA MANADO (SI PATOKAAN)
 echo     DINAS PANGAN PEMERINTAH KOTA MANADO
-echo     Skrip Setup Otomatis ^& Peluncur Aplikasi (Backend, Website, Mobile)
+if exist "!ROOT_DIR!mobile\package.json" (
+    echo     Skrip Setup Otomatis ^& Peluncur Aplikasi ^(Backend, Website, Mobile^)
+) else (
+    echo     Skrip Setup Otomatis ^& Peluncur Aplikasi ^(Backend ^& Website^)
+)
 echo ===============================================================================
 echo.
 
@@ -79,7 +83,11 @@ set "AUTO_MODE=0"
 echo.
 echo ===============================================================================
 echo   PILIH TINDAKAN SETUP SIPATOKAAN:
-echo   [1] Pasang Seluruh Dependensi ^& Siapkan .env (Backend, Website, Mobile)
+if exist "!ROOT_DIR!mobile\package.json" (
+    echo   [1] Pasang Seluruh Dependensi ^& Siapkan .env ^(Backend, Website, Mobile^)
+) else (
+    echo   [1] Pasang Seluruh Dependensi ^& Siapkan .env ^(Backend ^& Website^)
+)
 echo   [2] Buat ^& Inisialisasi Database PostgreSQL Mandiri (sipatokaan_db)
 echo   [3] Kompilasi Aset Website (Build Production)
 echo   [4] Jalankan Server API Backend Mandiri (Port 3000)
@@ -276,25 +284,32 @@ if not exist "!ROOT_DIR!!MOD_CEK!\node_modules" (
 exit /b 0
 
 :: ============================================================================
-:: SUBROUTINE: PASANG SELURUH DEPENDENSI (BACKEND, WEBSITE, MOBILE)
+:: SUBROUTINE: PASANG SELURUH DEPENDENSI (BACKEND, WEBSITE, & MOBILE OPSIONAL)
 :: ============================================================================
 :PASANG_SEMUA_DEPENDENSI
 echo.
 echo ===============================================================================
-echo [*] Memasang seluruh dependensi Node.js (Backend, Website, dan Mobile)...
+echo [*] Memasang seluruh dependensi Node.js proyek SIPATOKAAN...
 echo ===============================================================================
 
-call :INSTALL_SATU_MODUL "backend" "[1/3] Backend API"
+set "TOTAL_MOD=2"
+if exist "!ROOT_DIR!mobile\package.json" set "TOTAL_MOD=3"
+
+call :INSTALL_SATU_MODUL "backend" "[1/!TOTAL_MOD!] Backend API"
 if errorlevel 1 exit /b 1
 
-call :INSTALL_SATU_MODUL "website" "[2/3] Website Portal (React + Vite)"
+call :INSTALL_SATU_MODUL "website" "[2/!TOTAL_MOD!] Website Portal (React + Vite)"
 if errorlevel 1 exit /b 1
 
-call :INSTALL_SATU_MODUL "mobile" "[3/3] Mobile App (Vue + Ionic + Capacitor)"
-if errorlevel 1 exit /b 1
-
-echo.
-echo [V] Seluruh dependensi Backend, Website, dan Mobile berhasil terpasang.
+if exist "!ROOT_DIR!mobile\package.json" (
+    call :INSTALL_SATU_MODUL "mobile" "[3/3] Mobile App (Vue + Ionic + Capacitor)"
+    if errorlevel 1 exit /b 1
+    echo.
+    echo [V] Seluruh dependensi Backend, Website, dan Mobile berhasil terpasang.
+) else (
+    echo.
+    echo [V] Seluruh dependensi Backend dan Website berhasil terpasang.
+)
 exit /b 0
 
 :INSTALL_SATU_MODUL
@@ -339,14 +354,16 @@ if not exist "!ROOT_DIR!website\.env" (
     echo [V] Berkas website\.env sudah tersedia.
 )
 
-:: 2. Mobile .env
-if not exist "!ROOT_DIR!mobile\.env" (
-    if exist "!ROOT_DIR!mobile\.env.example" (
-        copy /y "!ROOT_DIR!mobile\.env.example" "!ROOT_DIR!mobile\.env" >nul
-        echo [V] Berkas mobile\.env dibuat otomatis dari mobile\.env.example.
+:: 2. Mobile .env (Opsional — hanya bila folder mobile tersedia)
+if exist "!ROOT_DIR!mobile\package.json" (
+    if not exist "!ROOT_DIR!mobile\.env" (
+        if exist "!ROOT_DIR!mobile\.env.example" (
+            copy /y "!ROOT_DIR!mobile\.env.example" "!ROOT_DIR!mobile\.env" >nul
+            echo [V] Berkas mobile\.env dibuat otomatis dari mobile\.env.example.
+        )
+    ) else (
+        echo [V] Berkas mobile\.env sudah tersedia.
     )
-) else (
-    echo [V] Berkas mobile\.env sudah tersedia.
 )
 
 :: 3. Backend .env
@@ -387,19 +404,26 @@ if not exist "!ROOT_DIR!website\node_modules\vite" (echo [X] Modul website\vite 
 if not exist "!ROOT_DIR!website\node_modules\react" (echo [X] Modul website\react belum terpasang. & set "ADA_KURANG=1")
 if not exist "!ROOT_DIR!website\node_modules\leaflet" (echo [X] Modul website\leaflet belum terpasang. & set "ADA_KURANG=1")
 if not exist "!ROOT_DIR!website\node_modules\html5-qrcode" (echo [X] Modul website\html5-qrcode belum terpasang. & set "ADA_KURANG=1")
-if not exist "!ROOT_DIR!mobile\node_modules\vite" (echo [X] Modul mobile\vite belum terpasang. & set "ADA_KURANG=1")
-if not exist "!ROOT_DIR!mobile\node_modules\vue" (echo [X] Modul mobile\vue belum terpasang. & set "ADA_KURANG=1")
-if not exist "!ROOT_DIR!mobile\node_modules\leaflet" (echo [X] Modul mobile\leaflet belum terpasang. & set "ADA_KURANG=1")
-if not exist "!ROOT_DIR!mobile\node_modules\html5-qrcode" (echo [X] Modul mobile\html5-qrcode belum terpasang. & set "ADA_KURANG=1")
 if not exist "!ROOT_DIR!backend\.env" (echo [X] Berkas backend\.env belum tersedia. & set "ADA_KURANG=1")
 if not exist "!ROOT_DIR!website\.env" (echo [X] Berkas website\.env belum tersedia. & set "ADA_KURANG=1")
-if not exist "!ROOT_DIR!mobile\.env" (echo [X] Berkas mobile\.env belum tersedia. & set "ADA_KURANG=1")
+
+if exist "!ROOT_DIR!mobile\package.json" (
+    if not exist "!ROOT_DIR!mobile\node_modules\vite" (echo [X] Modul mobile\vite belum terpasang. & set "ADA_KURANG=1")
+    if not exist "!ROOT_DIR!mobile\node_modules\vue" (echo [X] Modul mobile\vue belum terpasang. & set "ADA_KURANG=1")
+    if not exist "!ROOT_DIR!mobile\node_modules\leaflet" (echo [X] Modul mobile\leaflet belum terpasang. & set "ADA_KURANG=1")
+    if not exist "!ROOT_DIR!mobile\node_modules\html5-qrcode" (echo [X] Modul mobile\html5-qrcode belum terpasang. & set "ADA_KURANG=1")
+    if not exist "!ROOT_DIR!mobile\.env" (echo [X] Berkas mobile\.env belum tersedia. & set "ADA_KURANG=1")
+)
 
 if "!ADA_KURANG!"=="1" (
     echo [X] Masih ada requirement yang kurang. Pilih menu [1] untuk memasang ulang.
     exit /b 1
 )
-echo [V] Seluruh requirement Backend, Website, Mobile, dan berkas .env SIAP 100%%.
+if exist "!ROOT_DIR!mobile\package.json" (
+    echo [V] Seluruh requirement Backend, Website, Mobile, dan berkas .env SIAP 100%%.
+) else (
+    echo [V] Seluruh requirement Backend, Website, dan berkas .env SIAP 100%%.
+)
 exit /b 0
 
 :: ============================================================================
@@ -550,7 +574,11 @@ echo ===========================================================================
 echo [*] Menjalankan Server API Backend SIPATOKAAN...
 echo ===============================================================================
 echo [*] Server API Lokal         : http://localhost:3000
-echo [*] Alamat LAN ^(untuk APK^)   : http://!IP_LAN!:3000
+if exist "!ROOT_DIR!mobile\package.json" (
+    echo [*] Alamat LAN ^(untuk APK^)   : http://!IP_LAN!:3000
+) else (
+    echo [*] Alamat LAN ^(Jaringan^)    : http://!IP_LAN!:3000
+)
 echo [*] Adapter REST/RPC Lokal   : http://localhost:3000/rest/v1
 echo [*] Stream Realtime SSE      : http://localhost:3000/api/realtime/stream
 echo [*] Cek Kesehatan Database   : http://localhost:3000/api/kesehatan
@@ -586,7 +614,11 @@ echo [V] SIPATOKAAN BERHASIL DIJALANKAN.
 echo     - Website Portal (Lokal) : http://localhost:4173
 echo     - Website Portal (LAN)   : http://!IP_LAN!:4173
 echo     - Backend API (Lokal)    : http://localhost:3000
-echo     - Backend API (APK HP)   : http://!IP_LAN!:3000
+if exist "!ROOT_DIR!mobile\package.json" (
+    echo     - Backend API ^(APK HP^)   : http://!IP_LAN!:3000
+) else (
+    echo     - Backend API ^(LAN^)      : http://!IP_LAN!:3000
+)
 echo     - Cek Kesehatan Backend  : http://localhost:3000/api/kesehatan
 echo.
 echo [*] Membuka Website SIPATOKAAN di peramban utama...
