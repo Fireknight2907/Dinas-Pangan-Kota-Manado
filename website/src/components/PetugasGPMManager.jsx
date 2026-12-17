@@ -165,8 +165,12 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
     pesanError: ''
   });
 
-  // State Riwayat Kegiatan GPM & Ekspor Rekapitulasi
+  // State Riwayat Kegiatan GPM & Ekspor Rekapitulasi (Semua / Rentang Waktu)
   const [daftarRiwayat, setDaftarRiwayat] = useState([]);
+  const [filterRiwayatMulai, setFilterRiwayatMulai] = useState('');
+  const [filterRiwayatAkhir, setFilterRiwayatAkhir] = useState('');
+  const [presetRiwayat, setPresetRiwayat] = useState('semua'); // 'semua' | '7hari' | '30hari' | 'bulan_ini' | 'kustom'
+  const [sedangEksporBanyakRiwayat, setSedangEksporBanyakRiwayat] = useState(false);
   const [modalRiwayatDetail, setModalRiwayatDetail] = useState({
     buka: false,
     acara: null,
@@ -453,13 +457,60 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
     }
   };
 
-  // Ekspor Rekapitulasi Data Pendaftar ke Excel Resmi (.xlsx)
+  // Ekspor Rekapitulasi Data Pendaftar ke Excel Resmi (.xlsx) — 1 Acara
   const handleEksporLangsungRiwayat = async (acara) => {
     try {
       const res = await gpmService.ambilPendaftarAcara(acara.id);
       gpmService.eksporKeExcel(acara, res.data || [], infoPenandatanganResmi);
     } catch (err) {
       alert('Gagal mengunduh berkas rekap Excel: ' + err.message);
+    }
+  };
+
+  // Preset & Filter Rentang Tanggal Riwayat GPM
+  const handlePilihPresetRiwayat = (preset) => {
+    setPresetRiwayat(preset);
+    const { tanggalMulai, tanggalAkhir } = gpmService.hitungRentangPresetWITA(preset);
+    setFilterRiwayatMulai(tanggalMulai);
+    setFilterRiwayatAkhir(tanggalAkhir);
+    setHalamanRiwayatGpm(1);
+  };
+
+  const riwayatTerfilter = gpmService.saringAcaraRentangTanggal(
+    daftarRiwayat,
+    filterRiwayatMulai,
+    filterRiwayatAkhir
+  );
+
+  // Ekspor Massal / Rentang Waktu Seluruh Riwayat GPM Terfilter ke 1 File Excel (.xlsx) Multi-Sheet
+  const handleEksporBanyakRiwayat = async () => {
+    if (riwayatTerfilter.length === 0) {
+      alert('Tidak ada data riwayat kegiatan GPM pada rentang waktu yang dipilih untuk diunduh.');
+      return;
+    }
+    setSedangEksporBanyakRiwayat(true);
+    try {
+      const petaPendaftar = {};
+      await Promise.all(
+        riwayatTerfilter.map(async (acara) => {
+          try {
+            const res = await gpmService.ambilPendaftarAcara(acara.id);
+            petaPendaftar[String(acara.id)] = Array.isArray(res?.data) ? res.data : [];
+          } catch {
+            petaPendaftar[String(acara.id)] = [];
+          }
+        })
+      );
+      gpmService.eksporBanyakAcaraKeExcel(riwayatTerfilter, petaPendaftar, {
+        penandatangan: infoPenandatanganResmi,
+        tanggalMulai: filterRiwayatMulai,
+        tanggalAkhir: filterRiwayatAkhir,
+        judulDokumen: 'REKAPITULASI RIWAYAT KEGIATAN GERAKAN PANGAN MURAH (GPM)'
+      });
+    } catch (err) {
+      alert('Gagal mengunduh rekap Excel massal: ' + (err?.message || 'Terjadi kesalahan'));
+    } finally {
+      setSedangEksporBanyakRiwayat(false);
     }
   };
 
@@ -1074,7 +1125,7 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                     📜 Riwayat Kegiatan Gerakan Pangan Murah (GPM)
                   </h2>
                   <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b' }}>
-                    Arsip kegiatan GPM yang telah diselesaikan atau melewati jam tutup WITA. {isKabid ? 'Kepala Bidang dapat mengunduh Excel dan menghapus arsip.' : 'Staf dapat meninjau antrean dan mengunduh Excel.'}
+                    Arsip kegiatan GPM yang telah diselesaikan atau melewati jam tutup WITA. {isKabid ? 'Kepala Bidang dapat mengunduh Excel (satuan, semua, maupun rentang waktu) dan menghapus arsip.' : 'Staf dapat meninjau antrean dan mengunduh Excel (satuan, semua, maupun rentang waktu).'}
                   </p>
                 </div>
                 <button
@@ -1086,6 +1137,82 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                 </button>
               </div>
 
+              {/* // Modul: Bar Filter Rentang Waktu & Unduh Excel Semua / Rentang Riwayat GPM */}
+              {daftarRiwayat.length > 0 && (
+                <div className="gpm-riwayat-filter-bar">
+                  <div className="gpm-riwayat-filter-left">
+                    <div className="gpm-riwayat-presets">
+                      {[
+                        { key: 'semua', label: 'Semua' },
+                        { key: '7hari', label: '7 Hari' },
+                        { key: '30hari', label: '30 Hari' },
+                        { key: 'bulan_ini', label: 'Bulan Ini' }
+                      ].map((p) => (
+                        <button
+                          key={p.key}
+                          type="button"
+                          className={`gpm-riwayat-preset-btn ${presetRiwayat === p.key ? 'active' : ''}`}
+                          onClick={() => handlePilihPresetRiwayat(p.key)}
+                        >
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="gpm-riwayat-dates">
+                      <label className="gpm-riwayat-date-field">
+                        <span>Dari</span>
+                        <input
+                          type="date"
+                          value={filterRiwayatMulai}
+                          onChange={(e) => {
+                            setFilterRiwayatMulai(e.target.value);
+                            setPresetRiwayat('kustom');
+                            setHalamanRiwayatGpm(1);
+                          }}
+                        />
+                      </label>
+                      <span className="gpm-riwayat-date-sep">–</span>
+                      <label className="gpm-riwayat-date-field">
+                        <span>Sampai</span>
+                        <input
+                          type="date"
+                          value={filterRiwayatAkhir}
+                          onChange={(e) => {
+                            setFilterRiwayatAkhir(e.target.value);
+                            setPresetRiwayat('kustom');
+                            setHalamanRiwayatGpm(1);
+                          }}
+                        />
+                      </label>
+                      {(filterRiwayatMulai || filterRiwayatAkhir) && (
+                        <button
+                          type="button"
+                          className="gpm-riwayat-reset-btn"
+                          onClick={() => handlePilihPresetRiwayat('semua')}
+                        >
+                          ✕ Reset
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="gpm-riwayat-batch-excel-btn"
+                    disabled={sedangEksporBanyakRiwayat || riwayatTerfilter.length === 0}
+                    onClick={handleEksporBanyakRiwayat}
+                    title="Unduh rekapitulasi ringkasan & daftar hadir seluruh kegiatan GPM sesuai filter ke 1 file Excel (.xlsx)"
+                  >
+                    {sedangEksporBanyakRiwayat
+                      ? '⏳ Menyiapkan Excel...'
+                      : (filterRiwayatMulai || filterRiwayatAkhir)
+                        ? `📥 Unduh Rentang Excel (.xlsx) (${riwayatTerfilter.length})`
+                        : `📥 Unduh Semua Excel (.xlsx) (${riwayatTerfilter.length})`}
+                  </button>
+                </div>
+              )}
+
               {daftarRiwayat.length === 0 ? (
                 <div className="empty-history-box">
                   <span style={{ fontSize: '2.5rem', display: 'block', marginBottom: '8px' }}>📭</span>
@@ -1094,8 +1221,23 @@ export default function PetugasGPMManager({ token: _token, pengguna, subTabAwal 
                     Kegiatan GPM yang telah diselesaikan akan otomatis terarsip di sini.
                   </p>
                 </div>
+              ) : riwayatTerfilter.length === 0 ? (
+                <div className="empty-history-box">
+                  <span style={{ fontSize: '2.3rem', display: 'block', marginBottom: '8px' }}>📅</span>
+                  <h4 style={{ margin: '0 0 6px 0', color: '#1e293b' }}>Tidak Ada Riwayat pada Rentang Waktu Ini</h4>
+                  <p style={{ margin: '0 0 14px 0', fontSize: '0.86rem', color: '#64748b' }}>
+                    Ubah rentang tanggal atau tampilkan kembali seluruh arsip kegiatan GPM ({daftarRiwayat.length} kegiatan).
+                  </p>
+                  <button
+                    type="button"
+                    className="gpm-riwayat-preset-btn active"
+                    onClick={() => handlePilihPresetRiwayat('semua')}
+                  >
+                    Tampilkan Semua Riwayat ({daftarRiwayat.length})
+                  </button>
+                </div>
               ) : (() => {
-                const pagRiwayatGpm = paginasiAdminService.paginasi(daftarRiwayat, halamanRiwayatGpm, 6);
+                const pagRiwayatGpm = paginasiAdminService.paginasi(riwayatTerfilter, halamanRiwayatGpm, 6);
                 return (
                   <>
                     <div className="history-cards-grid">

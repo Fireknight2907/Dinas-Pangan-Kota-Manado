@@ -194,8 +194,12 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
     pencarian: '',
     kecamatan: 'Semua',
     status: 'Aktif',
-    urutan: 'terbaru'
+    urutan: 'terbaru',
+    tanggalMulai: '',
+    tanggalAkhir: '',
+    presetTanggal: 'semua'
   });
+  const [sedangEksporCekGpmMassal, setSedangEksporCekGpmMassal] = useState(false);
   const [halamanCekGpm, setHalamanCekGpm] = useState(1);
   // // Modul: Pengelola Halaman Terpusat untuk Semua Daftar Panjang di Dashboard (Anti-Memanjang)
   const [petaHalamanList, setPetaHalamanList] = useState({});
@@ -4879,7 +4883,8 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
           const ringkasGlobal = paginasiAdminService.ringkasAgendaGPM(rekapitulasiGPMList);
           const daftarKecCekGpm = Array.from(new Set(rekapitulasiGPMList.map(g => g.kecamatan).filter(k => k && k !== '-'))).sort((a, b) => a.localeCompare(b, 'id-ID'));
 
-          const daftarCekGpmTerfilter = rekapitulasiGPMList
+          const daftarCekGpmTerfilter = gpmService
+            .saringAcaraRentangTanggal(rekapitulasiGPMList, filterCekGpm.tanggalMulai, filterCekGpm.tanggalAkhir)
             .filter((g) => {
               if (filterCekGpm.kecamatan !== 'Semua' && g.kecamatan !== filterCekGpm.kecamatan) return false;
               if (filterCekGpm.status === 'Aktif' && String(g.status || '').toLowerCase() !== 'aktif') return false;
@@ -4896,6 +4901,40 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
               }
               return String(b.tanggal || '').localeCompare(String(a.tanggal || ''));
             });
+
+          const handlePilihPresetCekGpm = (preset) => {
+            const { tanggalMulai, tanggalAkhir } = gpmService.hitungRentangPresetWITA(preset);
+            setFilterCekGpm((prev) => ({ ...prev, presetTanggal: preset, tanggalMulai, tanggalAkhir }));
+            setHalamanCekGpm(1);
+          };
+
+          const handleUnduhSemuaCekGpm = async () => {
+            if (daftarCekGpmTerfilter.length === 0) {
+              alert('Tidak ada kegiatan GPM yang sesuai filter untuk diunduh.');
+              return;
+            }
+            setSedangEksporCekGpmMassal(true);
+            try {
+              const petaPendaftar = {};
+              daftarCekGpmTerfilter.forEach((g) => {
+                petaPendaftar[String(g.id)] = listPendaftarAman.filter(
+                  (p) => String(p.acara_id) === String(g.id)
+                );
+              });
+              gpmService.eksporBanyakAcaraKeExcel(daftarCekGpmTerfilter, petaPendaftar, {
+                penandatangan: ambilInfoPenandatangan('Kadis'),
+                tanggalMulai: filterCekGpm.tanggalMulai,
+                tanggalAkhir: filterCekGpm.tanggalAkhir,
+                judulDokumen: filterCekGpm.status === 'Selesai'
+                  ? 'REKAPITULASI RIWAYAT KEGIATAN GERAKAN PANGAN MURAH (GPM)'
+                  : 'REKAPITULASI KEGIATAN AKTIF GERAKAN PANGAN MURAH (GPM)'
+              });
+            } catch (err) {
+              alert('Gagal mengunduh Excel: ' + (err?.message || 'Terjadi kesalahan'));
+            } finally {
+              setSedangEksporCekGpmMassal(false);
+            }
+          };
 
           const ringkasTerfilter = paginasiAdminService.ringkasAgendaGPM(daftarCekGpmTerfilter);
           const pagCekGpm = paginasiAdminService.paginasi(daftarCekGpmTerfilter, halamanCekGpm, 3);
@@ -4960,6 +4999,77 @@ export default function PetugasDashboard({ pengguna, onKeluar }) {
                     <option value="terlama">🗓️ Tanggal Terlama</option>
                     <option value="hadir-terbanyak">👥 Realisasi Hadir Tertinggi</option>
                   </select>
+                </div>
+
+                {/* // Modul: Filter Rentang Tanggal & Unduh Excel Semua/Terfilter (Admin Cek GPM) */}
+                <div className="gpm-riwayat-filter-bar" style={{ marginTop: '10px', marginBottom: 0 }}>
+                  <div className="gpm-riwayat-filter-left">
+                    <div className="gpm-riwayat-presets">
+                      {[
+                        { key: 'semua', label: 'Semua' },
+                        { key: '7hari', label: '7 Hari' },
+                        { key: '30hari', label: '30 Hari' },
+                        { key: 'bulan_ini', label: 'Bulan Ini' }
+                      ].map((p) => (
+                        <button
+                          key={p.key}
+                          type="button"
+                          className={`gpm-riwayat-preset-btn ${(filterCekGpm.presetTanggal || 'semua') === p.key ? 'active' : ''}`}
+                          onClick={() => handlePilihPresetCekGpm(p.key)}
+                        >
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="gpm-riwayat-dates">
+                      <label className="gpm-riwayat-date-field">
+                        <span>Dari</span>
+                        <input
+                          type="date"
+                          value={filterCekGpm.tanggalMulai || ''}
+                          onChange={(e) => {
+                            setFilterCekGpm((prev) => ({ ...prev, tanggalMulai: e.target.value, presetTanggal: 'kustom' }));
+                            setHalamanCekGpm(1);
+                          }}
+                        />
+                      </label>
+                      <span className="gpm-riwayat-date-sep">–</span>
+                      <label className="gpm-riwayat-date-field">
+                        <span>Sampai</span>
+                        <input
+                          type="date"
+                          value={filterCekGpm.tanggalAkhir || ''}
+                          onChange={(e) => {
+                            setFilterCekGpm((prev) => ({ ...prev, tanggalAkhir: e.target.value, presetTanggal: 'kustom' }));
+                            setHalamanCekGpm(1);
+                          }}
+                        />
+                      </label>
+                      {(filterCekGpm.tanggalMulai || filterCekGpm.tanggalAkhir) && (
+                        <button
+                          type="button"
+                          className="gpm-riwayat-reset-btn"
+                          onClick={() => handlePilihPresetCekGpm('semua')}
+                        >
+                          ✕ Reset
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="gpm-riwayat-batch-excel-btn"
+                    disabled={sedangEksporCekGpmMassal || daftarCekGpmTerfilter.length === 0}
+                    onClick={handleUnduhSemuaCekGpm}
+                  >
+                    {sedangEksporCekGpmMassal
+                      ? '⏳ Menyiapkan Excel...'
+                      : (filterCekGpm.tanggalMulai || filterCekGpm.tanggalAkhir)
+                        ? `📥 Unduh Rentang Excel (.xlsx) (${daftarCekGpmTerfilter.length})`
+                        : `📥 Unduh Semua Excel (.xlsx) (${daftarCekGpmTerfilter.length})`}
+                  </button>
                 </div>
               </div>
 

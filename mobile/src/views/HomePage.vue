@@ -1747,7 +1747,7 @@
                     📜 Riwayat Kegiatan GPM
                   </h3>
                   <p style="margin: 2px 0 0 0; font-size: 0.76rem; color: #64748b;">
-                    Arsip kegiatan selesai / lewat jam WITA. {{ isKabid ? 'Kabid dapat ekspor Excel & hapus arsip.' : 'Staf dapat tinjau & unduh Excel.' }}
+                    Arsip kegiatan selesai / lewat jam WITA. {{ isKabid ? 'Kabid dapat ekspor Excel (satuan/semua/rentang) & hapus arsip.' : 'Staf dapat tinjau & unduh Excel (satuan/semua/rentang).' }}
                   </p>
                 </div>
                 <button
@@ -1759,14 +1759,90 @@
                 </button>
               </div>
 
+              <!-- // Modul: Filter Rentang Waktu & Unduh Excel Semua / Terfilter Riwayat GPM Mobile -->
+              <div v-if="daftarRiwayatGPM.length > 0" class="m-riwayat-filter-box">
+                <div class="m-riwayat-presets">
+                  <button
+                    v-for="p in [
+                      { key: 'semua', label: 'Semua' },
+                      { key: '7hari', label: '7 Hari' },
+                      { key: '30hari', label: '30 Hari' },
+                      { key: 'bulan_ini', label: 'Bulan Ini' }
+                    ]"
+                    :key="p.key"
+                    type="button"
+                    :class="['m-riwayat-preset-btn', presetRiwayatGpmMobile === p.key ? 'active' : '']"
+                    @click="pilihPresetRiwayatGpmMobile(p.key as any)"
+                  >
+                    {{ p.label }}
+                  </button>
+                </div>
+
+                <div class="m-riwayat-date-row">
+                  <label class="m-riwayat-date-field">
+                    <span>Dari</span>
+                    <input
+                      v-model="filterRiwayatMulaiMobile"
+                      type="date"
+                      @change="presetRiwayatGpmMobile = 'kustom'; aturHalMobile('kelola-gpm-riwayat', 1)"
+                    />
+                  </label>
+                  <label class="m-riwayat-date-field">
+                    <span>Sampai</span>
+                    <input
+                      v-model="filterRiwayatAkhirMobile"
+                      type="date"
+                      @change="presetRiwayatGpmMobile = 'kustom'; aturHalMobile('kelola-gpm-riwayat', 1)"
+                    />
+                  </label>
+                </div>
+
+                <div class="m-riwayat-batch-row">
+                  <button
+                    type="button"
+                    class="m-riwayat-batch-excel-btn"
+                    :disabled="sedangEksporBanyakRiwayatMobile || daftarRiwayatGPMTerfilter.length === 0"
+                    @click="unduhBanyakRiwayatMobile()"
+                  >
+                    {{ sedangEksporBanyakRiwayatMobile
+                      ? '⏳ Menyiapkan Excel...'
+                      : (filterRiwayatMulaiMobile || filterRiwayatAkhirMobile)
+                        ? `📥 Unduh Rentang Excel (.xlsx) (${daftarRiwayatGPMTerfilter.length})`
+                        : `📥 Unduh Semua Excel (.xlsx) (${daftarRiwayatGPMTerfilter.length})` }}
+                  </button>
+                  <button
+                    v-if="filterRiwayatMulaiMobile || filterRiwayatAkhirMobile"
+                    type="button"
+                    class="m-riwayat-reset-btn"
+                    @click="pilihPresetRiwayatGpmMobile('semua')"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+
               <div v-if="daftarRiwayatGPM.length === 0" class="m-gpm-empty-card">
                 <span class="m-gpm-empty-ico">📭</span>
                 <h4>Belum Ada Riwayat GPM</h4>
                 <p>Kegiatan GPM yang telah selesai akan otomatis terarsip di sini.</p>
               </div>
 
+              <div v-else-if="daftarRiwayatGPMTerfilter.length === 0" class="m-gpm-empty-card">
+                <span class="m-gpm-empty-ico">📅</span>
+                <h4>Tidak Ada Riwayat pada Rentang Ini</h4>
+                <p>Ubah rentang tanggal atau tampilkan kembali seluruh arsip ({{ daftarRiwayatGPM.length }} kegiatan).</p>
+                <button
+                  type="button"
+                  class="m-riwayat-preset-btn active"
+                  style="margin-top: 8px;"
+                  @click="pilihPresetRiwayatGpmMobile('semua')"
+                >
+                  Tampilkan Semua ({{ daftarRiwayatGPM.length }})
+                </button>
+              </div>
+
               <div v-else class="m-history-cards-wrap">
-                <div v-for="acara in pagMobile('kelola-gpm-riwayat', daftarRiwayatGPM, 4).items" :key="acara.id" class="m-history-event-card">
+                <div v-for="acara in pagMobile('kelola-gpm-riwayat', daftarRiwayatGPMTerfilter, 4).items" :key="acara.id" class="m-history-event-card">
                   <div class="m-history-card-top">
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
                       <span class="m-history-tag-done">✓ Selesai</span>
@@ -1845,7 +1921,7 @@
                   </div>
                 </div>
                 <BarPaginasiMobile
-                  :hasil-paginasi="pagMobile('kelola-gpm-riwayat', daftarRiwayatGPM, 4)"
+                  :hasil-paginasi="pagMobile('kelola-gpm-riwayat', daftarRiwayatGPMTerfilter, 4)"
                   label-satuan="riwayat"
                   @ganti-halaman="aturHalMobile('kelola-gpm-riwayat', $event)"
                 />
@@ -3224,6 +3300,63 @@
                 <option value="Semua">📍 Semua Kecamatan</option>
                 <option v-for="k in daftarKecamatanGPMKadisMobile" :key="k" :value="k">{{ k }}</option>
               </select>
+            </div>
+            <!-- // Modul: Filter Rentang Waktu & Unduh Excel Massal (Admin Cek GPM Mobile) -->
+            <div class="m-riwayat-presets" style="margin-top: 8px;">
+              <button
+                v-for="p in [
+                  { key: 'semua', label: 'Semua' },
+                  { key: '7hari', label: '7 Hari' },
+                  { key: '30hari', label: '30 Hari' },
+                  { key: 'bulan_ini', label: 'Bulan Ini' }
+                ]"
+                :key="p.key"
+                type="button"
+                :class="['m-riwayat-preset-btn', (filterCekGpmMobile.presetTanggal || 'semua') === p.key ? 'active' : '']"
+                @click="pilihPresetCekGpmMobile(p.key as any)"
+              >
+                {{ p.label }}
+              </button>
+            </div>
+            <div class="m-riwayat-date-row" style="margin-top: 6px;">
+              <label class="m-riwayat-date-field">
+                <span>Dari</span>
+                <input
+                  v-model="filterCekGpmMobile.tanggalMulai"
+                  type="date"
+                  @change="filterCekGpmMobile.presetTanggal = 'kustom'; halamanCekGpmMobile = 1"
+                />
+              </label>
+              <label class="m-riwayat-date-field">
+                <span>Sampai</span>
+                <input
+                  v-model="filterCekGpmMobile.tanggalAkhir"
+                  type="date"
+                  @change="filterCekGpmMobile.presetTanggal = 'kustom'; halamanCekGpmMobile = 1"
+                />
+              </label>
+            </div>
+            <div class="m-riwayat-batch-row" style="margin-top: 8px;">
+              <button
+                type="button"
+                class="m-riwayat-batch-excel-btn"
+                :disabled="sedangEksporBanyakCekGpmMobile || daftarCekGpmTerfilterMobile.length === 0"
+                @click="unduhBanyakCekGpmMobile()"
+              >
+                {{ sedangEksporBanyakCekGpmMobile
+                  ? '⏳ Menyiapkan Excel...'
+                  : (filterCekGpmMobile.tanggalMulai || filterCekGpmMobile.tanggalAkhir)
+                    ? `📥 Unduh Rentang Excel (.xlsx) (${daftarCekGpmTerfilterMobile.length})`
+                    : `📥 Unduh Semua Excel (.xlsx) (${daftarCekGpmTerfilterMobile.length})` }}
+              </button>
+              <button
+                v-if="filterCekGpmMobile.tanggalMulai || filterCekGpmMobile.tanggalAkhir"
+                type="button"
+                class="m-riwayat-reset-btn"
+                @click="pilihPresetCekGpmMobile('semua')"
+              >
+                ✕
+              </button>
             </div>
           </div>
 
@@ -5517,11 +5650,72 @@
           @lihat-harga-pasar="lihatHargaDariDaftarPasarMobile"
         />
 
+        <!-- KONTEN D: HALAMAN TENTANG PEMBUAT (UNIVERSITAS KATOLIK DE LA SALLE — KELOMPOK 14 MPPL) -->
+        <div v-else-if="tabAktif === 'tentang'" class="m-tentang-page">
+          <button
+            type="button"
+            class="m-tentang-back-btn"
+            @click="tabAktif = tabSebelumTentangMobile || 'harga'"
+          >
+            ← {{ tabSebelumTentangMobile === 'gpm' ? 'Kembali ke GPM' : tabSebelumTentangMobile === 'pasar' ? 'Kembali ke Daftar Pasar' : 'Kembali ke Harga Pangan' }}
+          </button>
+
+          <div class="m-tentang-card">
+            <div class="m-tentang-top-bar" aria-hidden="true"></div>
+            <div class="m-tentang-logo-wrap">
+              <img
+                src="/logo-delasalle.png"
+                alt="Logo Universitas Katolik De La Salle Manado"
+                class="m-tentang-logo-img"
+              />
+            </div>
+            <span class="m-tentang-eyebrow">Tentang Pengembang</span>
+            <h2 class="m-tentang-title">Dibuat oleh Universitas Katolik De La Salle</h2>
+            <div class="m-tentang-group-pill">Kelompok 14 MPPL</div>
+            <div class="m-tentang-divider"></div>
+            <p class="m-tentang-members-label">Anggota Tim</p>
+            <div class="m-tentang-members-grid">
+              <div
+                v-for="anggota in [
+                  { nama: 'Edrick', inisial: 'E' },
+                  { nama: 'Effrend', inisial: 'E' },
+                  { nama: 'Regina', inisial: 'R' },
+                  { nama: 'Mareta', inisial: 'M' }
+                ]"
+                :key="anggota.nama"
+                class="m-tentang-member-chip"
+              >
+                <span class="m-tentang-avatar">{{ anggota.inisial }}</span>
+                <span class="m-tentang-name">{{ anggota.nama }}</span>
+              </div>
+            </div>
+            <p class="m-tentang-footnote">
+              SIPATOKAAN — Sistem Informasi Pangan Kota Manado • Dinas Pangan Pemerintah Kota Manado
+            </p>
+          </div>
+        </div>
+
         <!-- 8. Footer Mobile -->
         <div class="mobile-source-footer">
           <p>Sumber Resmi: Dinas Pangan Pemerintah Kota Manado</p>
         </div>
       </ion-content>
+
+      <!-- // Modul: Ikon Informasi Kecil Kanan Bawah pada Tampilan Umum (Harga, GPM, Daftar Pasar) -->
+      <button
+        v-if="tabAktif !== 'tentang'"
+        type="button"
+        class="m-public-info-fab"
+        title="Tentang Pembuat Aplikasi"
+        aria-label="Tentang Pembuat Aplikasi"
+        @click="bukaTentangPembuatMobile"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" y1="16" x2="12" y2="12" />
+          <line x1="12" y1="8" x2="12.01" y2="8" />
+        </svg>
+      </button>
 
       <!-- // Modul: Navigasi Bawah Mengambang Frosted Glass Publik (Ramah Jempol — Harga, GPM, Pasar, Masuk) -->
       <nav class="m-floating-bottom-nav is-public" aria-label="Navigasi Utama Publik">
@@ -7146,8 +7340,15 @@ const _pilihAcaraGpmById = async (id: string) => {
 const tampilanMode = ref<'publik' | 'login' | 'petugas'>('publik');
 const userAktif = ref<AkunPengguna | null>(penggunaMobileService.ambilUserSesi() || (hargaPanganMobileService.ambilUser() as any));
 
-// Tab Navigasi Publik ('harga' | 'gpm')
+// Tab Navigasi Publik ('harga' | 'gpm' | 'pasar' | 'tentang')
 const tabAktif = ref('harga');
+const tabSebelumTentangMobile = ref('harga');
+const bukaTentangPembuatMobile = () => {
+  if (tabAktif.value !== 'tentang') {
+    tabSebelumTentangMobile.value = tabAktif.value || 'harga';
+  }
+  tabAktif.value = 'tentang';
+};
 
 // Konfigurasi Koneksi Server Dual-Mode (Cloud Supabase <-> PostgreSQL Lokal Realtime SSE)
 const tampilkanModalServer = ref(false);
@@ -7511,6 +7712,24 @@ const tabDaftarGpmMobile = ref<'aktif' | 'riwayat'>('aktif');
 const tabAcaraGpmMobile = ref<'scan' | 'antrean'>('scan');
 const sedangUnduhTiketMobile = ref(false);
 const daftarRiwayatGPM = ref<ItemAcaraGPM[]>([]);
+const filterRiwayatMulaiMobile = ref('');
+const filterRiwayatAkhirMobile = ref('');
+const presetRiwayatGpmMobile = ref<'semua' | '7hari' | '30hari' | 'bulan_ini' | 'kustom'>('semua');
+const sedangEksporBanyakRiwayatMobile = ref(false);
+const daftarRiwayatGPMTerfilter = computed(() =>
+  gpmMobileService.saringAcaraRentangTanggal(
+    daftarRiwayatGPM.value,
+    filterRiwayatMulaiMobile.value,
+    filterRiwayatAkhirMobile.value
+  )
+);
+const pilihPresetRiwayatGpmMobile = (preset: 'semua' | '7hari' | '30hari' | 'bulan_ini') => {
+  presetRiwayatGpmMobile.value = preset;
+  const { tanggalMulai, tanggalAkhir } = gpmMobileService.hitungRentangPresetWITA(preset);
+  filterRiwayatMulaiMobile.value = tanggalMulai;
+  filterRiwayatAkhirMobile.value = tanggalAkhir;
+  aturHalMobile('kelola-gpm-riwayat', 1);
+};
 const detailRiwayatPendaftar = ref<{ [key: string]: any[] }>({});
 const riwayatTerbukaId = ref<string | null>(null);
 const sedangSelesaikanAcaraMobile = ref(false);
@@ -8190,8 +8409,19 @@ const cariMasterKomoditasMobile = ref('');
 const filterCekGpmMobile = ref({
   pencarian: '',
   kecamatan: 'Semua',
-  status: 'Aktif'
+  status: 'Aktif',
+  tanggalMulai: '',
+  tanggalAkhir: '',
+  presetTanggal: 'semua'
 });
+const sedangEksporBanyakCekGpmMobile = ref(false);
+const pilihPresetCekGpmMobile = (preset: 'semua' | '7hari' | '30hari' | 'bulan_ini') => {
+  const { tanggalMulai, tanggalAkhir } = gpmMobileService.hitungRentangPresetWITA(preset);
+  filterCekGpmMobile.value.presetTanggal = preset;
+  filterCekGpmMobile.value.tanggalMulai = tanggalMulai;
+  filterCekGpmMobile.value.tanggalAkhir = tanggalAkhir;
+  halamanCekGpmMobile.value = 1;
+};
 
 const formKomoditasMasterMobile = ref({
   kelompok_komoditas: '',
@@ -8941,7 +9171,7 @@ const unduhRekapAktifMobile = () => {
   gpmMobileService.eksporKeExcel(acaraGPMDipilih.value, pendaftarGPMList.value, ambilInfoPenandatanganMobile('Kabid'));
 };
 
-// Unduh Rekap Data Kegiatan Riwayat ke Excel Resmi (.xlsx)
+// Unduh Rekap Data Kegiatan Riwayat ke Excel Resmi (.xlsx) — 1 Acara
 const unduhRekapRiwayatMobile = async (acara: ItemAcaraGPM) => {
   try {
     let pendaftar = detailRiwayatPendaftar.value[acara.id];
@@ -8953,6 +9183,44 @@ const unduhRekapRiwayatMobile = async (acara: ItemAcaraGPM) => {
     gpmMobileService.eksporKeExcel(acara, pendaftar, ambilInfoPenandatanganMobile('Kabid'));
   } catch (err: any) {
     alert('Gagal mengunduh berkas Excel: ' + err.message);
+  }
+};
+
+// Unduh Rekap Massal / Rentang Waktu Riwayat GPM ke 1 File Excel (.xlsx) Multi-Sheet
+const unduhBanyakRiwayatMobile = async () => {
+  const target = daftarRiwayatGPMTerfilter.value;
+  if (target.length === 0) {
+    alert('Tidak ada data riwayat GPM pada rentang waktu ini untuk diunduh.');
+    return;
+  }
+  sedangEksporBanyakRiwayatMobile.value = true;
+  try {
+    const petaPendaftar: Record<string, any[]> = {};
+    await Promise.all(
+      target.map(async (acara) => {
+        let list = detailRiwayatPendaftar.value[acara.id];
+        if (!list) {
+          try {
+            const res = await gpmMobileService.ambilPendaftarAcara(acara.id);
+            list = res.data || [];
+            detailRiwayatPendaftar.value[acara.id] = list;
+          } catch {
+            list = [];
+          }
+        }
+        petaPendaftar[String(acara.id)] = list;
+      })
+    );
+    gpmMobileService.eksporBanyakAcaraKeExcel(target, petaPendaftar, {
+      penandatangan: ambilInfoPenandatanganMobile('Kabid'),
+      tanggalMulai: filterRiwayatMulaiMobile.value,
+      tanggalAkhir: filterRiwayatAkhirMobile.value,
+      judulDokumen: 'REKAPITULASI RIWAYAT KEGIATAN GERAKAN PANGAN MURAH (GPM)'
+    });
+  } catch (err: any) {
+    alert('Gagal mengunduh rekap Excel massal: ' + (err?.message || 'Terjadi kesalahan'));
+  } finally {
+    sedangEksporBanyakRiwayatMobile.value = false;
   }
 };
 
@@ -11181,14 +11449,55 @@ const ringkasanGlobalCekGpmMobile = computed(() =>
 const daftarCekGpmTerfilterMobile = computed(() => {
   const f = filterCekGpmMobile.value;
   const q = f.pencarian.trim().toLowerCase();
-  return daftarRekapGPMKadisReaktif.value.filter((g) => {
-    if (f.kecamatan !== 'Semua' && g.kecamatan !== f.kecamatan) return false;
-    if (f.status === 'Aktif' && String(g.status || '').toLowerCase() !== 'aktif') return false;
-    if (f.status === 'Selesai' && String(g.status || '').toLowerCase() === 'aktif') return false;
-    if (q && !`${g.nama_acara || ''} ${g.lokasi || ''} ${g.kecamatan || ''}`.toLowerCase().includes(q)) return false;
-    return true;
-  });
+  return gpmMobileService
+    .saringAcaraRentangTanggal(daftarRekapGPMKadisReaktif.value, f.tanggalMulai, f.tanggalAkhir)
+    .filter((g) => {
+      if (f.kecamatan !== 'Semua' && g.kecamatan !== f.kecamatan) return false;
+      if (f.status === 'Aktif' && String(g.status || '').toLowerCase() !== 'aktif') return false;
+      if (f.status === 'Selesai' && String(g.status || '').toLowerCase() === 'aktif') return false;
+      if (q && !`${g.nama_acara || ''} ${g.lokasi || ''} ${g.kecamatan || ''}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
 });
+
+const unduhBanyakCekGpmMobile = async () => {
+  const target = daftarCekGpmTerfilterMobile.value;
+  if (target.length === 0) {
+    alert('Tidak ada kegiatan GPM yang sesuai filter untuk diunduh.');
+    return;
+  }
+  sedangEksporBanyakCekGpmMobile.value = true;
+  try {
+    const petaPendaftar: Record<string, any[]> = {};
+    await Promise.all(
+      target.map(async (acara) => {
+        let list = detailRiwayatPendaftar.value[String(acara.id)];
+        if (!list) {
+          try {
+            const res = await gpmMobileService.ambilPendaftarAcara(String(acara.id));
+            list = res.data || [];
+            detailRiwayatPendaftar.value[String(acara.id)] = list;
+          } catch {
+            list = [];
+          }
+        }
+        petaPendaftar[String(acara.id)] = list;
+      })
+    );
+    gpmMobileService.eksporBanyakAcaraKeExcel(target, petaPendaftar, {
+      penandatangan: ambilInfoPenandatanganMobile(peranAktif.value === 'Kabid' ? 'Kabid' : 'Kadis'),
+      tanggalMulai: filterCekGpmMobile.value.tanggalMulai,
+      tanggalAkhir: filterCekGpmMobile.value.tanggalAkhir,
+      judulDokumen: filterCekGpmMobile.value.status === 'Selesai'
+        ? 'REKAPITULASI RIWAYAT KEGIATAN GERAKAN PANGAN MURAH (GPM)'
+        : 'REKAPITULASI KEGIATAN AKTIF GERAKAN PANGAN MURAH (GPM)'
+    });
+  } catch (err: any) {
+    alert('Gagal mengunduh Excel: ' + (err?.message || 'Terjadi kesalahan'));
+  } finally {
+    sedangEksporBanyakCekGpmMobile.value = false;
+  }
+};
 
 const hasilPaginasiCekGpmMobile = computed(() =>
   paginasiAdminMobileService.paginasi(daftarCekGpmTerfilterMobile.value, halamanCekGpmMobile.value, 3)
@@ -19648,6 +19957,277 @@ const eksekusiGantiFotoProfil = () => {
   .m-matrix-wrap {
     animation: none !important;
   }
+}
+
+/* Filter Rentang Waktu & Ekspor Excel Massal Riwayat GPM Mobile */
+.m-riwayat-filter-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 10px;
+  margin: 10px 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.m-riwayat-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.m-riwayat-preset-btn {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.m-riwayat-preset-btn.active {
+  background: #8b1e1e;
+  border-color: #8b1e1e;
+  color: #ffffff;
+}
+
+.m-riwayat-date-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.m-riwayat-date-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.m-riwayat-date-field input[type="date"] {
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #0f172a;
+  width: 100%;
+}
+
+.m-riwayat-batch-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.m-riwayat-batch-excel-btn {
+  flex: 1;
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: none;
+  background: linear-gradient(135deg, #15803d, #166534);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  box-shadow: 0 3px 8px rgba(21, 128, 61, 0.22);
+}
+
+.m-riwayat-batch-excel-btn:disabled {
+  opacity: 0.55;
+}
+
+.m-riwayat-reset-btn {
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+/* Ikon Informasi Kecil Kanan Bawah & Halaman Tentang Pembuat (Mobile Publik) */
+.m-public-info-fab {
+  position: fixed;
+  right: 14px;
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  z-index: 950;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(139, 30, 30, 0.28);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #8b1e1e;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+  padding: 0;
+}
+
+.m-public-info-fab:active {
+  transform: scale(0.93);
+  background: #8b1e1e;
+  color: #ffffff;
+}
+
+.m-tentang-page {
+  padding: 14px 14px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.m-tentang-back-btn {
+  align-self: flex-start;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.m-tentang-card {
+  position: relative;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  padding: 28px 18px 22px;
+  text-align: center;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.m-tentang-top-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #166534 0%, #eab308 45%, #8b1e1e 100%);
+}
+
+.m-tentang-logo-wrap {
+  width: 98px;
+  height: 98px;
+  border-radius: 999px;
+  background: radial-gradient(circle, #fefce8 0%, #ffffff 72%);
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 14px;
+  padding: 8px;
+}
+
+.m-tentang-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.m-tentang-eyebrow {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+
+.m-tentang-title {
+  margin: 0 0 10px;
+  font-size: 1.12rem;
+  font-weight: 800;
+  line-height: 1.32;
+  color: #0f172a;
+}
+
+.m-tentang-group-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #8b1e1e, #6b1414);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.m-tentang-divider {
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #e2e8f0, transparent);
+  margin: 16px 0 12px;
+}
+
+.m-tentang-members-label {
+  margin: 0 0 10px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.m-tentang-members-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.m-tentang-member-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.m-tentang-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fee2e2, #fecaca);
+  color: #8b1e1e;
+  font-weight: 800;
+  font-size: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.m-tentang-name {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.m-tentang-footnote {
+  margin: 16px 0 0;
+  font-size: 0.7rem;
+  color: #64748b;
+  line-height: 1.4;
 }
 
 </style>

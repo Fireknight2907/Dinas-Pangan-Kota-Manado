@@ -909,6 +909,350 @@ class GPMMobileApiService {
         );
     }
 
+    // 12A-2. Penyaring Rentang Tanggal Kegiatan GPM (YYYY-MM-DD, Inklusif)
+    saringAcaraRentangTanggal<T extends { tanggal?: string }>(
+        daftarAcara: T[] = [],
+        tanggalMulai = '',
+        tanggalAkhir = ''
+    ): T[] {
+        const list = Array.isArray(daftarAcara) ? daftarAcara : [];
+        const mulai = String(tanggalMulai || '').trim().slice(0, 10);
+        const akhir = String(tanggalAkhir || '').trim().slice(0, 10);
+        if (!mulai && !akhir) return list;
+
+        const batasAwal = mulai && akhir && mulai > akhir ? akhir : mulai;
+        const batasAkhir = mulai && akhir && mulai > akhir ? mulai : akhir;
+
+        return list.filter((acara) => {
+            const tgl = String(acara?.tanggal || '').split('T')[0].trim();
+            if (!tgl) return false;
+            if (batasAwal && tgl < batasAwal) return false;
+            if (batasAkhir && tgl > batasAkhir) return false;
+            return true;
+        });
+    }
+
+    // 12A-3. Preset Rentang Tanggal Cepat WITA ('semua' | '7hari' | '30hari' | 'bulan_ini')
+    hitungRentangPresetWITA(preset: 'semua' | '7hari' | '30hari' | 'bulan_ini' = 'semua'): { tanggalMulai: string; tanggalAkhir: string } {
+        if (!preset || preset === 'semua') {
+            return { tanggalMulai: '', tanggalAkhir: '' };
+        }
+        const skrg = new Date();
+        const akhirISO = skrg.toLocaleDateString('sv-SE', { timeZone: 'Asia/Makassar' });
+        const [thn, bln] = akhirISO.split('-');
+        if (preset === 'bulan_ini') {
+            return { tanggalMulai: `${thn}-${bln}-01`, tanggalAkhir: akhirISO };
+        }
+        const hari = preset === '7hari' ? 7 : 30;
+        const awalHariIni = new Date(`${akhirISO}T00:00:00+08:00`);
+        const mulaiDate = new Date(awalHariIni.getTime() - Math.max(0, hari - 1) * 86400000);
+        const mulaiISO = mulaiDate.toLocaleDateString('sv-SE', { timeZone: 'Asia/Makassar' });
+        return { tanggalMulai: mulaiISO, tanggalAkhir: akhirISO };
+    }
+
+    // 12A-4. Ekspor Massal / Rentang Waktu Riwayat GPM ke 1 File Excel Resmi (.xlsx) Multi-Sheet
+    eksporBanyakAcaraKeExcel(
+        daftarAcara: any[] = [],
+        petaPendaftarPerAcara: Record<string, any[]> = {},
+        opsi: {
+            penandatangan?: { nama?: string; nip?: string; jabatan?: string };
+            tanggalMulai?: string;
+            tanggalAkhir?: string;
+            judulDokumen?: string;
+        } = {}
+    ): boolean {
+        const listAcara = Array.isArray(daftarAcara) ? daftarAcara : [];
+        if (listAcara.length === 0) return false;
+
+        const penandatangan = opsi?.penandatangan || {};
+        const mulaiRaw = String(opsi?.tanggalMulai || '').trim().slice(0, 10);
+        const akhirRaw = String(opsi?.tanggalAkhir || '').trim().slice(0, 10);
+        const mulai = mulaiRaw && akhirRaw && mulaiRaw > akhirRaw ? akhirRaw : mulaiRaw;
+        const akhir = mulaiRaw && akhirRaw && mulaiRaw > akhirRaw ? mulaiRaw : akhirRaw;
+        const judulDokumen = String(opsi?.judulDokumen || 'REKAPITULASI RIWAYAT KEGIATAN GERAKAN PANGAN MURAH (GPM)').trim();
+
+        const labelPeriode = mulai && akhir
+            ? `${jadwalGPMMobileService.formatTanggalID(mulai)} s.d. ${jadwalGPMMobileService.formatTanggalID(akhir)}`
+            : mulai
+                ? `Mulai ${jadwalGPMMobileService.formatTanggalID(mulai)}`
+                : akhir
+                    ? `Sampai ${jadwalGPMMobileService.formatTanggalID(akhir)}`
+                    : 'Semua Periode (Seluruh Riwayat)';
+
+        const skrg = new Date();
+        const waktuUnduh = `${skrg.toLocaleString('id-ID', {
+            timeZone: 'Asia/Makassar',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        })} WITA`;
+        const tanggalTtd = skrg.toLocaleDateString('id-ID', {
+            timeZone: 'Asia/Makassar',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric'
+        });
+        const slugHariIni = skrg.toLocaleDateString('sv-SE', { timeZone: 'Asia/Makassar' });
+
+        const namaPejabat = String(penandatangan?.nama || '').trim();
+        const nipPejabat = String(penandatangan?.nip || '').trim();
+        const jabatanTtd = String(penandatangan?.jabatan || 'Kepala Bidang Cadangan dan Distribusi Pangan').trim() || 'Kepala Bidang Cadangan dan Distribusi Pangan';
+        const barisNama = namaPejabat ? `( ${namaPejabat} )` : '( ........................................ )';
+        const barisNip = nipPejabat ? `NIP. ${nipPejabat}` : 'NIP. ........................................';
+
+        const terurut = [...listAcara].sort((a, b) =>
+            String(b.tanggal || '').localeCompare(String(a.tanggal || ''))
+        );
+
+        let totalKuotaSemua = 0;
+        let totalDaftarSemua = 0;
+        let totalHadirSemua = 0;
+        let totalHangusSemua = 0;
+        let totalAmbilSemua = 0;
+        const semuaBarisWarga: { acara: any; p: ItemPendaftarGPM }[] = [];
+
+        const dataRingkas = terurut.map((acara) => {
+            const mentah = Array.isArray(petaPendaftarPerAcara?.[String(acara.id)])
+                ? petaPendaftarPerAcara[String(acara.id)]
+                : [];
+            const pendaftar = mentah.map((p) => this.parseDataPendaftar(p));
+            const kuota = Math.max(0, Number(acara.kuota_maksimal ?? acara.target_kuota ?? 0) || 0);
+            const jmlDaftar = pendaftar.length > 0 ? pendaftar.length : Math.max(0, Number(acara.antrean_terisi ?? acara.terdaftar ?? 0) || 0);
+            const jmlHadir = pendaftar.length > 0
+                ? pendaftar.filter((p) => String(p.status_kehadiran || '').toLowerCase() === 'hadir').length
+                : Math.max(0, Number(acara.total_hadir ?? acara.terlayani ?? 0) || 0);
+            const jmlHangus = pendaftar.length > 0
+                ? pendaftar.filter((p) => String(p.status_kehadiran || '').toLowerCase() === 'hangus').length
+                : Math.max(0, Number(acara.total_hangus ?? 0) || 0);
+            const jmlAmbil = pendaftar.filter((p) => String(p.status_pengambilan || '').toLowerCase() === 'sudah diambil').length;
+            const serapan = kuota > 0 ? `${((jmlHadir / kuota) * 100).toFixed(1)}%` : '0.0%';
+
+            totalKuotaSemua += kuota;
+            totalDaftarSemua += jmlDaftar;
+            totalHadirSemua += jmlHadir;
+            totalHangusSemua += jmlHangus;
+            totalAmbilSemua += jmlAmbil;
+
+            pendaftar.forEach((p) => {
+                semuaBarisWarga.push({ acara, p });
+            });
+
+            return { acara, kuota, jmlDaftar, jmlHadir, jmlHangus, jmlAmbil, serapan };
+        });
+
+        const serapanTotal = totalKuotaSemua > 0 ? `${((totalHadirSemua / totalKuotaSemua) * 100).toFixed(1)}%` : '0.0%';
+
+        const baris1: BarisExcelResmi[] = [
+            { tinggi: 24, sel: [{ v: 'PEMERINTAH KOTA MANADO', s: 1 }] },
+            { tinggi: 20, sel: [{ v: 'DINAS PANGAN KOTA MANADO', s: 2 }] },
+            { tinggi: 19, sel: [{ v: 'BIDANG CADANGAN DAN DISTRIBUSI PANGAN', s: 2 }] },
+            { tinggi: 17, sel: [{ v: 'Jl. Balai Kota No. 1, Tikala, Kota Manado, Sulawesi Utara — Portal Resmi SIPATOKAAN', s: 3 }] },
+            { tinggi: 8, sel: [] },
+            { tinggi: 22, sel: [{ v: judulDokumen, s: 4 }] },
+            {
+                tinggi: 20,
+                sel: [
+                    { v: 'Periode / Rentang Waktu', s: 5 }, null,
+                    { v: labelPeriode, s: 6 }, null, null, null,
+                    { v: 'Waktu Unduh (WITA)', s: 5 }, null,
+                    { v: waktuUnduh, s: 6 }, null, null, null
+                ]
+            },
+            {
+                tinggi: 20,
+                sel: [
+                    { v: 'Total Kegiatan GPM', s: 5 }, null,
+                    { v: `${terurut.length} Kegiatan GPM`, s: 6 }, null, null, null,
+                    { v: 'Akumulasi Realisasi', s: 5 }, null,
+                    { v: `Kuota ${totalKuotaSemua} • Daftar ${totalDaftarSemua} • Hadir ${totalHadirSemua} (${serapanTotal}) • Hangus ${totalHangusSemua}`, s: 6 }, null, null, null
+                ]
+            },
+            { tinggi: 10, sel: [] },
+            {
+                tinggi: 28,
+                sel: [
+                    { v: 'No', s: 7 },
+                    { v: 'Nama Kegiatan GPM', s: 7 },
+                    { v: 'Lokasi Pelaksanaan', s: 7 },
+                    { v: 'Kecamatan', s: 7 },
+                    { v: 'Tanggal', s: 7 },
+                    { v: 'Jam (WITA)', s: 7 },
+                    { v: 'Kuota', s: 7 },
+                    { v: 'Mendaftar', s: 7 },
+                    { v: 'Hadir', s: 7 },
+                    { v: 'Serapan', s: 7 },
+                    { v: 'Hangus', s: 7 },
+                    { v: 'Status', s: 7 }
+                ]
+            }
+        ];
+
+        const merges1 = [
+            'A1:L1', 'A2:L2', 'A3:L3', 'A4:L4', 'A6:L6',
+            'A7:B7', 'C7:F7', 'G7:H7', 'I7:L7',
+            'A8:B8', 'C8:F8', 'G8:H8', 'I8:L8'
+        ];
+
+        dataRingkas.forEach((item, idx) => {
+            const zebra = idx % 2 === 1;
+            const sTeks = zebra ? 12 : 8;
+            const sTengah = zebra ? 13 : 9;
+            const sAngka = zebra ? 14 : 10;
+            const statusTeks = item.acara.status || 'Selesai';
+            const isSelesai = String(statusTeks).toLowerCase() !== 'aktif';
+            baris1.push({
+                tinggi: 22,
+                sel: [
+                    { v: idx + 1, t: 'n', s: sTengah },
+                    { v: item.acara.nama_acara || '-', t: 's', s: sTeks },
+                    { v: item.acara.lokasi || '-', t: 's', s: sTeks },
+                    { v: item.acara.kecamatan || '-', t: 's', s: sTengah },
+                    { v: String(item.acara.tanggal || '-').split('T')[0], t: 's', s: sTengah },
+                    { v: `${item.acara.jam_mulai || '08:00'} - ${item.acara.jam_selesai || '14:00'}`, t: 's', s: sTengah },
+                    { v: item.kuota, t: 'n', s: sAngka },
+                    { v: item.jmlDaftar, t: 'n', s: sAngka },
+                    { v: item.jmlHadir, t: 'n', s: sAngka },
+                    { v: item.serapan, t: 's', s: sTengah },
+                    { v: item.jmlHangus, t: 'n', s: sAngka },
+                    { v: statusTeks, t: 's', s: isSelesai ? 21 : 22 }
+                ]
+            });
+        });
+
+        const rowTot1 = baris1.length + 1;
+        baris1.push({
+            tinggi: 24,
+            sel: [
+                { v: `TOTAL KESELURUHAN (${terurut.length} KEGIATAN GPM)`, s: 16 }, null, null, null, null, null,
+                { v: totalKuotaSemua, t: 'n', s: 20 },
+                { v: totalDaftarSemua, t: 'n', s: 20 },
+                { v: totalHadirSemua, t: 'n', s: 20 },
+                { v: serapanTotal, t: 's', s: 16 },
+                { v: totalHangusSemua, t: 'n', s: 20 },
+                { v: `${totalAmbilSemua} Ambil`, t: 's', s: 16 }
+            ]
+        });
+        merges1.push(`A${rowTot1}:F${rowTot1}`);
+
+        const ttd1 = baris1.length + 2;
+        baris1.push(
+            { tinggi: 14, sel: [] },
+            { tinggi: 19, sel: [null, null, null, null, null, null, null, null, { v: `Manado, ${tanggalTtd}`, s: 18 }] },
+            { tinggi: 19, sel: [null, null, null, null, null, null, null, null, { v: 'Mengetahui dan Mengesahkan,', s: 18 }] },
+            { tinggi: 19, sel: [null, null, null, null, null, null, null, null, { v: jabatanTtd, s: 19 }] },
+            { tinggi: 19, sel: [null, null, null, null, null, null, null, null, { v: 'Dinas Pangan Kota Manado', s: 18 }] },
+            { tinggi: 18, sel: [] },
+            { tinggi: 18, sel: [] },
+            { tinggi: 18, sel: [] },
+            { tinggi: 20, sel: [null, null, null, null, null, null, null, null, { v: barisNama, s: 19 }] },
+            { tinggi: 19, sel: [null, null, null, null, null, null, null, null, { v: barisNip, s: 18 }] }
+        );
+        merges1.push(
+            `I${ttd1}:L${ttd1}`, `I${ttd1 + 1}:L${ttd1 + 1}`, `I${ttd1 + 2}:L${ttd1 + 2}`,
+            `I${ttd1 + 3}:L${ttd1 + 3}`, `I${ttd1 + 7}:L${ttd1 + 7}`, `I${ttd1 + 8}:L${ttd1 + 8}`
+        );
+
+        const baris2: BarisExcelResmi[] = [
+            { tinggi: 24, sel: [{ v: 'RINCIAN SELURUH PENDAFTAR & KEHADIRAN GERAKAN PANGAN MURAH (GPM)', s: 1 }] },
+            { tinggi: 18, sel: [{ v: `Dinas Pangan Kota Manado • Periode: ${labelPeriode} • Diunduh: ${waktuUnduh}`, s: 3 }] },
+            { tinggi: 8, sel: [] },
+            {
+                tinggi: 28,
+                sel: [
+                    { v: 'No', s: 7 },
+                    { v: 'Nama Kegiatan GPM', s: 7 },
+                    { v: 'Tanggal GPM', s: 7 },
+                    { v: 'Kecamatan', s: 7 },
+                    { v: 'No. Antrean', s: 7 },
+                    { v: 'Nama Lengkap', s: 7 },
+                    { v: 'NIK (16 Digit)', s: 7 },
+                    { v: 'No. KK (16 Digit)', s: 7 },
+                    { v: 'Jalur', s: 7 },
+                    { v: 'No. Telepon / WA', s: 7 },
+                    { v: 'Kode Tiket QR', s: 7 },
+                    { v: 'Status Kehadiran', s: 7 },
+                    { v: 'Pengambilan Pangan', s: 7 },
+                    { v: 'Waktu Daftar', s: 7 },
+                    { v: 'Waktu Hadir', s: 7 }
+                ]
+            }
+        ];
+        const merges2 = ['A1:O1', 'A2:O2'];
+
+        if (semuaBarisWarga.length === 0) {
+            const emptyR2 = baris2.length + 1;
+            baris2.push({
+                tinggi: 24,
+                sel: [{ v: 'Belum ada data warga pendaftar pada daftar kegiatan GPM terpilih.', s: 9 }]
+            });
+            merges2.push(`A${emptyR2}:O${emptyR2}`);
+        } else {
+            semuaBarisWarga.forEach(({ acara, p }, idx) => {
+                const zebra = idx % 2 === 1;
+                const sTeks = zebra ? 12 : 8;
+                const sTengah = zebra ? 13 : 9;
+                const isHadir = String(p.status_kehadiran || '').toLowerCase() === 'hadir';
+                const isHangus = String(p.status_kehadiran || '').toLowerCase() === 'hangus';
+                const isDiambil = String(p.status_pengambilan || '').toLowerCase() === 'sudah diambil';
+                const waktuDaftar = p.waktu_mendaftar
+                    ? new Date(p.waktu_mendaftar).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })
+                    : '-';
+                const waktuHadir = p.waktu_kehadiran
+                    ? new Date(p.waktu_kehadiran).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })
+                    : (isHadir ? 'Hadir di Lokasi' : (isHangus ? 'Hangus (Dialihkan)' : '-'));
+
+                baris2.push({
+                    tinggi: 21,
+                    sel: [
+                        { v: idx + 1, t: 'n', s: sTengah },
+                        { v: acara.nama_acara || '-', t: 's', s: sTeks },
+                        { v: String(acara.tanggal || '-').split('T')[0], t: 's', s: sTengah },
+                        { v: acara.kecamatan || '-', t: 's', s: sTengah },
+                        { v: `#${String(p.nomor_antrean || idx + 1).padStart(3, '0')}`, t: 's', s: sTengah },
+                        { v: p.nama_bersih || p.nama_pendaftar || '-', t: 's', s: sTeks },
+                        { v: p.nik && p.nik !== '-' ? String(p.nik) : '-', t: 's', s: sTengah },
+                        { v: p.no_kk ? String(p.no_kk) : '-', t: 's', s: sTengah },
+                        { v: p.jalur_pendaftaran || 'Daring', t: 's', s: sTengah },
+                        { v: String(p.nomor_telepon || '').trim() || '-', t: 's', s: sTengah },
+                        { v: p.kode_barcode || '-', t: 's', s: sTengah },
+                        { v: isHangus ? 'Hangus (Dialihkan)' : (p.status_kehadiran || 'Menunggu'), t: 's', s: isHadir ? 21 : 22 },
+                        { v: p.status_pengambilan || 'Belum Diambil', t: 's', s: isDiambil ? 21 : sTengah },
+                        { v: waktuDaftar, t: 's', s: sTengah },
+                        { v: waktuHadir, t: 's', s: sTengah }
+                    ]
+                });
+            });
+        }
+
+        const slugRentang = mulai && akhir
+            ? `${mulai}_sd_${akhir}`
+            : mulai
+                ? `dari_${mulai}`
+                : akhir
+                    ? `sampai_${akhir}`
+                    : `Semua_${slugHariIni}`;
+
+        return excelResmiMobileService.unduhWorkbookXlsx(
+            `Rekap_Riwayat_GPM_${slugRentang}.xlsx`,
+            [
+                {
+                    namaSheet: 'Ringkasan Riwayat GPM',
+                    lebarKolom: [6, 28, 26, 15, 13, 16, 10, 12, 10, 11, 10, 13],
+                    merges: merges1,
+                    baris: baris1
+                },
+                {
+                    namaSheet: 'Rincian Pendaftar GPM',
+                    lebarKolom: [6, 26, 13, 14, 12, 24, 20, 20, 11, 16, 22, 16, 17, 20, 20],
+                    merges: merges2,
+                    baris: baris2
+                }
+            ]
+        );
+    }
+
     // 12B. Ekspor Rekapitulasi Data Pendaftar Acara ke File CSV (Cadangan — Delimiter Titik Koma Excel ID)
     eksporKeCSV(acara: ItemAcaraGPM, daftarPendaftar: ItemPendaftarGPM[] | any[]): boolean {
         if (!acara) return false;

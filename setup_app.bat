@@ -386,9 +386,11 @@ if not exist "!ROOT_DIR!backend\node_modules\bcrypt" (echo [X] Modul backend\bcr
 if not exist "!ROOT_DIR!website\node_modules\vite" (echo [X] Modul website\vite belum terpasang. & set "ADA_KURANG=1")
 if not exist "!ROOT_DIR!website\node_modules\react" (echo [X] Modul website\react belum terpasang. & set "ADA_KURANG=1")
 if not exist "!ROOT_DIR!website\node_modules\leaflet" (echo [X] Modul website\leaflet belum terpasang. & set "ADA_KURANG=1")
+if not exist "!ROOT_DIR!website\node_modules\html5-qrcode" (echo [X] Modul website\html5-qrcode belum terpasang. & set "ADA_KURANG=1")
 if not exist "!ROOT_DIR!mobile\node_modules\vite" (echo [X] Modul mobile\vite belum terpasang. & set "ADA_KURANG=1")
 if not exist "!ROOT_DIR!mobile\node_modules\vue" (echo [X] Modul mobile\vue belum terpasang. & set "ADA_KURANG=1")
 if not exist "!ROOT_DIR!mobile\node_modules\leaflet" (echo [X] Modul mobile\leaflet belum terpasang. & set "ADA_KURANG=1")
+if not exist "!ROOT_DIR!mobile\node_modules\html5-qrcode" (echo [X] Modul mobile\html5-qrcode belum terpasang. & set "ADA_KURANG=1")
 if not exist "!ROOT_DIR!backend\.env" (echo [X] Berkas backend\.env belum tersedia. & set "ADA_KURANG=1")
 if not exist "!ROOT_DIR!website\.env" (echo [X] Berkas website\.env belum tersedia. & set "ADA_KURANG=1")
 if not exist "!ROOT_DIR!mobile\.env" (echo [X] Berkas mobile\.env belum tersedia. & set "ADA_KURANG=1")
@@ -470,10 +472,15 @@ for /f "usebackq delims=" %%r in (`"!PSQL_EXE!" -U "!DB_USER!" -h "!DB_HOST!" -p
     set "SUDAH_ADA_TABEL=%%r"
 )
 
-if /i "!SUDAH_ADA_TABEL!"=="pengguna" (
+set "TABEL_TERDETEKSI=0"
+if /i "!SUDAH_ADA_TABEL!"=="pengguna" set "TABEL_TERDETEKSI=1"
+if /i "!SUDAH_ADA_TABEL!"=="public.pengguna" set "TABEL_TERDETEKSI=1"
+
+if "!TABEL_TERDETEKSI!"=="1" (
     set "RESET_DB=n"
     set /p RESET_DB="    Database '!DB_NAME!' sudah berisi tabel. Reset ulang seluruh tabel? [y/N]: "
     if /i not "!RESET_DB!"=="y" (
+        call :SINKRON_ENV_BACKEND
         echo [V] Database lokal '!DB_NAME!' dipertahankan tanpa menghapus data lama.
         set "PGPASSWORD="
         exit /b 0
@@ -488,8 +495,16 @@ if errorlevel 1 (
     exit /b 1
 )
 
+call :SINKRON_ENV_BACKEND
 set "PGPASSWORD="
-echo [V] Database PostgreSQL mandiri '!DB_NAME!' berhasil diinisialisasi.
+echo [V] Database PostgreSQL mandiri '!DB_NAME!' berhasil diinisialisasi ^& disinkronkan ke backend\.env.
+exit /b 0
+
+:: ============================================================================
+:: SUBROUTINE: SINKRONKAN KREDENSIAL POSTGRESQL TERVERIFIKASI KE backend\.env
+:: ============================================================================
+:SINKRON_ENV_BACKEND
+node -e "const fs=require('fs');const p=process.argv[1];const e=process.env;const upd={DB_HOST:e.DB_HOST?e.DB_HOST:'localhost',DB_PORT:e.DB_PORT?e.DB_PORT:'5432',DB_USER:e.DB_USER?e.DB_USER:'postgres',DB_PASSWORD:e.DB_PASS?e.DB_PASS:'',DB_NAME:e.DB_NAME?e.DB_NAME:'sipatokaan_db',DB_SSL:'false'};let lines=fs.existsSync(p)?fs.readFileSync(p,'utf8').split(/\r?\n/):['PORT=3000','JWT_SECRET=sipatokaan_kunci_rahasia_kedinasan_pemerintah_kota_manado_2026'];const seen=new Set();const out=[];for(const ln of lines){const m=ln.match(/^\s*([A-Z0-9_]+)\s*=/);if(m){if(Object.prototype.hasOwnProperty.call(upd,m[1])){seen.add(m[1]);out.push(m[1]+'='+upd[m[1]]);continue;}}out.push(ln);}for(const k of Object.keys(upd)){if(!seen.has(k))out.push(k+'='+upd[k]);}while(out.length){if(out[out.length-1]===''){out.pop();}else{break;}}fs.writeFileSync(p,out.join('\r\n')+'\r\n','utf8');" "!ROOT_DIR!backend\.env" >nul 2>nul
 exit /b 0
 
 :: ============================================================================
@@ -520,7 +535,7 @@ exit /b 0
 :: ============================================================================
 :CARI_IP_LAN
 set "IP_LAN=localhost"
-for /f "usebackq delims=" %%i in (`node -e "const n=require('os').networkInterfaces();let ip='';for(const k in n){const kl=k.toLowerCase();if(kl.includes('vethernet'))continue;if(kl.includes('wsl'))continue;if(kl.includes('virtual'))continue;if(kl.includes('vbox'))continue;if(kl.includes('vmware'))continue;if(kl.includes('docker'))continue;for(const a of n[k]){if(a.family==='IPv4'){if(a.internal===false){if(a.address.startsWith('192.168.56.'))continue;if(ip==='')ip=a.address;}}}}if(ip)console.log(ip);" 2^>nul`) do (
+for /f "usebackq delims=" %%i in (`node -e "const n=require('os').networkInterfaces();const skip=['vethernet','wsl','virtual','vbox','vmware','docker','loopback','tailscale','zerotier'];const cand=[];for(const k in n){const kl=k.toLowerCase();let bad=false;for(const s of skip){if(kl.includes(s))bad=true;}if(bad)continue;for(const a of n[k]){if(a.family==='IPv4'){if(a.internal===false){const ip=a.address;if(ip.startsWith('169.254.'))continue;if(ip.startsWith('192.168.56.'))continue;let score=1;if(ip.startsWith('192.168.')){score+=10;}else if(ip.startsWith('10.')){score+=8;}else if(ip.startsWith('172.')){score+=5;}if(kl.includes('wi-fi')){score+=4;}else if(kl.includes('wifi')){score+=4;}else if(kl.includes('wlan')){score+=4;}else if(kl.includes('ethernet')){score+=2;}cand.push({ip:ip,score:score});}}}}cand.sort(function(a,b){return b.score-a.score;});if(cand.length)console.log(cand[0].ip);" 2^>nul`) do (
     if not "%%i"=="" set "IP_LAN=%%i"
 )
 exit /b 0

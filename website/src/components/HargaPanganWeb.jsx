@@ -19,6 +19,7 @@ import { sinkronisasiRealtimeService } from '../services/SinkronisasiRealtimeSer
 import ModalDetailHargaWeb from './ModalDetailHargaWeb';
 import GPMWeb from './GPMWeb';
 import DaftarPasarWeb from './DaftarPasarWeb';
+import TentangPembuatWeb from './TentangPembuatWeb';
 import './HargaPanganWeb.css';
 
 const DAFTAR_KATEGORI = [
@@ -31,8 +32,9 @@ const DAFTAR_KATEGORI = [
 ];
 
 export default function HargaPanganWeb({ onBukaLogin }) {
-  // Tab Navigasi Publik Aktif ('harga' | 'gpm' | 'pasar')
+  // Tab Navigasi Publik Aktif ('harga' | 'gpm' | 'pasar' | 'tentang')
   const [tabNavAktif, setTabNavAktif] = useState('harga');
+  const [tabSebelumTentang, setTabSebelumTentang] = useState('harga');
 
   // Data Riil dari Basis Data (100% tanpa data dummy)
   const [daftarHargaTerbit, setDaftarHargaTerbit] = useState([]);
@@ -487,7 +489,23 @@ export default function HargaPanganWeb({ onBukaLogin }) {
         </div>
       </header>
 
-      {tabNavAktif === 'gpm' ? (
+      {tabNavAktif === 'tentang' ? (
+        <div key="tab-tentang" className="sipatokaan-route-stage">
+          <TentangPembuatWeb
+            onKembali={() => {
+              setTabNavAktif(tabSebelumTentang || 'harga');
+              if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            labelKembali={
+              tabSebelumTentang === 'gpm'
+                ? 'Kembali ke Gerakan Pangan Murah'
+                : tabSebelumTentang === 'pasar'
+                  ? 'Kembali ke Daftar Pasar'
+                  : 'Kembali ke Harga Pangan'
+            }
+          />
+        </div>
+      ) : tabNavAktif === 'gpm' ? (
         <div key="tab-gpm" className="sipatokaan-route-stage">
           <GPMWeb
             onKembaliKeHarga={() => setTabNavAktif('harga')}
@@ -1208,6 +1226,27 @@ export default function HargaPanganWeb({ onBukaLogin }) {
             })()}
           </main>
         </div>
+      )}
+
+      {/* IKON INFORMASI KECIL DI KANAN BAWAH (TAMPIL DI HARGA PANGAN, GPM & DAFTAR PASAR) */}
+      {tabNavAktif !== 'tentang' && (
+        <button
+          type="button"
+          className="public-info-fab-btn"
+          title="Tentang Pembuat Website"
+          aria-label="Tentang Pembuat Website"
+          onClick={() => {
+            setTabSebelumTentang(tabNavAktif);
+            setTabNavAktif('tentang');
+            if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="16" x2="12" y2="12" />
+            <line x1="12" y1="8" x2="12.01" y2="8" />
+          </svg>
+        </button>
       )}
 
       {/* MODAL DETAIL KOMODITAS: PERBANDINGAN ANTAR PASAR & GRAFIK RIWAYAT RIIL */}
